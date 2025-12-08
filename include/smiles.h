@@ -151,18 +151,39 @@ typedef struct {
     int last_atom;          /* Last atom added */
 } ParserState;
 
-static SmilesAtomType char_to_atom(char c) {
-    switch (toupper(c)) {
-        case 'C': return SMILES_ATOM_C;
-        case 'N': return SMILES_ATOM_N;
-        case 'O': return SMILES_ATOM_O;
-        case 'S': return SMILES_ATOM_S;
-        case 'P': return SMILES_ATOM_P;
-        case 'B': return SMILES_ATOM_C;  /* Treat B as generic */
-        case 'F': return SMILES_ATOM_C;
-        case 'I': return SMILES_ATOM_C;
-        default: return SMILES_ATOM_UNKNOWN;
-    }
+/* Lookup table for atom type conversion (optimization) */
+static const SmilesAtomType ATOM_LOOKUP[256] = {
+    [0 ... 255] = SMILES_ATOM_UNKNOWN,
+    ['C'] = SMILES_ATOM_C, ['c'] = SMILES_ATOM_C,
+    ['N'] = SMILES_ATOM_N, ['n'] = SMILES_ATOM_N,
+    ['O'] = SMILES_ATOM_O, ['o'] = SMILES_ATOM_O,
+    ['S'] = SMILES_ATOM_S, ['s'] = SMILES_ATOM_S,
+    ['P'] = SMILES_ATOM_P, ['p'] = SMILES_ATOM_P,
+    ['B'] = SMILES_ATOM_C, ['b'] = SMILES_ATOM_C,
+    ['F'] = SMILES_ATOM_C, ['I'] = SMILES_ATOM_C
+};
+
+/* Lookup table for organic atoms (optimization) */
+static const unsigned char IS_ORGANIC[256] = {
+    ['C'] = 1, ['c'] = 1,
+    ['N'] = 1, ['n'] = 1,
+    ['O'] = 1, ['o'] = 1,
+    ['S'] = 1, ['s'] = 1,
+    ['P'] = 1, ['p'] = 1,
+    ['B'] = 1, ['b'] = 1,
+    ['F'] = 1, ['I'] = 1
+};
+
+static inline SmilesAtomType char_to_atom(char c) {
+    return ATOM_LOOKUP[(unsigned char)c];
+}
+
+static inline bool is_organic_atom(char c) {
+    return IS_ORGANIC[(unsigned char)c];
+}
+
+static inline bool is_two_char_atom(char c1, char c2) {
+    return (c1 == 'C' && c2 == 'l') || (c1 == 'B' && c2 == 'r');
 }
 
 /* Helper: Add edge to edge list */
@@ -374,20 +395,6 @@ void smiles_print_graph(const SmilesGraph* graph) {
 }
 
 /* ===== TOKENIZER IMPLEMENTATION (DDD + DFA) ===== */
-
-/* Helper: Check if character is organic atom */
-static bool is_organic_atom(char c) {
-    return (c == 'C' || c == 'N' || c == 'O' || c == 'S' || c == 'P' ||
-            c == 'B' || c == 'F' || c == 'I' ||
-            c == 'c' || c == 'n' || c == 'o' || c == 's' || c == 'p' ||
-            c == 'b');
-}
-
-/* Helper: Check if two-char sequence is multi-char atom */
-static bool is_two_char_atom(char c1, char c2) {
-    return (c1 == 'C' && c2 == 'l') ||  /* Cl */
-           (c1 == 'B' && c2 == 'r');     /* Br */
-}
 
 void smiles_tokenizer_init(SmilesTokenizer* tokenizer, const char* input) {
     tokenizer->input = input;

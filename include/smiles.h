@@ -200,11 +200,11 @@ void smiles_print_graph(const SmilesGraph* graph) {
         printf("NULL graph\n");
         return;
     }
-    
+
     printf("SMILES Graph:\n");
     printf("  Atoms: %d\n", graph->num_atoms);
     printf("  Bonds: %d\n", graph->num_edges);
-    
+
     for (int i = 0; i < graph->num_atoms; i++) {
         const char* symbol = "?";
         switch (graph->atoms[i].type) {
@@ -217,6 +217,154 @@ void smiles_print_graph(const SmilesGraph* graph) {
         }
         printf("  [%d] %s\n", i, symbol);
     }
+}
+
+/* ===== TOKENIZER IMPLEMENTATION (DDD + DFA) ===== */
+
+/* Helper: Check if character is organic atom */
+static bool is_organic_atom(char c) {
+    return (c == 'C' || c == 'N' || c == 'O' || c == 'S' || c == 'P' ||
+            c == 'B' || c == 'F' || c == 'I' ||
+            c == 'c' || c == 'n' || c == 'o' || c == 's' || c == 'p' ||
+            c == 'b');
+}
+
+/* Helper: Check if two-char sequence is multi-char atom */
+static bool is_two_char_atom(char c1, char c2) {
+    return (c1 == 'C' && c2 == 'l') ||  /* Cl */
+           (c1 == 'B' && c2 == 'r');     /* Br */
+}
+
+void smiles_tokenizer_init(SmilesTokenizer* tokenizer, const char* input) {
+    tokenizer->input = input;
+    tokenizer->pos = 0;
+    tokenizer->length = strlen(input);
+}
+
+SmilesToken smiles_tokenizer_next(SmilesTokenizer* tokenizer) {
+    SmilesToken token = {0};
+
+    /* End of input */
+    if (tokenizer->pos >= tokenizer->length) {
+        token.type = SMILES_TOKEN_EOF;
+        return token;
+    }
+
+    char current = tokenizer->input[tokenizer->pos];
+    token.start = &tokenizer->input[tokenizer->pos];
+
+    /* Bond symbols */
+    if (current == '-') {
+        token.type = SMILES_TOKEN_BOND_SINGLE;
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+    if (current == '=') {
+        token.type = SMILES_TOKEN_BOND_DOUBLE;
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+    if (current == '#') {
+        token.type = SMILES_TOKEN_BOND_TRIPLE;
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+    if (current == ':') {
+        token.type = SMILES_TOKEN_BOND_AROMATIC;
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+
+    /* Branch symbols */
+    if (current == '(') {
+        token.type = SMILES_TOKEN_BRANCH_OPEN;
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+    if (current == ')') {
+        token.type = SMILES_TOKEN_BRANCH_CLOSE;
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+
+    /* Ring closures */
+    if (isdigit(current)) {
+        token.type = SMILES_TOKEN_RING_CLOSURE;
+        token.ring_number = current - '0';
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+
+    /* Ring closures %10-%99 */
+    if (current == '%' && tokenizer->pos + 2 < tokenizer->length) {
+        char d1 = tokenizer->input[tokenizer->pos + 1];
+        char d2 = tokenizer->input[tokenizer->pos + 2];
+        if (isdigit(d1) && isdigit(d2)) {
+            token.type = SMILES_TOKEN_RING_CLOSURE;
+            token.ring_number = (d1 - '0') * 10 + (d2 - '0');
+            token.length = 3;
+            tokenizer->pos += 3;
+            return token;
+        }
+    }
+
+    /* Multi-character atoms (Cl, Br) */
+    if (tokenizer->pos + 1 < tokenizer->length) {
+        char next = tokenizer->input[tokenizer->pos + 1];
+        if (is_two_char_atom(current, next)) {
+            token.type = SMILES_TOKEN_ATOM_ORGANIC;
+            token.length = 2;
+            tokenizer->pos += 2;
+            return token;
+        }
+    }
+
+    /* Single-character organic atoms */
+    if (is_organic_atom(current)) {
+        token.type = SMILES_TOKEN_ATOM_ORGANIC;
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+
+    /* Bracketed atoms [NH4+], [O-] */
+    if (current == '[') {
+        size_t start_pos = tokenizer->pos;
+        tokenizer->pos++;
+
+        /* Scan until closing bracket */
+        while (tokenizer->pos < tokenizer->length &&
+               tokenizer->input[tokenizer->pos] != ']') {
+            tokenizer->pos++;
+        }
+
+        if (tokenizer->pos < tokenizer->length) {
+            tokenizer->pos++; /* Skip closing ] */
+            token.type = SMILES_TOKEN_ATOM_BRACKET;
+            token.length = tokenizer->pos - start_pos;
+            return token;
+        }
+    }
+
+    /* Unknown token */
+    token.type = SMILES_TOKEN_ERROR;
+    token.length = 1;
+    tokenizer->pos++;
+    return token;
+}
+
+SmilesToken smiles_tokenizer_peek(SmilesTokenizer* tokenizer) {
+    size_t saved_pos = tokenizer->pos;
+    SmilesToken token = smiles_tokenizer_next(tokenizer);
+    tokenizer->pos = saved_pos;
+    return token;
 }
 
 #endif /* SMILES_IMPLEMENTATION */

@@ -214,12 +214,52 @@ static int add_atom(ParserState* state, SmilesAtomType type) {
     return state->num_atoms++;
 }
 
+/* Helper: Allocate graph with arena allocation (single malloc for all data) */
+static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges) {
+    /* Calculate total size needed:
+     *   - SmilesGraph struct
+     *   - atoms array
+     *   - row_ptr array
+     *   - col_indices array
+     *   - bond_types array
+     */
+    size_t graph_size = sizeof(SmilesGraph);
+    size_t atoms_size = num_atoms * sizeof(SmilesAtom);
+    size_t row_ptr_size = (num_atoms + 1) * sizeof(int);
+    size_t col_indices_size = num_edges * sizeof(int);
+    size_t bond_types_size = num_edges * sizeof(SmilesBondType);
+
+    size_t total_size = graph_size + atoms_size + row_ptr_size +
+                        col_indices_size + bond_types_size;
+
+    /* Allocate single contiguous block */
+    char* arena = (char*)calloc(1, total_size);
+    if (!arena) return NULL;
+
+    /* Partition arena into sections */
+    SmilesGraph* graph = (SmilesGraph*)arena;
+    char* ptr = arena + graph_size;
+
+    graph->atoms = (SmilesAtom*)ptr;
+    ptr += atoms_size;
+
+    graph->row_ptr = (int*)ptr;
+    ptr += row_ptr_size;
+
+    graph->col_indices = (int*)ptr;
+    ptr += col_indices_size;
+
+    graph->bond_types = (SmilesBondType*)ptr;
+
+    graph->num_atoms = num_atoms;
+    graph->num_edges = num_edges;
+
+    return graph;
+}
+
 /* Helper: Convert edge list to CSR */
 static void build_csr(SmilesGraph* graph, Edge* edges, int num_edges, int num_atoms) {
-    /* Allocate CSR arrays */
-    graph->row_ptr = (int*)calloc(num_atoms + 1, sizeof(int));
-    graph->col_indices = (int*)malloc(num_edges * sizeof(int));
-    graph->bond_types = (SmilesBondType*)malloc(num_edges * sizeof(SmilesBondType));
+    /* CSR arrays already allocated by arena, just need to populate */
     graph->num_edges = num_edges;
 
     /* Count degree of each atom */
@@ -335,14 +375,22 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
         }
     }
 
-    /* Build final graph */
-    SmilesGraph* graph = (SmilesGraph*)calloc(1, sizeof(SmilesGraph));
-    graph->atoms = state.atoms;
-    graph->num_atoms = state.num_atoms;
+    /* Build final graph with arena allocation (single malloc) */
+    SmilesGraph* graph = smiles_graph_alloc_arena(state.num_atoms, state.num_edges);
+    if (!graph) {
+        free(state.atoms);
+        free(state.edges);
+        free(state.branch_stack);
+        return NULL;
+    }
+
+    /* Copy atoms from temporary state to arena */
+    memcpy(graph->atoms, state.atoms, state.num_atoms * sizeof(SmilesAtom));
 
     build_csr(graph, state.edges, state.num_edges, state.num_atoms);
 
     /* Cleanup temporary state */
+    free(state.atoms);
     free(state.edges);
     free(state.branch_stack);
 
@@ -351,11 +399,8 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
 
 void smiles_graph_free(SmilesGraph* graph) {
     if (!graph) return;
-    
-    free(graph->atoms);
-    free(graph->row_ptr);
-    free(graph->col_indices);
-    free(graph->bond_types);
+
+    /* Arena allocation: everything in one block, single free */
     free(graph);
 }
 
@@ -413,27 +458,41 @@ static const char* atom_type_to_symbol(SmilesAtomType type) {
 
 /* Simplified Morgan algorithm for canonical ordering */
 static void compute_morgan_numbers(const SmilesGraph* graph, int* morgan, int iterations) {
-    /* Initialize with degree */
+    /* Allocate two buffers for ping-pong (eliminates 10 malloc/free per call) */
+    int* buffer_a = (int*)malloc(graph->num_atoms * sizeof(int));
+    int* buffer_b = (int*)malloc(graph->num_atoms * sizeof(int));
+
+    /* Initialize buffer_a with degree */
     for (int i = 0; i < graph->num_atoms; i++) {
-        morgan[i] = graph->row_ptr[i + 1] - graph->row_ptr[i];
+        buffer_a[i] = graph->row_ptr[i + 1] - graph->row_ptr[i];
     }
 
-    /* Iterate to propagate connectivity */
-    for (int iter = 0; iter < iterations; iter++) {
-        int* new_morgan = (int*)calloc(graph->num_atoms, sizeof(int));
+    int* current = buffer_a;
+    int* next = buffer_b;
 
+    /* Iterate to propagate connectivity with pointer swapping */
+    for (int iter = 0; iter < iterations; iter++) {
         for (int i = 0; i < graph->num_atoms; i++) {
-            int sum = morgan[i];
+            int sum = current[i];
             for (int j = graph->row_ptr[i]; j < graph->row_ptr[i + 1]; j++) {
                 int neighbor = graph->col_indices[j];
-                sum += morgan[neighbor];
+                sum += current[neighbor];
             }
-            new_morgan[i] = sum;
+            next[i] = sum;
         }
 
-        memcpy(morgan, new_morgan, graph->num_atoms * sizeof(int));
-        free(new_morgan);
+        /* Swap pointers instead of memcpy */
+        int* temp = current;
+        current = next;
+        next = temp;
     }
+
+    /* Copy final result to output (only 1 memcpy instead of 10) */
+    memcpy(morgan, current, graph->num_atoms * sizeof(int));
+
+    /* Free both buffers */
+    free(buffer_a);
+    free(buffer_b);
 }
 
 /* Simple canonical SMILES generation (MVP) */

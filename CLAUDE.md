@@ -1,0 +1,195 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+libsml is a minimalist, high-performance SMILES (Simplified Molecular Input Line Entry System) parser implemented as a header-only C library. The project operates across three domains:
+1. **C implementation** - Zero-dependency, performance-critical parsing library
+2. **Technical documentation** - VitePress-based documentation site
+3. **Academic research** - LaTeX papers and thesis
+
+**Design Philosophy:**
+- Zero-copy parsing with minimal allocations
+- CSR (Compressed Sparse Row) graph representation for cache locality
+- Data-oriented design with Structure of Arrays (SoA)
+- Target performance: >1M molecules/second/core
+
+## Development Commands
+
+### Building and Testing
+```bash
+# Compile and run tests (with address/undefined behavior sanitizers)
+make test
+
+# Run tests with Valgrind for memory leak detection
+make memcheck
+
+# Generate code coverage report
+make coverage
+
+# Clean all build artifacts
+make clean
+```
+
+### Documentation
+```bash
+# Generate API documentation (Doxygen)
+make docs-api
+
+# Build VitePress documentation site
+make docs-site
+
+# Generate all documentation
+make docs
+```
+
+### Academic Papers
+```bash
+# Compile SBC conference article (LaTeX)
+make papers-sbc
+
+# Compile thesis (LaTeX)
+make papers-thesis
+
+# Compile all papers
+make papers
+```
+
+## Architecture
+
+### Header-Only Library Design
+The library follows the stb-style header-only pattern:
+- **Public API**: `include/smiles.h` - All public types and functions
+- **Implementation**: Included via `#define SMILES_IMPLEMENTATION` before including the header
+- **Single file deployment**: Users only need to copy `smiles.h`
+
+### Core Pipeline
+```
+Input SMILES String
+    ↓
+Tokenizer (DFA) → Zero-copy token stream
+    ↓
+Parser (Shunting Yard) → Syntax validation & graph construction
+    ↓
+Graph Builder → CSR structure
+    ↓
+SmilesGraph (immutable)
+```
+
+### Data Structures
+
+**SmilesGraph (CSR format):**
+- `atoms[]` - Array of atom data (type, charge, hydrogen count)
+- `row_ptr[]` - CSR row pointers (size: num_atoms + 1)
+- `col_indices[]` - CSR column indices (size: num_edges)
+- `bond_types[]` - Bond type for each edge
+- Benefits: O(1) adjacency queries, cache-friendly iteration, O(V + E) space
+
+**Design Rationale:**
+- CSR over adjacency lists for better cache locality
+- SoA (Structure of Arrays) to separate hot/cold data
+- Arena allocation planned for O(1) cleanup
+
+## Code Standards
+
+### Language and Style
+- **Standard**: ANSI C99 only (no C++ features unless explicitly requested)
+- **Indentation**: 4 spaces (no tabs)
+- **Braces**: K&R style (opening brace on same line)
+- **Naming**:
+  - Functions: `snake_case` with `smiles_` prefix for public API
+  - Types: `CamelCase` (e.g., `SmilesGraph`, `SmilesAtom`)
+  - Constants: `SCREAMING_SNAKE_CASE` with `SMILES_` prefix
+  - Private functions: `static` with descriptive names
+
+### Documentation Requirements
+All public functions must have Doxygen comments:
+```c
+/**
+ * @brief Parse a SMILES string into a molecular graph
+ * @param smiles_string Input SMILES notation (null-terminated)
+ * @return Pointer to SmilesGraph or NULL on error
+ * @note Caller must free graph with smiles_graph_free()
+ * @complexity O(n) where n is length of input string
+ */
+SmilesGraph* smiles_parse(const char* smiles_string);
+```
+
+### Commit Message Format
+Use conventional commits with scope:
+- `feat(parser): implement ring closure detection`
+- `fix(tokenizer): handle multi-char elements (Cl, Br)`
+- `docs(arch): add FSM diagram for tokenizer`
+- `paper(methodology): explain CSR graph structure`
+- `test(parser): add edge cases for branching`
+
+## Development Workflow
+
+### Before Committing
+- [ ] Code compiles without warnings (`-Wall -Wextra -pedantic`)
+- [ ] All tests pass (`make test`)
+- [ ] No memory leaks (`make memcheck`)
+- [ ] Public functions have Doxygen comments
+- [ ] Update TODO.md if adding/completing major features
+- [ ] Update relevant documentation if architecture changes
+
+### Test-Driven Development
+1. Write test in `tests/test_main.c`
+2. Implement feature in `include/smiles.h`
+3. Verify with `make test`
+4. Check memory safety with `make memcheck`
+
+### Documentation Synchronization
+When completing a feature:
+1. Commit the code
+2. Update VitePress docs in `docs/` for user-facing changes
+3. Update LaTeX papers in `papers/` for significant design decisions
+4. Regenerate API docs: `make docs-api`
+
+## Project Context
+
+### Current Status (MVP Phase)
+- Basic tokenizer: recognizes organic atoms (C, N, O, S, P)
+- Simple parser: linear chains only (no branches, rings, or bonds yet)
+- CSR structure defined but not fully implemented
+- Target completion: December 15, 2025
+
+### Key Gaps to Address
+1. **Tokenizer**: Add support for multi-char elements (Cl, Br), bracketed atoms, stereochemistry
+2. **Parser**: Implement Shunting Yard algorithm for branches `()` and ring closures
+3. **Graph Builder**: Populate CSR structure with bidirectional edges
+4. **Validation**: Check balanced parentheses, closed rings, valid chemical valence
+
+### Academic Context
+- **SBC Article**: 14-page conference paper (Related Work section complete)
+- **Thesis**: Literature review complete, methodology in progress
+- **References**: Follow ABNT (Brazilian) standards for citations
+
+## AI Assistant Guidelines
+
+### Tone and Communication
+- **Language**: Portuguese (Brazil) for explanations, English for code/comments/commits
+- **Tone**: Formal, academic, pragmatic, extremely technical
+- **NO EMOJIS**: Never use emojis in any output
+- Focus on technical accuracy over conversational polish
+
+### Code Modifications
+- ALWAYS read files before suggesting modifications
+- Prefer editing existing code over creating new files
+- Do NOT add features beyond what is requested
+- Do NOT over-engineer solutions
+- Keep implementations minimal and focused
+- Avoid premature abstractions
+
+### Key Principles
+- **Zero-copy**: Avoid unnecessary string copies, use pointers to input
+- **Memory safety**: Validate all buffer accesses, document pointer ownership
+- **Performance**: Document Big O complexity for critical functions
+- **Simplicity**: One function, one purpose
+
+### References
+- **SMILES Specification**: OpenSMILES v1.0 (http://opensmiles.org/)
+- **CSR Format**: Buluç et al. 2009, "Parallel sparse matrix-vector and matrix-transpose-vector multiplication using compressed sparse blocks"
+- **C Standards**: K&R "The C Programming Language"
+- **Algorithms**: Cormen et al. "Introduction to Algorithms"

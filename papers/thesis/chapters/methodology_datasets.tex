@@ -1,0 +1,79 @@
+## Seção de Metodologia - Datasets Benchmark
+
+### Datasets de Validação
+
+Para validação rigorosa da corretude e performance do parser `libsml`, selecionamos 8 datasets benchmark amplamente utilizados na literatura quimioinformática. A Tabela X apresenta as características principais de cada dataset.
+
+\begin{table}[h]
+\centering
+\caption{Datasets benchmark para validação de parsers SMILES}
+\label{tab:datasets}
+\begin{tabular}{lrllp{5cm}}
+\hline
+\textbf{Dataset} & \textbf{Moléculas} & \textbf{Complexidade} & \textbf{Licença} & \textbf{Uso Principal} \\
+\hline
+ChEMBL \cite{gaulton2017chembl} & 2.4M & Alta & CC BY-SA 3.0 & Validação de conformidade OpenSMILES \\
+ZINC20 \cite{irwin2020zinc20} & 10M+ & Moderada & Público & Testes de escalabilidade \\
+PubChem \cite{kim2023pubchem} & 110M & Extrema & Domínio Público & Robustez (casos patológicos) \\
+DrugBank \cite{wishart2018drugbank} & 15k & Alta & Acadêmica & Gold standard farmacêutico \\
+QM9 \cite{ramakrishnan2014qm9} & 134k & Baixa-Mod. & CC BY 4.0 & Testes de regressão \\
+BindingDB \cite{gilson2016bindingdb} & 2.8M & Alta & CC BY 4.0 & SAR estrutura-atividade \\
+GDB-13 \cite{reymond2012gdb} & 1B & Baixa & Acadêmica & Cobertura de espaço químico \\
+Tox21 \cite{huang2016tox21} & 12k & Moderada & Público & CI/CD unit tests \\
+\hline
+\end{tabular}
+\end{table}
+
+### Estratégia de Validação em Fases
+
+A validação segue 4 fases progressivas \cite{ramakrishnan2014qm9,gaulton2017chembl}:
+
+\begin{description}
+    \item[Fase 1 - Corretude] Parse de DrugBank (100\% dos fármacos FDA-approved), QM9 (validação de percepção de anéis), ChEMBL Organic subset (estereoquímica).
+    
+    \item[Fase 2 - Performance] ZINC In-Stock (10M moléculas) para throughput (target: >1M mol/s/core), ChEMBL completo (footprint <100 bytes/molécula), profiling com \texttt{perf stat}.
+    
+    \item[Fase 3 - Robustez] PubChem subset para SMILES inválidos, fuzz testing com AFL++, GDB-13 para canonicalização (Morgan algorithm).
+    
+    \item[Fase 4 - Comparação] Benchmark direto vs. RDKit: tempo de parsing (speedup esperado: 5-10x), uso de memória (redução: 10x), concordância de canonical SMILES (>99.9\%).
+\end{description}
+
+### Métricas de Validação
+
+Definimos 5 métricas quantitativas para avaliação:
+
+\begin{enumerate}
+    \item \textbf{Taxa de Parsing}: Moléculas parseadas por segundo por core (mol/s/core)
+    \item \textbf{Footprint de Memória}: Bytes médios por molécula alocados
+    \item \textbf{Taxa de Erro}: Porcentagem de SMILES rejeitados incorretamente
+    \item \textbf{Concordância Canônica}: Similaridade de Canonical SMILES vs. RDKit
+    \item \textbf{Cache Miss Rate}: L1/L2 cache misses medidos via \texttt{perf}
+\end{enumerate}
+
+Todos os experimentos serão executados em máquina padrão (Intel i7-12700K, 32GB RAM DDR4-3200) para reprodutibilidade \cite{irwin2020zinc20}.
+
+### Justificativa dos Datasets Selecionados
+
+\textbf{ChEMBL} \cite{gaulton2017chembl} é o dataset primário por ser manualmente curado e conter moléculas bioativas com propriedades drug-like, representando casos de uso reais em descoberta de fármacos. Com 2.4M compostos, fornece tamanho amostral estatisticamente significativo para medições de throughput.
+
+\textbf{DrugBank} \cite{wishart2018drugbank} serve como \textit{gold standard} farmacêutico: um parser deve obrigatoriamente parsear 100\% dos fármacos aprovados pela FDA sem erros. Contém extensa estereoquímica (>60\% quirais) e notação @/@@ para testar robustez.
+
+\textbf{ZINC20} \cite{irwin2020zinc20} é critical para testes de escalabilidade. O subset "In Stock" (10M moléculas comercialmente disponíveis) permite validar complexidade $O(N)$ linear do parser sob carga extrema, condição típica de high-throughput virtual screening (HTVS).
+
+\textbf{QM9} \cite{ramakrishnan2014qm9} oferece 134k pequenas moléculas orgânicas (≤9 átomos pesados) com propriedades quânticas calculadas por DFT. Amplamente usado em papers de machine learning, garante reprodutibilidade científica e permite testes de regressão rápidos (<1s para dataset completo).
+
+\textbf{PubChem} \cite{kim2023pubchem}, com 110M compostos, contém casos patológicos (polímeros com 1000+ átomos, isótopos, organometálicos) essenciais para stress testing de error handling. Dados user-submitted incluem SMILES malformados que validam robustez do parser.
+
+\textbf{GDB-13/17} \cite{reymond2012gdb} são enumerações exaustivas de moléculas pequenas até 13/17 átomos. Com 1 bilhão+ de compostos, testam limites de canonicalização (algoritmo de Morgan) em isômeros estruturais.
+
+\textbf{Tox21} \cite{huang2016tox21} e \textbf{BindingDB} \cite{gilson2016bindingdb} fornecem contexto biológico (toxicidade, afinidade proteína-ligante) para validação em workflows de química computacional.
+
+A combinação desses 8 datasets cobre:
+\begin{itemize}
+    \item \textbf{Diversidade química}: De moléculas pequenas (QM9) a macromoléculas (PubChem)
+    \item \textbf{Casos de uso}: Drug discovery (ChEMBL), toxicologia (Tox21), química quântica (QM9)
+    \item \textbf{Escala}: De 12k (Tox21) a 1B+ (GDB-13)
+    \item \textbf{Complexidade SMILES}: Estereoquímica (DrugBank), aromáticos (ChEMBL), organometálicos (PubChem)
+\end{itemize}
+
+Esta estratégia multi-dataset garante que `libsml` seja validado contra o \textit{state-of-the-art} estabelecido em RDKit e OpenBabel, com justificativa acadêmica sólida para cada escolha de benchmark \cite{gaulton2017chembl,ramakrishnan2014qm9,irwin2020zinc20}.

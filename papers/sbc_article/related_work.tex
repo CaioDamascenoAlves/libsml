@@ -1,0 +1,64 @@
+\section{Trabalhos Relacionados}
+
+A representação computacional de estruturas moleculares constitui um desafio fundamental em quimioinformática. Enquanto a teoria de grafos oferece a abstração matemática necessária para átomos e ligações, a codificação textual dessas informações depende de notações lineares. O \emph{Simplified Molecular Input Line Entry System} (SMILES), introduzido por Weininger no final dos anos 1980 \cite{weininger1988smiles}, tornou-se ubíquo devido à sua compactação e legibilidade humana. Contudo, a aparente simplicidade da notação mascara uma profunda complexidade computacional necessária para analisar, validar e instanciar essas strings em grafos químicos semanticamente significativos.
+
+\subsection{Limitações dos Toolkits Existentes}
+
+As soluções de nível industrial atuais, como RDKit \cite{rdkit2024} e OpenBabel \cite{openbabel2011}, evoluíram para frameworks monolíticos. O RDKit, amplamente considerado o padrão-ouro em quimioinformática, é implementado em C++ moderno e depende fortemente das bibliotecas Boost, criando uma cadeia de dependências complexa que exclui seu uso em ambientes restritos como biosensores embarcados, drivers de kernel ou interfaces FFI (\emph{Foreign Function Interface}) leves para linguagens emergentes \cite{stb2024}. Similarmente, a arquitetura do OpenBabel, embora versátil, emprega um modelo de memória orientado a objetos que incorre em overhead significativo por átomo, gerando gargalos ao processar bibliotecas virtuais ultragrandes contendo bilhões de compostos \cite{openbabel2011}.
+
+O overhead da alocação dinâmica de objetos C++ manifesta-se de forma crítica em pipelines de \emph{High-Throughput Virtual Screening} (HTVS). A inicialização de objetos pesados e a alocação de memória não-contígua de containers padrão C++ (\texttt{std::vector}, \texttt{std::map}) induzem penalidades substanciais de coerência de cache \cite{bulucc2009sparse}. Benchmarks demonstram que a leitura de SMILES no RDKit atinge tipicamente 10k-50k moléculas/segundo/core, enquanto implementações otimizadas em Rust baseadas em princípios de \emph{Data-Oriented Design} alcançam speedups de $4\times$ \cite{rappoport2020chemcore}.
+
+\subsection{Teoria de Linguagens Formais Aplicada a SMILES}
+
+A análise sintática correta de SMILES exige compreensão de sua classificação na hierarquia de Chomsky. Embora strings lineares simples possam ser tokenizadas por Autômatos Finitos, a introdução de ramificações via parênteses (ex.: \texttt{CC(C)C}) introduz estruturas recursivas que requerem memória de profundidade arbitrária, necessitando de um Autômato de Pilha (\emph{Pushdown Automaton}) correspondente a uma Gramática Livre de Contexto (CFG) \cite{hopcroft2006automata}.
+
+A notação de fechamento de anéis (ex.: \texttt{C1...C1}) introduz referências cruzadas que tecnicamente movem a descrição para o domínio de Gramáticas Sensíveis ao Contexto (CSG), embora na prática os números de anel sejam tratados como tokens a serem resolvidos semanticamente \cite{opensmiles2016}. Duas estratégias principais emergem da literatura para parsing de SMILES em C de alta performance:
+
+\begin{enumerate}
+    \item \textbf{Recursive Descent}: Mapeamento direto entre regras gramaticais e funções C. Intuitivo, mas vulnerável a stack overflow em strings patológicas \cite{opensmiles2016}.
+    \item \textbf{Shunting Yard}: Algoritmo de Dijkstra \cite{dijkstra1961shunting} adaptado. Usa duas pilhas (operandos/operadores), permite implementação iterativa eliminando recursão, garantindo complexidade $O(n)$ linear.
+\end{enumerate}
+
+\subsection{Estruturas de Dados para Grafos Moleculares}
+
+Grafos moleculares distinguem-se de redes sociais ou web: são esparsos, possuem grau máximo baixo (raramente $> 6$) e frequentemente processados em lotes massivos. Toolkits como RDKit empregam modelos orientados a objetos onde \texttt{Atom} e \texttt{Bond} são classes. Esta abordagem resulta em:
+
+\begin{itemize}
+    \item \textbf{Fragmentação de Heap}: Milhões de pequenas alocações (\texttt{malloc}) causam fragmentação severa.
+    \item \textbf{Pointer Chasing}: Estruturas linkadas (\texttt{Atom} $\rightarrow$ \texttt{Bond} $\rightarrow$ \texttt{Atom}) forçam a CPU a buscar endereços aleatórios na memória, causando cache misses frequentes.
+\end{itemize}
+
+O formato \emph{Compressed Sparse Row} (CSR), emprestado de álgebra linear de alto desempenho, é altamente recomendado para grafos estáticos \cite{bulucc2009sparse}. Em contexto de grafos, CSR consiste em dois arrays principais: \texttt{adjacency} (vizinhos contíguos) e \texttt{offsets} (índices iniciais por átomo). Vantagens do CSR para moléculas:
+
+\begin{itemize}
+    \item \textbf{Compactação}: Elimina ponteiros \texttt{next}, economizando 4-8 bytes/aresta.
+    \item \textbf{Localidade de Cache}: Dados de conectividade contíguos utilizam efetivamente cache lines da CPU.
+    \item \textbf{Alocação Única}: Toda conectividade do grafo alocada em um único \texttt{malloc}, reduzindo overhead de chamadas de sistema.
+\end{itemize}
+
+\subsection{Percepção de Anéis e Aromaticidade}
+
+A transformação de string SMILES para grafo enriquecido semanticamente requer algoritmos de percepção de anéis e detecção de aromaticidade. O requisito padrão é o \emph{Smallest Set of Smallest Rings} (SSSR), uma Base de Ciclo Mínima (MCB) do grafo \cite{berger2017cyclic}. Enquanto algoritmos MCB gerais como Horton ou de Pina são $O(V^3)$, grafos moleculares esparsos e planares permitem abordagens BFS otimizadas.
+
+A detecção de aromaticidade via regra de Hückel ($4n + 2$ elétrons $\pi$) \cite{balaban1976chemical} requer tabelas de contribuição eletrônica. A kekulização (atribuição de ligações alternadas simples/duplas) equivale a encontrar um \emph{Perfect Matching} no grafo, solucionável via algoritmo de Blossom de Edmonds ou, mais eficientemente para grafos químicos, backtracking simples \cite{weininger1989unique}.
+
+\subsection{Canonicalização e Algoritmo de Morgan}
+
+A canonicalização garante que isômeros estruturais (ex.: \texttt{CCO} e \texttt{OCC}) mapeiem para strings SMILES idênticas, crucial para deduplicação de bases de dados. O Algoritmo de Morgan \cite{morgan1965generation} é a solução clássica:
+
+\begin{enumerate}
+    \item Atribuir invariante inicial a cada átomo (número atômico + grau).
+    \item Atualizar iterativamente o valor de cada átomo somando valores dos vizinhos.
+    \item Repetir até estabilização do número de valores únicos.
+    \item Usar valores para definir ordem única de travessia.
+\end{enumerate}
+
+Variantes modernas (CANGEN) \cite{schneider2015canonical} introduzem regras de desempate baseadas em propriedades do grafo para garantir terminação e unicidade em grafos altamente simétricos.
+
+\subsection{Hipergrafos e Representação Química Avançada}
+
+Ligações químicas são fenômenos quântico-mecânicos frequentemente envolvendo ligações multi-centro (ex.: ligação de 6 centros no benzeno). Formalmente descritas por \textbf{hipergrafos} (arestas conectando $N$ nós), a quimioinformática padrão aproxima usando grafos simples com atributos de aresta "aromática" \cite{hypergraph2024molecular, horvath1992hypergraph}. Abordagens pragmáticas mantêm compatibilidade com a vasta maioria dos algoritmos quimioinformáticos operando em estruturas de Kekulé ou grafos marcados como aromáticos.
+
+\subsection{Lacuna Identificada}
+
+A literatura revela demanda crescente por bibliotecas "stb-style" \cite{stb2024}: single-header, domínio público, C puro, fáceis de integrar e otimizar. Tal biblioteca para SMILES democratizaria acesso a parsing químico robusto, viabilizando deployment em microcontroladores para espectrometria de massa portátil ou integração em pipelines paralelos massivos sem overhead de containerização requerido por toolkits pesados. A proposta deste trabalho preenche essa lacuna crítica no ecossistema.

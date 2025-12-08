@@ -1,0 +1,36 @@
+# Binários C
+*.o
+*.a
+*.so
+*.exe
+*.out
+build/
+
+# LaTeX
+*.aux
+*.log
+*.pdf
+*.synctex.gz
+*.toc
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+
+# Node.js (VitePress)
+node_modules/
+dist/
+.vitepress/cache/
+.vitepress/dist/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db

@@ -11,11 +11,143 @@
 
 void test_parse_simple_molecule() {
     printf("Test: Parse CCO (Etanol)... ");
-    
+
     SmilesGraph* g = smiles_parse("CCO");
     assert(g != NULL);
     assert(g->num_atoms == 3);
-    
+
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+/* ===== PARSER TESTS (CSR Graph Construction) ===== */
+
+void test_parser_single_bond_implicit() {
+    printf("Test: Parser CC (ethane) with implicit single bond... ");
+
+    SmilesGraph* g = smiles_parse("CC");
+    assert(g != NULL);
+    assert(g->num_atoms == 2);
+    assert(g->num_edges == 2);  /* Bidirectional: C0-C1 and C1-C0 */
+
+    /* Check CSR structure */
+    assert(g->row_ptr != NULL);
+    assert(g->col_indices != NULL);
+    assert(g->bond_types != NULL);
+
+    /* C0 has 1 neighbor: C1 */
+    assert(g->row_ptr[0] == 0);
+    assert(g->row_ptr[1] == 1);
+    assert(g->col_indices[0] == 1);
+    assert(g->bond_types[0] == SMILES_BOND_SINGLE);
+
+    /* C1 has 1 neighbor: C0 */
+    assert(g->row_ptr[2] == 2);
+    assert(g->col_indices[1] == 0);
+    assert(g->bond_types[1] == SMILES_BOND_SINGLE);
+
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+void test_parser_double_bond_explicit() {
+    printf("Test: Parser C=C (ethene) with explicit double bond... ");
+
+    SmilesGraph* g = smiles_parse("C=C");
+    assert(g != NULL);
+    assert(g->num_atoms == 2);
+    assert(g->num_edges == 2);
+
+    /* Both edges should be DOUBLE */
+    assert(g->bond_types[0] == SMILES_BOND_DOUBLE);
+    assert(g->bond_types[1] == SMILES_BOND_DOUBLE);
+
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+void test_parser_triple_bond() {
+    printf("Test: Parser C#C (ethyne) with triple bond... ");
+
+    SmilesGraph* g = smiles_parse("C#C");
+    assert(g != NULL);
+    assert(g->num_atoms == 2);
+    assert(g->num_edges == 2);
+
+    assert(g->bond_types[0] == SMILES_BOND_TRIPLE);
+    assert(g->bond_types[1] == SMILES_BOND_TRIPLE);
+
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+void test_parser_linear_chain() {
+    printf("Test: Parser CCCC (butane) linear chain... ");
+
+    SmilesGraph* g = smiles_parse("CCCC");
+    assert(g != NULL);
+    assert(g->num_atoms == 4);
+    assert(g->num_edges == 6);  /* 3 bonds × 2 (bidirectional) */
+
+    /* C0 connects to C1 */
+    assert(g->col_indices[0] == 1);
+    /* C1 connects to C0 and C2 */
+    assert(g->row_ptr[2] - g->row_ptr[1] == 2);
+    /* C3 connects to C2 */
+    assert(g->col_indices[5] == 2);
+
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+void test_parser_branching() {
+    printf("Test: Parser CC(C)C (isobutane) with branch... ");
+
+    SmilesGraph* g = smiles_parse("CC(C)C");
+    assert(g != NULL);
+    assert(g->num_atoms == 4);
+    assert(g->num_edges == 6);  /* 3 bonds × 2 */
+
+    /* C1 (central) should connect to C0, C2, C3 */
+    int c1_degree = g->row_ptr[2] - g->row_ptr[1];
+    assert(c1_degree == 3);
+
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+void test_parser_ring_closure() {
+    printf("Test: Parser C1CCC1 (cyclobutane) with ring... ");
+
+    SmilesGraph* g = smiles_parse("C1CCC1");
+    assert(g != NULL);
+    assert(g->num_atoms == 4);
+    assert(g->num_edges == 8);  /* 4 bonds × 2 (forms a cycle) */
+
+    /* All atoms should have degree 2 in a 4-cycle */
+    for (int i = 0; i < 4; i++) {
+        int degree = g->row_ptr[i+1] - g->row_ptr[i];
+        assert(degree == 2);
+    }
+
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+void test_parser_benzene() {
+    printf("Test: Parser c1ccccc1 (benzene) aromatic ring... ");
+
+    SmilesGraph* g = smiles_parse("c1ccccc1");
+    assert(g != NULL);
+    assert(g->num_atoms == 6);
+    assert(g->num_edges == 12);  /* 6 bonds × 2 */
+
+    /* All atoms should have degree 2 in a 6-cycle */
+    for (int i = 0; i < 6; i++) {
+        int degree = g->row_ptr[i+1] - g->row_ptr[i];
+        assert(degree == 2);
+    }
+
     smiles_graph_free(g);
     printf("OK\n");
 }
@@ -191,14 +323,21 @@ void test_tokenizer_benzene() {
 int main() {
     printf("=== Running libsml Tests ===\n\n");
 
-    /* Parser tests */
+    /* Old parser tests */
     test_parse_simple_molecule();
     test_parse_empty_string();
     test_atom_count();
 
-    printf("\n");
+    printf("\n--- Parser CSR Graph Tests ---\n");
+    test_parser_single_bond_implicit();
+    test_parser_double_bond_explicit();
+    test_parser_triple_bond();
+    test_parser_linear_chain();
+    test_parser_branching();
+    test_parser_ring_closure();
+    test_parser_benzene();
 
-    /* Tokenizer tests (TDD) */
+    printf("\n--- Tokenizer Tests ---\n");
     test_tokenizer_single_atom();
     test_tokenizer_multi_char_atom();
     test_tokenizer_bonds();

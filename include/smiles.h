@@ -120,12 +120,35 @@ void smiles_print_graph(const SmilesGraph* graph);
 #include <stdio.h>
 #include <ctype.h>
 
-/* Internal parser state */
+/* Edge list for dynamic construction */
 typedef struct {
-    const char* input;
-    size_t pos;
-    SmilesGraph* graph;
-    int capacity;
+    int from;
+    int to;
+    SmilesBondType bond_type;
+} Edge;
+
+/* Ring closure tracking */
+typedef struct {
+    int atom_idx;
+    SmilesBondType bond_type;
+} RingClosure;
+
+/* Parser state (DDD: Aggregate) */
+typedef struct {
+    SmilesAtom* atoms;
+    int num_atoms;
+    int atom_capacity;
+
+    Edge* edges;
+    int num_edges;
+    int edge_capacity;
+
+    int* branch_stack;      /* Stack of atom indices for branches */
+    int branch_sp;          /* Stack pointer */
+    int branch_capacity;
+
+    RingClosure rings[100]; /* Ring closures by number */
+    int last_atom;          /* Last atom added */
 } ParserState;
 
 static SmilesAtomType char_to_atom(char c) {
@@ -135,38 +158,169 @@ static SmilesAtomType char_to_atom(char c) {
         case 'O': return SMILES_ATOM_O;
         case 'S': return SMILES_ATOM_S;
         case 'P': return SMILES_ATOM_P;
+        case 'B': return SMILES_ATOM_C;  /* Treat B as generic */
+        case 'F': return SMILES_ATOM_C;
+        case 'I': return SMILES_ATOM_C;
         default: return SMILES_ATOM_UNKNOWN;
     }
+}
+
+/* Helper: Add edge to edge list */
+static void add_edge(ParserState* state, int from, int to, SmilesBondType bond_type) {
+    if (state->num_edges >= state->edge_capacity) {
+        state->edge_capacity *= 2;
+        state->edges = (Edge*)realloc(state->edges, state->edge_capacity * sizeof(Edge));
+    }
+    state->edges[state->num_edges].from = from;
+    state->edges[state->num_edges].to = to;
+    state->edges[state->num_edges].bond_type = bond_type;
+    state->num_edges++;
+}
+
+/* Helper: Add atom */
+static int add_atom(ParserState* state, SmilesAtomType type) {
+    if (state->num_atoms >= state->atom_capacity) {
+        state->atom_capacity *= 2;
+        state->atoms = (SmilesAtom*)realloc(state->atoms, state->atom_capacity * sizeof(SmilesAtom));
+    }
+    state->atoms[state->num_atoms].type = type;
+    state->atoms[state->num_atoms].charge = 0;
+    state->atoms[state->num_atoms].hydrogen_count = 0;
+    return state->num_atoms++;
+}
+
+/* Helper: Convert edge list to CSR */
+static void build_csr(SmilesGraph* graph, Edge* edges, int num_edges, int num_atoms) {
+    /* Allocate CSR arrays */
+    graph->row_ptr = (int*)calloc(num_atoms + 1, sizeof(int));
+    graph->col_indices = (int*)malloc(num_edges * sizeof(int));
+    graph->bond_types = (SmilesBondType*)malloc(num_edges * sizeof(SmilesBondType));
+    graph->num_edges = num_edges;
+
+    /* Count degree of each atom */
+    for (int i = 0; i < num_edges; i++) {
+        graph->row_ptr[edges[i].from + 1]++;
+    }
+
+    /* Cumulative sum for row_ptr */
+    for (int i = 0; i < num_atoms; i++) {
+        graph->row_ptr[i + 1] += graph->row_ptr[i];
+    }
+
+    /* Fill col_indices and bond_types */
+    int* current = (int*)calloc(num_atoms, sizeof(int));
+    for (int i = 0; i < num_edges; i++) {
+        int from = edges[i].from;
+        int pos = graph->row_ptr[from] + current[from];
+        graph->col_indices[pos] = edges[i].to;
+        graph->bond_types[pos] = edges[i].bond_type;
+        current[from]++;
+    }
+    free(current);
 }
 
 SmilesGraph* smiles_parse(const char* smiles_string) {
     if (!smiles_string || *smiles_string == '\0') {
         return NULL;
     }
-    
-    // Alocação inicial
-    SmilesGraph* graph = (SmilesGraph*)calloc(1, sizeof(SmilesGraph));
-    if (!graph) return NULL;
-    
-    int capacity = 16;
-    graph->atoms = (SmilesAtom*)calloc(capacity, sizeof(SmilesAtom));
-    graph->num_atoms = 0;
-    
-    // Parser simples (MVP)
-    for (const char* p = smiles_string; *p; p++) {
-        if (isalpha(*p)) {
-            if (graph->num_atoms >= capacity) {
-                capacity *= 2;
-                graph->atoms = (SmilesAtom*)realloc(graph->atoms, capacity * sizeof(SmilesAtom));
+
+    /* Initialize parser state */
+    ParserState state = {0};
+    state.atom_capacity = 16;
+    state.atoms = (SmilesAtom*)calloc(state.atom_capacity, sizeof(SmilesAtom));
+    state.edge_capacity = 32;
+    state.edges = (Edge*)malloc(state.edge_capacity * sizeof(Edge));
+    state.branch_capacity = 16;
+    state.branch_stack = (int*)malloc(state.branch_capacity * sizeof(int));
+    state.branch_sp = 0;
+    state.last_atom = -1;
+
+    for (int i = 0; i < 100; i++) {
+        state.rings[i].atom_idx = -1;
+    }
+
+    /* Tokenize and parse */
+    SmilesTokenizer tokenizer;
+    smiles_tokenizer_init(&tokenizer, smiles_string);
+
+    SmilesBondType pending_bond = SMILES_BOND_SINGLE;
+
+    while (1) {
+        SmilesToken token = smiles_tokenizer_next(&tokenizer);
+
+        if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_ERROR) {
+            break;
+        }
+
+        if (token.type == SMILES_TOKEN_ATOM_ORGANIC || token.type == SMILES_TOKEN_ATOM_BRACKET) {
+            /* Add atom */
+            SmilesAtomType atom_type = char_to_atom(token.start[0]);
+            int atom_idx = add_atom(&state, atom_type);
+
+            /* Connect to previous atom */
+            if (state.last_atom != -1) {
+                add_edge(&state, state.last_atom, atom_idx, pending_bond);
+                add_edge(&state, atom_idx, state.last_atom, pending_bond);
             }
-            
-            graph->atoms[graph->num_atoms].type = char_to_atom(*p);
-            graph->atoms[graph->num_atoms].charge = 0;
-            graph->atoms[graph->num_atoms].hydrogen_count = 0;
-            graph->num_atoms++;
+
+            state.last_atom = atom_idx;
+            pending_bond = SMILES_BOND_SINGLE;  /* Reset */
+        }
+        else if (token.type == SMILES_TOKEN_BOND_SINGLE) {
+            pending_bond = SMILES_BOND_SINGLE;
+        }
+        else if (token.type == SMILES_TOKEN_BOND_DOUBLE) {
+            pending_bond = SMILES_BOND_DOUBLE;
+        }
+        else if (token.type == SMILES_TOKEN_BOND_TRIPLE) {
+            pending_bond = SMILES_BOND_TRIPLE;
+        }
+        else if (token.type == SMILES_TOKEN_BOND_AROMATIC) {
+            pending_bond = SMILES_BOND_AROMATIC;
+        }
+        else if (token.type == SMILES_TOKEN_BRANCH_OPEN) {
+            /* Push current atom to stack */
+            if (state.branch_sp >= state.branch_capacity) {
+                state.branch_capacity *= 2;
+                state.branch_stack = (int*)realloc(state.branch_stack, state.branch_capacity * sizeof(int));
+            }
+            state.branch_stack[state.branch_sp++] = state.last_atom;
+        }
+        else if (token.type == SMILES_TOKEN_BRANCH_CLOSE) {
+            /* Pop from stack */
+            if (state.branch_sp > 0) {
+                state.last_atom = state.branch_stack[--state.branch_sp];
+            }
+        }
+        else if (token.type == SMILES_TOKEN_RING_CLOSURE) {
+            int ring_num = token.ring_number;
+            if (state.rings[ring_num].atom_idx == -1) {
+                /* Opening ring closure */
+                state.rings[ring_num].atom_idx = state.last_atom;
+                state.rings[ring_num].bond_type = pending_bond;
+            } else {
+                /* Closing ring closure */
+                int other_atom = state.rings[ring_num].atom_idx;
+                SmilesBondType bond = state.rings[ring_num].bond_type;
+                add_edge(&state, state.last_atom, other_atom, bond);
+                add_edge(&state, other_atom, state.last_atom, bond);
+                state.rings[ring_num].atom_idx = -1;  /* Reset */
+            }
+            pending_bond = SMILES_BOND_SINGLE;  /* Reset */
         }
     }
-    
+
+    /* Build final graph */
+    SmilesGraph* graph = (SmilesGraph*)calloc(1, sizeof(SmilesGraph));
+    graph->atoms = state.atoms;
+    graph->num_atoms = state.num_atoms;
+
+    build_csr(graph, state.edges, state.num_edges, state.num_atoms);
+
+    /* Cleanup temporary state */
+    free(state.edges);
+    free(state.branch_stack);
+
     return graph;
 }
 

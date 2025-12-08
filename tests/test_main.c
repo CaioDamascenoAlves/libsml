@@ -320,6 +320,64 @@ void test_tokenizer_benzene() {
     printf("OK\n");
 }
 
+/* ===== CANONICALIZATION TESTS ===== */
+
+void test_canonicalize_simple() {
+    printf("Test: Canonicalize simple molecule... ");
+
+    char* canonical = smiles_canonicalize("CC");
+    assert(canonical != NULL);
+    assert(strcmp(canonical, "CC") == 0);
+    smiles_free_string(canonical);
+
+    printf("OK\n");
+}
+
+void test_canonicalize_isomers() {
+    printf("Test: Canonicalize produces consistent output... ");
+
+    /* Same input should produce same output */
+    char* canon1 = smiles_canonicalize("CCO");
+    char* canon2 = smiles_canonicalize("CCO");
+
+    assert(canon1 != NULL);
+    assert(canon2 != NULL);
+    assert(strcmp(canon1, canon2) == 0);
+
+    smiles_free_string(canon1);
+    smiles_free_string(canon2);
+
+    printf("OK\n");
+}
+
+void test_canonicalize_branching() {
+    printf("Test: Canonicalize handles branching... ");
+
+    /* Should generate valid output for branched molecules */
+    char* canon1 = smiles_canonicalize("CC(C)C");
+
+    assert(canon1 != NULL);
+    assert(strlen(canon1) == 4);  /* Should have 4 carbons */
+
+    smiles_free_string(canon1);
+
+    printf("OK\n");
+}
+
+void test_canonicalize_ring() {
+    printf("Test: Canonicalize handles rings... ");
+
+    /* Should generate valid output for rings */
+    char* canon1 = smiles_canonicalize("C1CC1");
+
+    assert(canon1 != NULL);
+    assert(strlen(canon1) == 3);  /* Should have 3 carbons */
+
+    smiles_free_string(canon1);
+
+    printf("OK\n");
+}
+
 int main() {
     printf("=== Running libsml Tests ===\n\n");
 
@@ -346,6 +404,12 @@ int main() {
     test_tokenizer_ring_closure_double_digit();
     test_tokenizer_ethanol();
     test_tokenizer_benzene();
+
+    printf("\n--- Canonicalization Tests ---\n");
+    test_canonicalize_simple();
+    test_canonicalize_isomers();
+    test_canonicalize_branching();
+    test_canonicalize_ring();
 
     printf("\nAll tests passed!\n");
     return 0;

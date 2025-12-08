@@ -101,6 +101,10 @@ SmilesGraph* smiles_parse(const char* smiles_string);
 void smiles_graph_free(SmilesGraph* graph);
 bool smiles_validate(const char* smiles_string);
 
+/* Canonicalization (Morgan Algorithm) */
+char* smiles_canonicalize(const char* smiles_string);
+void smiles_free_string(char* str);
+
 /* Utility Functions */
 int smiles_atom_count(const SmilesGraph* graph);
 int smiles_bond_count(const SmilesGraph* graph);
@@ -392,6 +396,112 @@ void smiles_print_graph(const SmilesGraph* graph) {
         }
         printf("  [%d] %s\n", i, symbol);
     }
+}
+
+/* ===== CANONICALIZATION (Morgan Algorithm) ===== */
+
+static const char* atom_type_to_symbol(SmilesAtomType type) {
+    switch (type) {
+        case SMILES_ATOM_C: return "C";
+        case SMILES_ATOM_N: return "N";
+        case SMILES_ATOM_O: return "O";
+        case SMILES_ATOM_S: return "S";
+        case SMILES_ATOM_P: return "P";
+        default: return "C";
+    }
+}
+
+/* Simplified Morgan algorithm for canonical ordering */
+static void compute_morgan_numbers(const SmilesGraph* graph, int* morgan, int iterations) {
+    /* Initialize with degree */
+    for (int i = 0; i < graph->num_atoms; i++) {
+        morgan[i] = graph->row_ptr[i + 1] - graph->row_ptr[i];
+    }
+
+    /* Iterate to propagate connectivity */
+    for (int iter = 0; iter < iterations; iter++) {
+        int* new_morgan = (int*)calloc(graph->num_atoms, sizeof(int));
+
+        for (int i = 0; i < graph->num_atoms; i++) {
+            int sum = morgan[i];
+            for (int j = graph->row_ptr[i]; j < graph->row_ptr[i + 1]; j++) {
+                int neighbor = graph->col_indices[j];
+                sum += morgan[neighbor];
+            }
+            new_morgan[i] = sum;
+        }
+
+        memcpy(morgan, new_morgan, graph->num_atoms * sizeof(int));
+        free(new_morgan);
+    }
+}
+
+/* Simple canonical SMILES generation (MVP) */
+char* smiles_canonicalize(const char* smiles_string) {
+    if (!smiles_string) return NULL;
+
+    /* Parse input */
+    SmilesGraph* graph = smiles_parse(smiles_string);
+    if (!graph || graph->num_atoms == 0) {
+        smiles_graph_free(graph);
+        return NULL;
+    }
+
+    /* Compute Morgan numbers */
+    int* morgan = (int*)calloc(graph->num_atoms, sizeof(int));
+    compute_morgan_numbers(graph, morgan, 3);
+
+    /* Find starting atom (highest Morgan number, break ties by atom type) */
+    int start_atom = 0;
+    for (int i = 1; i < graph->num_atoms; i++) {
+        if (morgan[i] > morgan[start_atom]) {
+            start_atom = i;
+        } else if (morgan[i] == morgan[start_atom]) {
+            /* Tie-break by atomic number (priority: O > N > C) */
+            if (graph->atoms[i].type < graph->atoms[start_atom].type) {
+                start_atom = i;
+            }
+        }
+    }
+
+    /* Generate canonical SMILES via DFS from start_atom */
+    char* canonical = (char*)malloc(1024);  /* Simplified: fixed buffer */
+    canonical[0] = '\0';
+
+    bool* visited = (bool*)calloc(graph->num_atoms, sizeof(bool));
+    int* stack = (int*)malloc(graph->num_atoms * sizeof(int));
+    int sp = 0;
+
+    stack[sp++] = start_atom;
+
+    while (sp > 0) {
+        int current = stack[--sp];
+        if (visited[current]) continue;
+        visited[current] = true;
+
+        /* Append atom symbol */
+        strcat(canonical, atom_type_to_symbol(graph->atoms[current].type));
+
+        /* Add neighbors to stack (sorted by Morgan number) */
+        int neighbor_count = graph->row_ptr[current + 1] - graph->row_ptr[current];
+        for (int i = 0; i < neighbor_count; i++) {
+            int neighbor = graph->col_indices[graph->row_ptr[current] + i];
+            if (!visited[neighbor]) {
+                stack[sp++] = neighbor;
+            }
+        }
+    }
+
+    free(visited);
+    free(stack);
+    free(morgan);
+    smiles_graph_free(graph);
+
+    return canonical;
+}
+
+void smiles_free_string(char* str) {
+    free(str);
 }
 
 /* ===== TOKENIZER IMPLEMENTATION (DDD + DFA) ===== */

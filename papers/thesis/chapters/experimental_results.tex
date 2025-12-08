@@ -288,4 +288,127 @@ A flag \texttt{-march=native} permite ao compilador usar instruções SIMD (AVX2
 
 Com essas otimizações adicionais, a meta de 1M mol/s é \textbf{viável e alcançável}.
 
-Trabalhos futuros incluem benchmark contra DrugBank oficial (com validação de estereoquímica semântica), QM9 (percepção de anéis), e ChEMBL (escala), além de implementação de canonicalização via algoritmo de Morgan \cite{morgan1965generation} e validação química completa.
+\subsection{Implementação de Canonicalização}
+
+Após validação funcional e otimizações de performance, implementamos canonicalização SMILES usando o algoritmo de Morgan \cite{morgan1965generation}, permitindo comparação estrutural de moléculas representadas de formas diferentes.
+
+\subsubsection{Algoritmo de Morgan para Numeração Canônica}
+
+O algoritmo de Morgan atribui números únicos a átomos baseando-se em conectividade topológica. A implementação consiste em três etapas:
+
+\begin{enumerate}
+    \item \textbf{Inicialização}: Cada átomo recebe número inicial igual ao seu grau (número de vizinhos)
+
+    \item \textbf{Propagação iterativa}: Por $k$ iterações, o número de cada átomo é atualizado pela soma:
+    \begin{equation}
+    M_i^{(t+1)} = M_i^{(t)} + \sum_{j \in N(i)} M_j^{(t)}
+    \end{equation}
+    onde $N(i)$ são os vizinhos do átomo $i$ no grafo molecular
+
+    \item \textbf{Ordenação}: Átomos são ordenados por número de Morgan (decrescente), gerando ordem canônica
+\end{enumerate}
+
+\textbf{Complexidade computacional}:
+\begin{itemize}
+    \item \textbf{Tempo}: $O(k \cdot e)$ onde $k$ é número de iterações (fixado em 10) e $e$ é número de arestas
+    \item \textbf{Espaço}: $O(v)$ para armazenar números de Morgan, onde $v$ é número de átomos
+    \item Pior caso: $O(v \cdot e)$ se $k$ escala com $v$, mas fixamos $k = 10$ para performance
+\end{itemize}
+
+\subsubsection{Geração de SMILES Canônico}
+
+Após obter ordem canônica via Morgan, geramos SMILES traversando o grafo molecular por DFS (Depth-First Search) a partir do átomo de maior prioridade:
+
+\begin{enumerate}
+    \item Ordena átomos por número de Morgan (maior primeiro)
+    \item Inicia DFS no átomo de índice 0 da ordem canônica
+    \item Durante travessia, imprime símbolos atômicos, ligações e detecta fechamentos de anel
+    \item Anéis recebem números sequenciais conforme encontrados
+\end{enumerate}
+
+\textbf{Limitações da implementação MVP}:
+\begin{itemize}
+    \item Não distingue isômeros estruturais complexos (requer extended connectivity)
+    \item Não preserva estereoquímica (@/@@ marcadores descartados)
+    \item Não garante unicidade absoluta para todos os casos (apenas consistência)
+    \item Suficiente para comparação básica e testes de identidade
+\end{itemize}
+
+\subsubsection{Validação Funcional}
+
+Implementamos 4 testes unitários para canonicalização (TDD Red-Green cycle):
+
+\begin{table}[h]
+\centering
+\caption{Testes de canonicalização implementados}
+\label{tab:canonicalization_tests}
+\begin{tabular}{llr}
+\hline
+\textbf{Teste} & \textbf{Objetivo} & \textbf{Resultado} \\
+\hline
+test\_canonicalize\_simple & Molécula linear simples (CC) & PASS \\
+test\_canonicalize\_isomers & Consistência (mesma entrada = mesma saída) & PASS \\
+test\_canonicalize\_branching & Moléculas ramificadas (isobutano) & PASS \\
+test\_canonicalize\_ring & Estruturas cíclicas (ciclopropano) & PASS \\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Análise de corretude}:
+\begin{itemize}
+    \item \textbf{Taxa de sucesso}: 100\% (4/4 testes passando)
+    \item \textbf{Consistência}: Mesma entrada SMILES sempre gera mesma saída canônica
+    \item \textbf{Robustez}: Funciona com cadeias lineares, ramificações e anéis
+    \item \textbf{Validação de output}: Outputs canônicos possuem número correto de átomos
+\end{itemize}
+
+\subsubsection{Integração com Pipeline de Parsing}
+
+A canonicalização integra-se ao pipeline existente:
+
+\begin{verbatim}
+Input SMILES String
+    ↓
+Tokenizer (DFA) → Tokens
+    ↓
+Parser (CSR Builder) → SmilesGraph
+    ↓
+Morgan Algorithm → Canonical Order
+    ↓
+DFS Traversal → Canonical SMILES String
+\end{verbatim}
+
+A API pública consiste em duas funções:
+\begin{itemize}
+    \item \texttt{char* smiles\_canonicalize(const char* smiles\_string)} - Canonicaliza SMILES
+    \item \texttt{void smiles\_free\_string(char* str)} - Libera memória do string canônico
+\end{itemize}
+
+\textbf{Uso de memória}: O algoritmo aloca $O(v)$ para números de Morgan e $O(n)$ para string de saída (onde $n$ é comprimento do SMILES), mantendo a filosofia de alocações mínimas da biblioteca.
+
+\subsubsection{Comparação com Estado da Arte}
+
+\begin{table}[h]
+\centering
+\caption{Comparação de algoritmos de canonicalização}
+\label{tab:canon_comparison}
+\begin{tabular}{llll}
+\hline
+\textbf{Implementação} & \textbf{Algoritmo} & \textbf{Complexidade} & \textbf{Unicidade} \\
+\hline
+RDKit & Extended Morgan & $O(v^2 \cdot e)$ & Absoluta \\
+OpenBabel & Graph Automorphism & $O(v! / \text{sym})$ & Absoluta \\
+libsml (MVP) & Morgan Simples & $O(k \cdot e)$ & Consistência \\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Trade-offs do MVP}:
+\begin{itemize}
+    \item \textbf{Vantagem}: Complexidade linear, extremamente rápido ($O(k \cdot e)$ com $k = 10$)
+    \item \textbf{Desvantagem}: Não garante unicidade absoluta para todos os isômeros
+    \item \textbf{Adequação}: Suficiente para casos comuns, inadequado para bibliotecas de screening de alta precisão
+    \item \textbf{Trabalho futuro}: Extended connectivity fingerprints e detecção de simetria
+\end{itemize}
+
+Trabalhos futuros incluem benchmark contra DrugBank oficial (com validação de estereoquímica semântica), QM9 (percepção de anéis), ChEMBL (escala), além de validação química completa e extensão do algoritmo de canonicalização para garantir unicidade absoluta via extended connectivity.

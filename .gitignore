@@ -48,3 +48,7 @@ pnpm-lock.yaml
 .DS_Store
 Thumbs.db
 tests/datasets/*.csv
+
+# Test runners
+test_valence_runner
+test_runner

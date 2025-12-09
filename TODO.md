@@ -250,22 +250,13 @@ Expandir libsml para incluir algoritmos avançados de teoria de grafos aplicados
   - **Próximo**: Validação experimental com NMRSHIFTDB dataset
 
 - [ ] **Betweenness Centrality** - 🔥 PRÓXIMA PRIORIDADE
-  - [ ] Implementar algoritmo PageRank adaptado para grafos moleculares
-  - [ ] API: `libsml_molecular_pagerank(graph, pagerank, damping, max_iter, tol)`
-  - [ ] Predição de reatividade aromática baseada em densidade eletrônica
-  - [ ] Validação: Correlação com NMR chemical shifts
-  - [ ] Referências: Page & Brin (1998), implementação em GRAPH_ALGORITHMS_CODE_REFERENCE.md
-  - [ ] Potencial paper: "Molecular PageRank for NMR Prediction" (JCIM)
-  - Estimativa: 2-3 horas de implementação
-
-- [ ] **Betweenness Centrality** - PRIORIDADE ALTA
   - [ ] Implementar algoritmo de Brandes (2001) para betweenness
-  - [ ] API: `libsml_betweenness_centrality(graph, betweenness)`
+  - [ ] API: `smiles_betweenness_centrality(graph, betweenness)`
   - [ ] Identificação de átomos "linker" em fármacos
   - [ ] Aplicação em drug design para otimização estrutural
-  - [ ] Referência: Brandes (2001), código completo disponível
+  - [ ] Referência: Brandes (2001), código completo em GRAPH_ALGORITHMS_CODE_REFERENCE.md
   - [ ] Potencial paper: "Betweenness Centrality in Drug Design" (JMedChem)
-  - Estimativa: 3-4 horas
+  - **Estimativa: 3-4 horas**
 
 - [ ] **Degree, Closeness, Eigenvector Centrality** - PRIORIDADE MÉDIA
   - [ ] Implementar métricas básicas de centralidade

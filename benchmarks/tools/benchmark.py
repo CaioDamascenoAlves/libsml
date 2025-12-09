@@ -6,11 +6,11 @@ from rdkit import Chem
 
 # --- Configuration ---
 LIBSML_BENCHMARKS = {
-    "tox21": "./libsml-git/tests/benchmark_tox21",
-    "canonicalization": "./libsml-git/tests/benchmark_canonicalization",
-    "stereochemistry": "./libsml-git/tests/benchmark_stereochemistry",
+    "tox21": "benchmarks/src/benchmark_tox21",
+    "canonicalization": "benchmarks/src/benchmark_canonicalization",
+    "stereochemistry": "benchmarks/src/benchmark_stereochemistry",
 }
-DATASET_PATH = "./libsml-git/tests/datasets/tox21_smiles.csv"
+DATASET_PATH = "benchmarks/datasets/tox21_smiles.csv"
 NUM_REPETITIONS = 5
 TARGET_THROUGHPUT_MOL_PER_SEC = 1_000_000
 

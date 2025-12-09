@@ -1,47 +1,100 @@
 # Makefile para libsml
-# Facilita compilação de testes, documentação e papers
+# Facilita compilação de testes, benchmarks, documentação e papers
 
 CC = gcc
-CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2
+CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I.
 TESTFLAGS = -g -fsanitize=address -fsanitize=undefined
+BENCHFLAGS = -O3 -march=native -DNDEBUG
 
 # Directories
 SRC_DIR = src
-TEST_DIR = tests
+TEST_DIR = tests/unit
+BENCH_DIR = benchmarks/src
 DOCS_DIR = docs
 PAPERS_DIR = papers
 
+# Output directories
+BUILD_DIR = build
+TEST_BUILD = $(BUILD_DIR)/tests
+BENCH_BUILD = $(BUILD_DIR)/benchmarks
+
 # Targets
-.PHONY: all test docs papers clean help
+.PHONY: all test bench docs papers clean help
 
 all: test
 
-# Compile and run tests
+# ===== UNIT TESTS =====
 test: test-main test-stereo test-i18n test-valence
 
 test-main:
 	@echo "=== Building Main Tests ==="
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o test_runner $(TEST_DIR)/test_main.c
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_main $(TEST_DIR)/test_main.c
 	@echo "=== Running Main Tests ==="
-	./test_runner
+	@$(TEST_BUILD)/test_main
 
 test-stereo:
 	@echo "=== Building Stereochemistry Tests ==="
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o test_stereo_runner $(TEST_DIR)/test_stereo.c
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_stereo $(TEST_DIR)/test_stereo.c
 	@echo "=== Running Stereochemistry Tests ==="
-	./test_stereo_runner
+	@$(TEST_BUILD)/test_stereo
 
 test-i18n:
 	@echo "=== Building I18n & A11y Tests ==="
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o test_i18n_runner $(TEST_DIR)/test_i18n.c
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_i18n $(TEST_DIR)/test_i18n.c
 	@echo "=== Running I18n & A11y Tests ==="
-	./test_i18n_runner
+	@$(TEST_BUILD)/test_i18n
 
 test-valence:
 	@echo "=== Building Valence Validation Tests ==="
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o test_valence_runner $(TEST_DIR)/test_valence.c
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_valence $(TEST_DIR)/test_valence.c
 	@echo "=== Running Valence Validation Tests ==="
-	./test_valence_runner
+	@$(TEST_BUILD)/test_valence
+
+# ===== BENCHMARKS =====
+bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory
+
+bench-tox21:
+	@echo "=== Building Tox21 Benchmark ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_tox21 $(BENCH_DIR)/benchmark_tox21.c
+	@echo "=== Running Tox21 Benchmark ==="
+	@$(BENCH_BUILD)/benchmark_tox21
+
+bench-stereo:
+	@echo "=== Building Stereochemistry Benchmark ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_stereo $(BENCH_DIR)/benchmark_stereochemistry.c
+	@echo "=== Running Stereochemistry Benchmark ==="
+	@$(BENCH_BUILD)/benchmark_stereo
+
+bench-canon:
+	@echo "=== Building Canonicalization Benchmark ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_canon $(BENCH_DIR)/benchmark_canonicalization.c
+	@echo "=== Running Canonicalization Benchmark ==="
+	@$(BENCH_BUILD)/benchmark_canon
+
+bench-valence:
+	@echo "=== Building Valence Benchmark ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_valence $(BENCH_DIR)/benchmark_valence.c
+	@echo "=== Running Valence Benchmark ==="
+	@$(BENCH_BUILD)/benchmark_valence
+
+bench-memory:
+	@echo "=== Building Memory Benchmark ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_memory $(BENCH_DIR)/benchmark_memory.c
+	@echo "=== Running Memory Benchmark ==="
+	@$(BENCH_BUILD)/benchmark_memory
+
+bench-all-python:
+	@echo "=== Running Unified Python Benchmark Pipeline ==="
+	cd benchmarks && python3 tools/benchmark.py
 
 
 # Generate documentation
@@ -74,44 +127,72 @@ papers-thesis:
 		pdflatex main.tex && \
 		pdflatex main.tex
 
+# ===== UTILITIES =====
 # Clean build artifacts
 clean:
 	@echo "=== Cleaning Build Artifacts ==="
-	rm -f test_runner test_i18n_runner test_stereo_runner *.o
+	rm -rf $(BUILD_DIR)
+	rm -f *.o *.gcov *.gcda *.gcno
 	rm -rf $(DOCS_DIR)/doxygen
 	rm -rf $(DOCS_DIR)/.vitepress/dist
 	cd $(PAPERS_DIR)/sbc_article && rm -f *.aux *.log *.bbl *.blg *.pdf
 	cd $(PAPERS_DIR)/thesis && rm -f *.aux *.log *.bbl *.blg *.pdf
 
 # Memory leak check
-memcheck: test_runner test_i18n_runner
+memcheck: test
 	@echo "=== Checking Memory Leaks (Main Tests) ==="
-	valgrind --leak-check=full --show-leak-kinds=all ./test_runner
+	valgrind --leak-check=full --show-leak-kinds=all $(TEST_BUILD)/test_main
 	@echo ""
 	@echo "=== Checking Memory Leaks (I18n Tests) ==="
-	valgrind --leak-check=full --show-leak-kinds=all ./test_i18n_runner
+	valgrind --leak-check=full --show-leak-kinds=all $(TEST_BUILD)/test_i18n
+	@echo ""
+	@echo "=== Checking Memory Leaks (Stereo Tests) ==="
+	valgrind --leak-check=full --show-leak-kinds=all $(TEST_BUILD)/test_stereo
+	@echo ""
+	@echo "=== Checking Memory Leaks (Valence Tests) ==="
+	valgrind --leak-check=full --show-leak-kinds=all $(TEST_BUILD)/test_valence
 
 # Code coverage
 coverage:
 	@echo "=== Generating Coverage Report ==="
-	$(CC) $(CFLAGS) -fprofile-arcs -ftest-coverage -o test_runner $(TEST_DIR)/test_main.c
-	./test_runner
-	gcov test_main.c
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) -fprofile-arcs -ftest-coverage -o $(TEST_BUILD)/test_main_cov $(TEST_DIR)/test_main.c
+	$(TEST_BUILD)/test_main_cov
+	gcov $(TEST_DIR)/test_main.c
 	@echo "Coverage report generated: test_main.c.gcov"
 
 # Help
 help:
 	@echo "libsml Makefile"
 	@echo ""
-	@echo "Targets:"
-	@echo "  make test       - Compile and run unit tests"
-	@echo "  make docs       - Generate all documentation"
-	@echo "  make docs-api   - Generate API docs (Doxygen)"
-	@echo "  make docs-site  - Build VitePress site"
-	@echo "  make papers     - Compile all LaTeX papers"
-	@echo "  make papers-sbc - Compile SBC article"
-	@echo "  make papers-thesis - Compile thesis"
-	@echo "  make memcheck   - Run valgrind memory check"
-	@echo "  make coverage   - Generate code coverage report"
-	@echo "  make clean      - Remove all build artifacts"
-	@echo "  make help       - Show this help"
+	@echo "Unit Tests:"
+	@echo "  make test           - Run all unit tests (55 tests)"
+	@echo "  make test-main      - Run main parser tests (18 tests)"
+	@echo "  make test-stereo    - Run stereochemistry tests (5 tests)"
+	@echo "  make test-i18n      - Run i18n & a11y tests (11 tests)"
+	@echo "  make test-valence   - Run valence validation tests (21 tests)"
+	@echo ""
+	@echo "Benchmarks:"
+	@echo "  make bench          - Run all C benchmarks"
+	@echo "  make bench-tox21    - Benchmark Tox21 dataset (7,831 molecules)"
+	@echo "  make bench-stereo   - Benchmark stereochemistry parsing"
+	@echo "  make bench-canon    - Benchmark Morgan canonicalization"
+	@echo "  make bench-valence  - Benchmark valence validation overhead"
+	@echo "  make bench-memory   - Benchmark memory profiling"
+	@echo "  make bench-all-python - Run unified Python pipeline (libsml vs RDKit)"
+	@echo ""
+	@echo "Documentation:"
+	@echo "  make docs           - Generate all documentation"
+	@echo "  make docs-api       - Generate API docs (Doxygen)"
+	@echo "  make docs-site      - Build VitePress site"
+	@echo ""
+	@echo "Papers:"
+	@echo "  make papers         - Compile all LaTeX papers"
+	@echo "  make papers-sbc     - Compile SBC article"
+	@echo "  make papers-thesis  - Compile thesis (TCC)"
+	@echo ""
+	@echo "Utilities:"
+	@echo "  make memcheck       - Run valgrind memory leak check"
+	@echo "  make coverage       - Generate code coverage report"
+	@echo "  make clean          - Remove all build artifacts"
+	@echo "  make help           - Show this help"

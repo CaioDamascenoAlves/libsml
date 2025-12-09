@@ -1,18 +1,18 @@
 # TODO - libsml Roadmap
 
-> Última atualização: 9 de dezembro de 2025 - PageRank COMPLETO
-> Estado: Phase 1 COMPLETA + Aromaticity 100% + PageRank 100%
-> Próximo: Betweenness Centrality (3-4h)
+> Última atualização: 9 de dezembro de 2025 - Betweenness Centrality COMPLETO
+> Estado: Phase 1 COMPLETA + Graph Algorithms: Aromaticity, PageRank, Betweenness
+> Próximo: A* Substructure Search (4-5h) ou Deploy VitePress (1h)
 
 ---
 
 ## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025)
 
 ### Estado Atual
-- **Código**: 2,850+ linhas em smiles.h (header-only)
-- **Testes**: 93 testes, 185+ assertions, 100% passing
+- **Código**: 3,100+ linhas em smiles.h (header-only)
+- **Testes**: 114 testes, 228+ assertions, 100% passing
 - **Performance**: 1.358M mol/s parsing, 558k mol/s SSSR
-- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, aromaticidade, PageRank
+- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, aromaticidade, PageRank, Betweenness
 
 ### Test Coverage
 | Suite | Tests | Status |
@@ -23,11 +23,12 @@
 | test_isotopes | 7 | 100% OK |
 | test_i18n | 11 | 100% OK |
 | test_sssr | 16 | 100% OK |
-| test_aromaticity | 11 | 100% OK ✨ NEW |
-| test_pagerank | 10 | 100% OK ✨ NEW |
-| **TOTAL** | **104** | **100%** |
+| test_aromaticity | 11 | 100% OK ✨ |
+| test_pagerank | 10 | 100% OK ✨ |
+| test_betweenness | 10 | 100% OK ✨ NEW |
+| **TOTAL** | **114** | **100%** |
 
-### Implemented APIs (14 funções públicas)
+### Implemented APIs (16 funções públicas)
 ```c
 // Core
 SmilesGraph* smiles_parse(const char*);
@@ -44,11 +45,13 @@ void smiles_print_graph(const SmilesGraph*);
 // Algorithms
 bool smiles_detect_rings(SmilesGraph*);
 bool smiles_validate_valence(const SmilesGraph*);
-bool smiles_detect_aromaticity(SmilesGraph*);  // ✨ NEW
+bool smiles_detect_aromaticity(SmilesGraph*);
 
-// Graph Algorithms - Centrality ✨ NEW
+// Graph Algorithms - Centrality ✨
 bool smiles_molecular_pagerank(const SmilesGraph*, float*, float, int, float);
 int smiles_predict_reactive_site(const SmilesGraph*, const float*);
+bool smiles_betweenness_centrality(const SmilesGraph*, float*);  // NEW
+int smiles_identify_linkers(const SmilesGraph*, const float*, int*, int, float);  // NEW
 
 // i18n/a11y
 const char* smiles_strerror(SmilesError, const char* lang);
@@ -58,14 +61,46 @@ char* smiles_describe_structure(const SmilesGraph*, const char* lang);
 ### Next Immediate Steps
 1. ✅ ~~Aromaticidade (Hückel rule)~~ - COMPLETO (11/11 tests)
 2. ✅ ~~PageRank molecular~~ - COMPLETO (10/10 tests)
-3. **Betweenness centrality** - PRÓXIMO (3-4h)
-4. Deploy VitePress docs - 1h
-5. A* Substructure Search - 4-5h
-6. Thesis Chapter 8 - 6-8h
+3. ✅ ~~Betweenness centrality~~ - COMPLETO (10/10 tests)
+4. **A* Substructure Search** - PRÓXIMO (4-5h)
+5. Deploy VitePress docs - 1h
+6. Shannon Entropy - 1h (quick win)
+7. Thesis Chapter 8 - 6-8h
 
 ---
 
 ##  RECÉM CONCLUÍDO
+
+### ✨ BETWEENNESS CENTRALITY (9 dez 2025) - COMPLETO
+
+- [x] **Brandes' Algorithm para Grafos Moleculares**
+  - [x] Algoritmo de Brandes (2001) - O(V·E) para grafos não ponderados
+  - [x] BFS para caminhos mais curtos + back-propagation de dependências
+  - [x] Estruturas de dados eficientes (Stack/Queue inline)
+  - [x] API: `smiles_betweenness_centrality()` e `smiles_identify_linkers()`
+  - [x] 10/10 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  - [x] Cleanup completo de todas alocações temporárias
+  
+- [x] **Aplicações em Drug Design**
+  - [x] Identificação de átomos "linker" conectando grupos funcionais
+  - [x] Otimização de scaffolds (scaffold hopping)
+  - [x] Design de PROTACs (linker optimization)
+  - [x] Prodrugs (identificação de ligações cliváveis)
+  - [x] Fragment-based drug discovery
+
+- [x] **Test Coverage**
+  - [x] Moléculas simétricas (benzeno, ciclopropano)
+  - [x] Cadeias lineares (centro tem maior BC)
+  - [x] Moléculas ramificadas (ponto de ramificação)
+  - [x] Fármacos (aspirina - detecção de linker éster)
+  - [x] Pontes (bifenila - átomos conectando anéis)
+  - [x] Edge cases (átomo único, anéis fundidos)
+
+**Commit**: 4af0823 (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 1800-2100), `tests/unit/test_betweenness.c` (320+ linhas)
+**Referências**: Brandes (2001), Freeman (1977), Batista (2008)
+**Paper Potencial**: "Betweenness Centrality for Rational Linker Design" (JMedChem)
 
 ### ✨ MOLECULAR PAGERANK (9 dez 2025) - COMPLETO
 
@@ -249,14 +284,27 @@ Expandir libsml para incluir algoritmos avançados de teoria de grafos aplicados
     - Análise de deslocalização de carga em conjugados
   - **Próximo**: Validação experimental com NMRSHIFTDB dataset
 
-- [ ] **Betweenness Centrality** - 🔥 PRÓXIMA PRIORIDADE
-  - [ ] Implementar algoritmo de Brandes (2001) para betweenness
-  - [ ] API: `smiles_betweenness_centrality(graph, betweenness)`
-  - [ ] Identificação de átomos "linker" em fármacos
-  - [ ] Aplicação em drug design para otimização estrutural
-  - [ ] Referência: Brandes (2001), código completo em GRAPH_ALGORITHMS_CODE_REFERENCE.md
-  - [ ] Potencial paper: "Betweenness Centrality in Drug Design" (JMedChem)
-  - **Estimativa: 3-4 horas**
+- [x] **Betweenness Centrality** - ✅ COMPLETO (9 dez 2025)
+  - [x] Implementar algoritmo de Brandes (2001) para betweenness
+  - [x] API: `smiles_betweenness_centrality(graph, betweenness)`
+  - [x] API: `smiles_identify_linkers(graph, betweenness, linkers, max, threshold)`
+  - [x] Identificação de átomos "linker" em fármacos
+  - [x] BFS para caminhos mais curtos + back-propagation
+  - [x] Estruturas Stack/Queue eficientes inline
+  - [x] 10/10 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  - [x] Cleanup completo de alocações temporárias
+  - **Status**: PRODUCTION READY
+  - **Commit**: 4af0823
+  - **Arquivo**: `include/smiles.h` (lines 1800-2100), `tests/unit/test_betweenness.c` (320+ linhas)
+  - **Referências**: Brandes (2001), Freeman (1977), Batista (2008)
+  - **Aplicações**:
+    - Drug design: identificar linkers modificáveis
+    - Scaffold hopping: otimização de frameworks
+    - PROTAC design: otimização de linkers
+    - Prodrug design: identificar ligações cliváveis
+  - **Paper Potencial**: "Betweenness Centrality for Rational Linker Design" (JMedChem)
+  - **Estimativa**: 3-4 horas ✅ CONCLUÍDO
 
 - [ ] **Degree, Closeness, Eigenvector Centrality** - PRIORIDADE MÉDIA
   - [ ] Implementar métricas básicas de centralidade

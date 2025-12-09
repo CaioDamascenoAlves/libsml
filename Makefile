@@ -69,7 +69,7 @@ test-sssr:
 	@$(TEST_BUILD)/test_sssr
 
 # ===== BENCHMARKS =====
-bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory
+bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr
 
 bench-tox21:
 	@echo "=== Building Tox21 Benchmark ==="
@@ -105,6 +105,13 @@ bench-memory:
 	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_memory tests/benchmarks/benchmark_memory.c
 	@echo "=== Running Memory Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_memory
+
+bench-sssr:
+	@echo "=== Building SSSR (Ring Perception) Benchmark ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_sssr tests/benchmarks/benchmark_sssr.c
+	@echo "=== Running SSSR Benchmark ==="
+	@$(BENCH_BUILD)/benchmark_sssr
 
 bench-all-python:
 	@echo "=== Running Unified Python Benchmark Pipeline ==="

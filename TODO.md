@@ -1,7 +1,59 @@
 # TODO - libsml Roadmap
 
-> Última atualização: 9 de dezembro de 2025
-> O projeto superou a fase de MVP e agora foca em robustez, internacionalização e paridade de features com toolkits estabelecidos.
+> Última atualização: 9 de dezembro de 2025 (Code Audit)
+> Estado: Phase 1 COMPLETA (83 testes, 165 assertions passing)
+> Próximo: Phase 2 (Graph Algorithms) + Aromaticidade
+
+---
+
+## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025)
+
+### Estado Atual
+- **Código**: 2,443 linhas em smiles.h (header-only)
+- **Testes**: 83 testes, 165 assertions, 100% passing
+- **Performance**: 1.358M mol/s parsing, 558k mol/s SSSR
+- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n
+
+### Test Coverage
+| Suite | Tests | Status |
+|-------|-------|--------|
+| test_main | 23 | 100% OK |
+| test_stereo | 5 | 100% OK |
+| test_valence | 21 | 100% OK |
+| test_isotopes | 7 | 100% OK |
+| test_i18n | 11 | 100% OK |
+| test_sssr | 16 | 100% OK |
+| **TOTAL** | **83** | **100%** |
+
+### Implemented APIs (12 funções públicas)
+```c
+// Core
+SmilesGraph* smiles_parse(const char*);
+void smiles_graph_free(SmilesGraph*);
+bool smiles_validate(const char*);
+char* smiles_canonicalize(const char*);
+void smiles_free_string(char*);
+
+// Utilities
+int smiles_atom_count(const SmilesGraph*);
+int smiles_bond_count(const SmilesGraph*);
+void smiles_print_graph(const SmilesGraph*);
+
+// Algorithms
+bool smiles_detect_rings(SmilesGraph*);
+bool smiles_validate_valence(const SmilesGraph*);
+
+// i18n/a11y
+const char* smiles_strerror(SmilesError, const char* lang);
+char* smiles_describe_structure(const SmilesGraph*, const char* lang);
+```
+
+### Next Immediate Steps
+1. Aromaticidade (Hückel rule) - 4-6h
+2. Deploy VitePress docs - 1h
+3. PageRank molecular - 2-3h
+4. Betweenness centrality - 3-4h
+5. Thesis Chapter 8 - 6-8h
 
 ---
 
@@ -200,44 +252,49 @@ Potenciais publicações baseadas em Graph Algorithms:
 
 ---
 
-## PRIORIDADE 3: ALGORITMOS FUNDAMENTAIS DE QUIMIOINFORMÁTICA
+## PRIORIDADE 3: ALGORITMOS AVANÇADOS DE QUIMIOINFORMÁTICA
 
-Para alcançar paridade de features com toolkits como o RDKit, os seguintes algoritmos são essenciais.
+Completar paridade de features com toolkits estabelecidos (RDKit, OpenBabel).
 
-- [x] **Percepção de Anéis (SSSR - Smallest Set of Smallest Rings)** - COMPLETO (10 dez 2025)
-  - [x] Implementar algoritmo de detecção de ciclos baseado em BFS
-  - [x] Adicionar campos `ring_count`, `ring_sizes`, `ring_atoms` à `SmilesGraph`
-  - [x] Função pública `smiles_detect_rings()` com API documentada
-  - [x] Usar fórmula de Euler: R = E - V + 1 (ciclomatic number)
-  - [x] Corrigir contagem de arestas para CSR bidirecional (divide by 2)
-  - [x] Integração automática no pipeline do parser
-  - [x] 16/16 testes funcionais passando (100% coverage)
-  - [x] Benchmark no Tox21: 558k moléculas/segundo, 1.79 µs/molécula
-  - [x] Suporte para: anéis simples, fundidos, em ponte, spiro compounds
-  - [x] Testes complexos: benzeno, naftaleno, cubano, colesterol
-  - **Arquivo**: `include/smiles.h` (lines 120-133, 158-177, 1070-1250)
-  - **Testes**: `tests/unit/test_sssr.c` (16 casos de teste)
-  - **Benchmark**: `tests/benchmarks/benchmark_sssr.c` (6.150 moléculas)
-  - **Commits**: 4456a76 (implementação), a8f84d7 (benchmark)
-  - **Complexidade**: O(V·E) tempo, O(V) espaço
-  - **Resultados Tox21**: 77.2% moléculas têm anéis, média 2.22 anéis/molécula
+- [x] **Percepção de Anéis (SSSR)** - COMPLETO (9 dez 2025)
+  - [x] BFS-based cycle detection
+  - [x] Euler's formula validation: R = E - V + 1
+  - [x] 16/16 testes passando (benzeno, naftaleno, cubano, etc.)
+  - [x] Performance: 558k mol/s, 1.79 µs/mol
+  - [x] Suporte: anéis simples, fundidos, ponte, spiro
+  - **Commit**: 4456a76
 
-- [ ] **Percepção de Aromaticidade** - DEPENDE DE SSSR
-  - [ ] Implementar detecção de anéis aromáticos usando a regra de Hückel (4n+2 elétrons π).
-  - [ ] Adicionar uma flag `IS_AROMATIC` para átomos e ligações.
-  - [ ] Implementar Kekulização para sistemas aromáticos.
-  - **Pré-requisito**: SSSR completo (já disponível)
+- [ ] **Percepção de Aromaticidade** - PRIORIDADE ALTA
+  - [ ] Implementar regra de Hückel (4n+2 elétrons π)
+  - [ ] Detectar sistemas aromáticos usando anéis do SSSR
+  - [ ] Flag IS_AROMATIC para átomos e ligações
+  - [ ] Kekulização (conversão aromatic → Kekulé)
+  - [ ] Testes: benzeno, piridina, furano, naftaleno, pirrol
+  - **Pré-requisito**: SSSR (COMPLETO)
+  - **Referências**: Weininger (1988), Hückel molecular orbital theory
+  - Estimativa: 4-6 horas
 
-- [ ] **Canonicalização Robusta**
-  - [ ] Estender o algoritmo de Morgan para quebrar empates em grafos simétricos.
-  - [ ] Garantir que a representação canônica seja única (invariante a isomorfismo).
-  - [ ] Incluir informações de estereoquímica na canonicalização.
+- [x] **Canonicalização Básica** - COMPLETO (Morgan Algorithm)
+  - [x] Algoritmo de Morgan implementado
+  - [x] 4 testes de consistência passando
+  - [ ] TODO: Incluir estereoquímica (@, @@) na canonicalização
+  - [ ] TODO: Quebrar empates em grafos simétricos
+  - Estimativa para melhorias: 3-4 horas
+
+- [ ] **Validação CIP (Cahn-Ingold-Prelog)** - PRIORIDADE MÉDIA
+  - [ ] Validar se átomo com @ realmente tem 4 substituintes distintos
+  - [ ] Ordenar substituintes por prioridades CIP
+  - [ ] Detectar centros quirais inválidos
+  - [ ] Integrar com canonicalização
+  - **Pré-requisito**: Canonicalização melhorada
+  - **Referência**: Prelog & Helmchen (1982)
+  - Estimativa: 6-8 horas
 
 ---
 
-## PRIORIDADE 3: ECOSSISTEMA E INTEGRAÇÃO
+## PRIORIDADE 4: ECOSSISTEMA E INTEGRAÇÃO
 
-Expandir o alcance e a usabilidade da `libsml`.
+Expandir alcance e usabilidade da libsml.
 
 - [ ] **Bindings para Python**
   - [ ] Criar um wrapper fino usando `ctypes` ou `CFFI`.

@@ -17,7 +17,7 @@ PAPERS_DIR = papers
 all: test
 
 # Compile and run tests
-test: test-main test-stereo test-i18n
+test: test-main test-stereo test-i18n test-valence
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -36,6 +36,12 @@ test-i18n:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o test_i18n_runner $(TEST_DIR)/test_i18n.c
 	@echo "=== Running I18n & A11y Tests ==="
 	./test_i18n_runner
+
+test-valence:
+	@echo "=== Building Valence Validation Tests ==="
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o test_valence_runner $(TEST_DIR)/test_valence.c
+	@echo "=== Running Valence Validation Tests ==="
+	./test_valence_runner
 
 
 # Generate documentation

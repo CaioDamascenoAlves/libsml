@@ -150,6 +150,21 @@ int smiles_atom_count(const SmilesGraph* graph);
 int smiles_bond_count(const SmilesGraph* graph);
 void smiles_print_graph(const SmilesGraph* graph);
 
+/* Chemical Validation (DDD: Domain Rules) */
+/**
+ * @brief Validate chemical valence rules for all atoms in graph
+ * @note Follows VSEPR theory and standard valence rules:
+ *       - Carbon: 4 bonds (can be adjusted by charge)
+ *       - Nitrogen: 3 bonds (5 with positive charge)
+ *       - Oxygen: 2 bonds
+ *       - Sulfur: 2-6 bonds (hypervalent)
+ *       - Phosphorus: 3-5 bonds (hypervalent)
+ * 
+ * @param graph Parsed molecular graph
+ * @return true if all atoms have valid valence, false otherwise
+ */
+bool smiles_validate_valence(const SmilesGraph* graph);
+
 /* Error Handling & Internationalization */
 /**
  * @brief Get human-readable error message
@@ -754,6 +769,116 @@ void smiles_print_graph(const SmilesGraph* graph) {
         }
         printf("  [%d] %s\n", i, symbol);
     }
+}
+
+/* ===== CHEMICAL VALIDATION (DDD: Domain Rules) ===== */
+
+/**
+ * @brief Get standard valence for an atom type (without charge)
+ * @note Based on VSEPR theory and common organic chemistry rules
+ */
+static int get_standard_valence(SmilesAtomType type, bool is_aromatic) {
+    switch (type) {
+        case SMILES_ATOM_C:
+            return 4;  /* Carbon always 4 bonds (sp3, sp2, sp) */
+        case SMILES_ATOM_N:
+            return is_aromatic ? 2 : 3;  /* Pyrrole vs ammonia */
+        case SMILES_ATOM_O:
+            return 2;  /* Oxygen: 2 bonds */
+        case SMILES_ATOM_S:
+            return 2;  /* Sulfur: 2-6 bonds (hypervalent), start with 2 */
+        case SMILES_ATOM_P:
+            return 3;  /* Phosphorus: 3-5 bonds (hypervalent), start with 3 */
+        default:
+            return 0;  /* Unknown atom type */
+    }
+}
+
+/**
+ * @brief Calculate actual valence of an atom in the graph
+ * @note Counts bond orders: single=1, double=2, triple=3, aromatic=1.5 (rounded to 2)
+ */
+static int calculate_atom_valence(const SmilesGraph* graph, int atom_idx) {
+    int valence = 0;
+    
+    /* Iterate through bonds connected to this atom (CSR format) */
+    int row_start = graph->row_ptr[atom_idx];
+    int row_end = graph->row_ptr[atom_idx + 1];
+    
+    for (int i = row_start; i < row_end; i++) {
+        SmilesBondType bond = graph->bond_types[i];
+        switch (bond) {
+            case SMILES_BOND_SINGLE:
+                valence += 1;
+                break;
+            case SMILES_BOND_DOUBLE:
+                valence += 2;
+                break;
+            case SMILES_BOND_TRIPLE:
+                valence += 3;
+                break;
+            case SMILES_BOND_AROMATIC:
+                valence += 2;  /* Aromatic bonds count as ~1.5, round to 2 */
+                break;
+        }
+    }
+    
+    /* Add implicit hydrogens */
+    valence += graph->atoms[atom_idx].hydrogen_count;
+    
+    return valence;
+}
+
+/**
+ * @brief Validate valence for a single atom considering charge
+ * @note Charge adjusts valence: [NH4+] has valence 4, [O-] has valence 1
+ */
+static bool validate_atom_valence(const SmilesGraph* graph, int atom_idx, bool is_aromatic) {
+    const SmilesAtom* atom = &graph->atoms[atom_idx];
+    
+    /* Get standard valence for this atom type */
+    int standard_valence = get_standard_valence(atom->type, is_aromatic);
+    if (standard_valence == 0) {
+        return true;  /* Unknown atom types pass (for now) */
+    }
+    
+    /* Adjust standard valence based on charge */
+    /* Positive charge: can accept more bonds (e.g., NH4+) */
+    /* Negative charge: wants fewer bonds (e.g., O-) */
+    int max_valence = standard_valence + atom->charge;
+    
+    /* Special cases for hypervalent atoms */
+    if (atom->type == SMILES_ATOM_S) {
+        max_valence = 6;  /* Sulfur can be hexavalent (SF6) */
+    } else if (atom->type == SMILES_ATOM_P) {
+        max_valence = 5;  /* Phosphorus can be pentavalent (PCl5) */
+    }
+    
+    /* Calculate actual valence */
+    int actual_valence = calculate_atom_valence(graph, atom_idx);
+    
+    /* Validation */
+    return actual_valence <= max_valence;
+}
+
+bool smiles_validate_valence(const SmilesGraph* graph) {
+    if (!graph) {
+        return false;
+    }
+    
+    /* Validate each atom */
+    for (int i = 0; i < graph->num_atoms; i++) {
+        /* Check if atom is aromatic (lowercase in SMILES: c, n, o) */
+        /* For now, we don't have aromatic flag in SmilesAtom, so assume false */
+        /* TODO: Add aromatic detection in future */
+        bool is_aromatic = false;
+        
+        if (!validate_atom_valence(graph, i, is_aromatic)) {
+            return false;  /* Valence exceeded */
+        }
+    }
+    
+    return true;  /* All atoms have valid valence */
 }
 
 /* ===== CANONICALIZATION (Morgan Algorithm) ===== */

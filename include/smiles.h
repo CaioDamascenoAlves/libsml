@@ -39,6 +39,7 @@ typedef enum {
     SMILES_TOKEN_BRANCH_OPEN,     /* ( */
     SMILES_TOKEN_BRANCH_CLOSE,    /* ) */
     SMILES_TOKEN_RING_CLOSURE,    /* 1-9, %10-%99 */
+    SMILES_TOKEN_STEREO_TETRAHEDRAL, /* @, @@ */
     SMILES_TOKEN_EOF,             /* End of input */
     SMILES_TOKEN_ERROR            /* Invalid token */
 } SmilesTokenType;
@@ -101,10 +102,17 @@ typedef enum {
     SMILES_BOND_AROMATIC = 4
 } SmilesBondType;
 
+typedef enum {
+    SMILES_STEREO_NONE,
+    SMILES_STEREO_TETRA_CW,     /* Clockwise (@) */
+    SMILES_STEREO_TETRA_CCW     /* Counter-clockwise (@@) */
+} SmilesStereo;
+
 typedef struct {
     SmilesAtomType type;
     int charge;
     int hydrogen_count;
+    SmilesStereo stereochemistry;
 } SmilesAtom;
 
 typedef struct {
@@ -371,6 +379,7 @@ static int add_atom(ParserState* state, SmilesAtomType type) {
     state->atoms[state->num_atoms].type = type;
     state->atoms[state->num_atoms].charge = 0;
     state->atoms[state->num_atoms].hydrogen_count = 0;
+    state->atoms[state->num_atoms].stereochemistry = SMILES_STEREO_NONE;
     state->current_valence[state->num_atoms] = 0;
     return state->num_atoms++;
 }
@@ -539,9 +548,14 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
     smiles_tokenizer_init(&tokenizer, smiles_string);
 
     SmilesBondType pending_bond = SMILES_BOND_SINGLE;
+    SmilesStereo pending_stereo = SMILES_STEREO_NONE;
 
     while (1) {
         SmilesToken token = smiles_tokenizer_next(&tokenizer);
+        if (token.type == SMILES_TOKEN_STEREO_TETRAHEDRAL) {
+            pending_stereo = (token.length == 2) ? SMILES_STEREO_TETRA_CCW : SMILES_STEREO_TETRA_CW;
+            continue; /* Get next token which should be an atom */
+        }
 
         if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_ERROR) {
             if (token.type == SMILES_TOKEN_ERROR) error = true;
@@ -571,6 +585,9 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
 
 
         if (atom_idx != -1) { // If an atom was successfully added
+            state.atoms[atom_idx].stereochemistry = pending_stereo;
+            pending_stereo = SMILES_STEREO_NONE; /* Reset */
+
             /* Connect to previous atom */
             if (state.last_atom != -1) {
                 add_edge(&state, state.last_atom, atom_idx, pending_bond);
@@ -895,6 +912,19 @@ SmilesToken smiles_tokenizer_next(SmilesTokenizer* tokenizer) {
         token.type = SMILES_TOKEN_BRANCH_CLOSE;
         token.length = 1;
         tokenizer->pos++;
+        return token;
+    }
+
+    /* Stereochemistry */
+    if (current == '@') {
+        token.type = SMILES_TOKEN_STEREO_TETRAHEDRAL;
+        tokenizer->pos++;
+        if (tokenizer->pos < tokenizer->length && tokenizer->input[tokenizer->pos] == '@') {
+            token.length = 2;
+            tokenizer->pos++;
+        } else {
+            token.length = 1;
+        }
         return token;
     }
 

@@ -17,11 +17,26 @@ PAPERS_DIR = papers
 all: test
 
 # Compile and run tests
-test:
-	@echo "=== Building Tests ==="
+test: test-main test-stereo test-i18n
+
+test-main:
+	@echo "=== Building Main Tests ==="
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o test_runner $(TEST_DIR)/test_main.c
-	@echo "=== Running Tests ==="
+	@echo "=== Running Main Tests ==="
 	./test_runner
+
+test-stereo:
+	@echo "=== Building Stereochemistry Tests ==="
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o test_stereo_runner $(TEST_DIR)/test_stereo.c
+	@echo "=== Running Stereochemistry Tests ==="
+	./test_stereo_runner
+
+test-i18n:
+	@echo "=== Building I18n & A11y Tests ==="
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o test_i18n_runner $(TEST_DIR)/test_i18n.c
+	@echo "=== Running I18n & A11y Tests ==="
+	./test_i18n_runner
+
 
 # Generate documentation
 docs: docs-api docs-site
@@ -56,16 +71,19 @@ papers-thesis:
 # Clean build artifacts
 clean:
 	@echo "=== Cleaning Build Artifacts ==="
-	rm -f test_runner *.o
+	rm -f test_runner test_i18n_runner test_stereo_runner *.o
 	rm -rf $(DOCS_DIR)/doxygen
 	rm -rf $(DOCS_DIR)/.vitepress/dist
 	cd $(PAPERS_DIR)/sbc_article && rm -f *.aux *.log *.bbl *.blg *.pdf
 	cd $(PAPERS_DIR)/thesis && rm -f *.aux *.log *.bbl *.blg *.pdf
 
 # Memory leak check
-memcheck: test_runner
-	@echo "=== Checking Memory Leaks ==="
+memcheck: test_runner test_i18n_runner
+	@echo "=== Checking Memory Leaks (Main Tests) ==="
 	valgrind --leak-check=full --show-leak-kinds=all ./test_runner
+	@echo ""
+	@echo "=== Checking Memory Leaks (I18n Tests) ==="
+	valgrind --leak-check=full --show-leak-kinds=all ./test_i18n_runner
 
 # Code coverage
 coverage:

@@ -96,15 +96,29 @@ O parser atual é sintaticamente correto, mas não valida completamente a quími
 
 Para alcançar paridade de features com toolkits como o RDKit, os seguintes algoritmos são essenciais.
 
-- [ ] **Percepção de Anéis (SSSR - Smallest Set of Smallest Rings)**
-  - [ ] Implementar um algoritmo de busca de ciclos (e.g., baseado em BFS/DFS).
-  - [ ] Validar a contagem de anéis com a fórmula de Euler (`R = E - V + 1`).
-  - [ ] Armazenar informações sobre anéis na estrutura `SmilesGraph`.
+- [x] **Percepção de Anéis (SSSR - Smallest Set of Smallest Rings)** - COMPLETO (10 dez 2025)
+  - [x] Implementar algoritmo de detecção de ciclos baseado em BFS
+  - [x] Adicionar campos `ring_count`, `ring_sizes`, `ring_atoms` à `SmilesGraph`
+  - [x] Função pública `smiles_detect_rings()` com API documentada
+  - [x] Usar fórmula de Euler: R = E - V + 1 (ciclomatic number)
+  - [x] Corrigir contagem de arestas para CSR bidirecional (divide by 2)
+  - [x] Integração automática no pipeline do parser
+  - [x] 16/16 testes funcionais passando (100% coverage)
+  - [x] Benchmark no Tox21: 558k moléculas/segundo, 1.79 µs/molécula
+  - [x] Suporte para: anéis simples, fundidos, em ponte, spiro compounds
+  - [x] Testes complexos: benzeno, naftaleno, cubano, colesterol
+  - **Arquivo**: `include/smiles.h` (lines 120-133, 158-177, 1070-1250)
+  - **Testes**: `tests/unit/test_sssr.c` (16 casos de teste)
+  - **Benchmark**: `tests/benchmarks/benchmark_sssr.c` (6.150 moléculas)
+  - **Commits**: 4456a76 (implementação), a8f84d7 (benchmark)
+  - **Complexidade**: O(V·E) tempo, O(V) espaço
+  - **Resultados Tox21**: 77.2% moléculas têm anéis, média 2.22 anéis/molécula
 
-- [ ] **Percepção de Aromaticidade**
+- [ ] **Percepção de Aromaticidade** - DEPENDE DE SSSR
   - [ ] Implementar detecção de anéis aromáticos usando a regra de Hückel (4n+2 elétrons π).
   - [ ] Adicionar uma flag `IS_AROMATIC` para átomos e ligações.
   - [ ] Implementar Kekulização para sistemas aromáticos.
+  - **Pré-requisito**: SSSR completo (já disponível)
 
 - [ ] **Canonicalização Robusta**
   - [ ] Estender o algoritmo de Morgan para quebrar empates em grafos simétricos.

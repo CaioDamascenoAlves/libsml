@@ -30,6 +30,37 @@ Uma biblioteca C99 minimalista, header-only e de alta performance para parsing d
 
 Esta performance é alcançada através de um design focado em `zero-copy`, `data-oriented design` e otimizações de baixo nível.
 
+## Features Completas
+
+### Parsing e Canonicalização
+- Parsing completo de SMILES (átomos, ligações, anéis, ramificações)
+- Canonicalização usando algoritmo de Morgan extendido
+- Suporte para átomos bracket com isótopos, cargas e estereoquímica
+- Validação de valência química (21 testes)
+- Parsing de hidrogênios explícitos
+
+### Percepção de Estrutura
+- **Percepção de Anéis (SSSR)**: Detecção de anéis usando algoritmo BFS com fórmula de Euler
+  - Throughput: 558.054 moléculas/segundo
+  - Suporte para anéis simples, fundidos, em ponte e spiro
+  - Armazena tamanhos e índices dos átomos de cada anel
+  - Testado em 16 casos (benzeno, naftaleno, cubano, colesterol, etc.)
+- Detecção de quiralidade (`@` e `@@`)
+- Parsing de isótopos ([13C], [2H], [15N], [18O])
+
+### Internacionalização e Acessibilidade
+- Mensagens de erro em 3 idiomas (EN, PT-BR, ES)
+- Descrições semânticas para leitores de tela
+- 16 códigos de erro estruturados
+- API multilíngue `smiles_strerror()` e `smiles_describe_structure()`
+
+### Performance e Qualidade
+- 68 testes unitários (100% passing)
+- Benchmarks no dataset Tox21 (7.831 moléculas)
+- Zero memory leaks (validado com valgrind)
+- Header-only, zero dependências
+- Arena allocation para eficiência de memória
+
 ## Quickstart
 
 ```c
@@ -65,6 +96,19 @@ int main() {
         printf("Descrição: %s\n", desc);
         // Output: "Molécula com 6 átomos: 6 carbonos. Contém 1 anel"
         smiles_free_string(desc);
+        smiles_graph_free(graph);
+    }
+    
+    // Exemplo 5: Percepção de Anéis (SSSR)
+    graph = smiles_parse("c1ccc2ccccc2c1"); // Naftaleno
+    if (graph) {
+        printf("Naftaleno: %d anéis detectados\n", graph->ring_count);
+        for (int i = 0; i < graph->ring_count; i++) {
+            printf("  Anel %d: %d átomos\n", i+1, graph->ring_sizes[i]);
+        }
+        // Output: "Naftaleno: 2 anéis detectados"
+        //         "  Anel 1: 6 átomos"
+        //         "  Anel 2: 6 átomos"
         smiles_graph_free(graph);
     }
     

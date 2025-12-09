@@ -282,41 +282,41 @@ O tokenizer implementa um Autômato Finito Determinístico (DFA) que processa a 
 \begin{algorithm}[H]
 \caption{Tokenizer DFA para SMILES}
 \begin{algorithmic}[1]
-\STATE \textbf{Entrada}: String SMILES $S = s_0s_1...s_n$
-\STATE \textbf{Saída}: Sequência de tokens $T = \{t_0, t_1, ..., t_m\}$
-\STATE
-\STATE Inicializar $pos \gets 0$, $length \gets |S|$
-\WHILE{$pos < length$}
-    \STATE $current \gets S[pos]$
-    \STATE
-    \IF{$current \in \{-, =, \#, :\}$}
-        \STATE Emitir token \texttt{BOND} (tipo: single/double/triple/aromatic)
-        \STATE $pos \gets pos + 1$
-    \ELSIF{$current \in \{(, )\}$}
-        \STATE Emitir token \texttt{BRANCH\_OPEN/CLOSE}
-        \STATE $pos \gets pos + 1$
-    \ELSIF{$current \in \{0..9\}$}
-        \STATE Emitir token \texttt{RING\_CLOSURE} (número: $current - '0'$)
-        \STATE $pos \gets pos + 1$
-    \ELSIF{$current = \%$ \textbf{and} $S[pos+1], S[pos+2] \in \{0..9\}$}
-        \STATE Emitir token \texttt{RING\_CLOSURE} (número: $10 \times d_1 + d_2$)
-        \STATE $pos \gets pos + 3$
-    \ELSIF{$current + S[pos+1] \in \{\text{Cl, Br}\}$}
-        \STATE Emitir token \texttt{ATOM\_ORGANIC} (2 caracteres)
-        \STATE $pos \gets pos + 2$
-    \ELSIF{$current \in \{\text{B, C, N, O, P, S, F, I}\}$}
-        \STATE Emitir token \texttt{ATOM\_ORGANIC} (1 caractere)
-        \STATE $pos \gets pos + 1$
-    \ELSIF{$current = [$ }
-        \STATE Escanear até encontrar $]$
-        \STATE Emitir token \texttt{ATOM\_BRACKET}
-        \STATE $pos \gets pos + \text{comprimento}$
-    \ELSE
-        \STATE Emitir token \texttt{ERROR}
-        \STATE $pos \gets pos + 1$
-    \ENDIF
-\ENDWHILE
-\STATE Emitir token \texttt{EOF}
+\State \textbf{Entrada}: String SMILES $S = s_0s_1...s_n$
+\State \textbf{Saída}: Sequência de tokens $T = \{t_0, t_1, ..., t_m\}$
+\State
+\State Inicializar $pos \gets 0$, $length \gets |S|$
+\While{$pos < length$}
+    \State $current \gets S[pos]$
+    \State
+    \If{$current \in \{-, =, \#, :\}$}
+        \State Emitir token \texttt{BOND} (tipo: single/double/triple/aromatic)
+        \State $pos \gets pos + 1$
+    \ElsIf{$current \in \{(, )\}$}
+        \State Emitir token \texttt{BRANCH\_OPEN/CLOSE}
+        \State $pos \gets pos + 1$
+    \ElsIf{$current \in \{0..9\}$}
+        \State Emitir token \texttt{RING\_CLOSURE} (número: $current - '0'$)
+        \State $pos \gets pos + 1$
+    \ElsIf{$current = \%$ \textbf{and} $S[pos+1], S[pos+2] \in \{0..9\}$}
+        \State Emitir token \texttt{RING\_CLOSURE} (número: $10 \times d_1 + d_2$)
+        \State $pos \gets pos + 3$
+    \ElsIf{$current + S[pos+1] \in \{\text{Cl, Br}\}$}
+        \State Emitir token \texttt{ATOM\_ORGANIC} (2 caracteres)
+        \State $pos \gets pos + 2$
+    \ElsIf{$current \in \{\text{B, C, N, O, P, S, F, I}\}$}
+        \State Emitir token \texttt{ATOM\_ORGANIC} (1 caractere)
+        \State $pos \gets pos + 1$
+    \ElsIf{$current = [$ }
+        \State Escanear até encontrar $]$
+        \State Emitir token \texttt{ATOM\_BRACKET}
+        \State $pos \gets pos + \text{comprimento}$
+    \Else
+        \State Emitir token \texttt{ERROR}
+        \State $pos \gets pos + 1$
+    \EndIf
+\EndWhile
+\State Emitir token \texttt{EOF}
 \end{algorithmic}
 \end{algorithm}
 
@@ -329,48 +329,48 @@ O parser adapta o algoritmo de Shunting Yard (usado para parsing de expressões 
 \begin{algorithm}[H]
 \caption{Parser SMILES com Duas Pilhas}
 \begin{algorithmic}[1]
-\STATE \textbf{Entrada}: Sequência de tokens $T$ do tokenizer
-\STATE \textbf{Saída}: Grafo molecular em formato CSR
-\STATE
-\STATE Inicializar $\text{pilha\_átomos} \gets []$
-\STATE Inicializar $\text{pilha\_ramos} \gets []$
-\STATE Inicializar $\text{grafo} \gets \{\text{atoms}=[], \text{bonds}=[]\}$
-\STATE Inicializar $\text{último\_átomo} \gets \text{NULL}$
-\STATE Inicializar $\text{ring\_map} \gets \{\}$ \COMMENT{Mapa de closures}
-\STATE
-\FOR{cada token $t$ em $T$}
-    \IF{$t$ é \texttt{ATOM\_ORGANIC} ou \texttt{ATOM\_BRACKET}}
-        \STATE Parsear átomo: $a \gets \text{parse\_atom}(t)$
-        \STATE Adicionar átomo ao grafo: $\text{grafo.atoms.push}(a)$
-        \STATE $\text{idx} \gets |\text{grafo.atoms}| - 1$
-        \STATE
-        \IF{$\text{último\_átomo} \neq \text{NULL}$}
-            \STATE Obter tipo de ligação (default: single)
-            \STATE Adicionar aresta: $\text{grafo.add\_bond}(\text{último\_átomo}, \text{idx}, \text{tipo})$
-        \ENDIF
-        \STATE
-        \STATE $\text{último\_átomo} \gets \text{idx}$
-        \STATE $\text{pilha\_átomos.push}(\text{idx})$
-    \ELSIF{$t$ é \texttt{BOND}}
-        \STATE Armazenar tipo de ligação para próximo átomo
-    \ELSIF{$t$ é \texttt{BRANCH\_OPEN}}
-        \STATE $\text{pilha\_ramos.push}(\text{último\_átomo})$
-    \ELSIF{$t$ é \texttt{BRANCH\_CLOSE}}
-        \STATE $\text{último\_átomo} \gets \text{pilha\_ramos.pop}()$
-    \ELSIF{$t$ é \texttt{RING\_CLOSURE}}
-        \STATE $n \gets t.\text{ring\_number}$
-        \IF{$n \in \text{ring\_map}$}
-            \STATE $\text{start} \gets \text{ring\_map}[n]$
-            \STATE $\text{grafo.add\_bond}(\text{start}, \text{último\_átomo}, \text{tipo})$
-            \STATE Remover $n$ de $\text{ring\_map}$
-        \ELSE
-            \STATE $\text{ring\_map}[n] \gets \text{último\_átomo}$
-        \ENDIF
-    \ENDIF
-\ENDFOR
-\STATE
-\STATE Converter estrutura para formato CSR
-\RETURN $\text{grafo}$
+\State \textbf{Entrada}: Sequência de tokens $T$ do tokenizer
+\State \textbf{Saída}: Grafo molecular em formato CSR
+\State
+\State Inicializar $\text{pilha\_átomos} \gets []$
+\State Inicializar $\text{pilha\_ramos} \gets []$
+\State Inicializar $\text{grafo} \gets \{\text{atoms}=[], \text{bonds}=[]\}$
+\State Inicializar $\text{último\_átomo} \gets \text{NULL}$
+\State Inicializar $\text{ring\_map} \gets \{\}$ \Comment{Mapa de closures}
+\State
+\For{cada token $t$ em $T$}
+    \If{$t$ é \texttt{ATOM\_ORGANIC} ou \texttt{ATOM\_BRACKET}}
+        \State Parsear átomo: $a \gets \text{parse\_atom}(t)$
+        \State Adicionar átomo ao grafo: $\text{grafo.atoms.push}(a)$
+        \State $\text{idx} \gets |\text{grafo.atoms}| - 1$
+        \State
+        \If{$\text{último\_átomo} \neq \text{NULL}$}
+            \State Obter tipo de ligação (default: single)
+            \State Adicionar aresta: $\text{grafo.add\_bond}(\text{último\_átomo}, \text{idx}, \text{tipo})$
+        \EndIf
+        \State
+        \State $\text{último\_átomo} \gets \text{idx}$
+        \State $\text{pilha\_átomos.push}(\text{idx})$
+    \ElsIf{$t$ é \texttt{BOND}}
+        \State Armazenar tipo de ligação para próximo átomo
+    \ElsIf{$t$ é \texttt{BRANCH\_OPEN}}
+        \State $\text{pilha\_ramos.push}(\text{último\_átomo})$
+    \ElsIf{$t$ é \texttt{BRANCH\_CLOSE}}
+        \State $\text{último\_átomo} \gets \text{pilha\_ramos.pop}()$
+    \ElsIf{$t$ é \texttt{RING\_CLOSURE}}
+        \State $n \gets t.\text{ring\_number}$
+        \If{$n \in \text{ring\_map}$}
+            \State $\text{start} \gets \text{ring\_map}[n]$
+            \State $\text{grafo.add\_bond}(\text{start}, \text{último\_átomo}, \text{tipo})$
+            \State Remover $n$ de $\text{ring\_map}$
+        \Else
+            \State $\text{ring\_map}[n] \gets \text{último\_átomo}$
+        \EndIf
+    \EndIf
+\EndFor
+\State
+\State Converter estrutura para formato CSR
+\State \Return $\text{grafo}$
 \end{algorithmic}
 \end{algorithm}
 
@@ -383,53 +383,53 @@ A validação de valência implementa regras da teoria VSEPR (Valence Shell Elec
 \begin{algorithm}[H]
 \caption{Validação de Valência com Suporte a Cargas}
 \begin{algorithmic}[1]
-\STATE \textbf{Entrada}: Grafo molecular CSR $G = (V, E)$
-\STATE \textbf{Saída}: \texttt{true} se valências são válidas, \texttt{false} caso contrário
-\STATE
-\FUNCTION{GetStandardValence}{$\text{atom\_type}, \text{charge}$}
-    \STATE Tabela VSEPR:
-    \STATE \quad C: 4, N: 3, O: 2, S: 2/4/6, P: 3/5
-    \IF{$\text{atom\_type} = \text{C}$}
-        \RETURN $4 - \text{charge}$
-    \ELSIF{$\text{atom\_type} = \text{N}$}
-        \RETURN $3 - \text{charge}$
-    \ELSIF{$\text{atom\_type} = \text{O}$}
-        \RETURN $2 - \text{charge}$
-    \ELSIF{$\text{atom\_type} = \text{S}$}
-        \RETURN $\{2, 4, 6\}$ \COMMENT{Hipervalente}
-    \ELSIF{$\text{atom\_type} = \text{P}$}
-        \RETURN $\{3, 5\}$ \COMMENT{Hipervalente}
-    \ENDIF
-\ENDFUNCTION
-\STATE
-\FUNCTION{CalculateAtomValence}{$G, \text{atom\_idx}$}
-    \STATE $\text{valence} \gets 0$
-    \STATE $\text{start} \gets G.\text{row\_ptr}[\text{atom\_idx}]$
-    \STATE $\text{end} \gets G.\text{row\_ptr}[\text{atom\_idx} + 1]$
-    \FOR{$i \gets \text{start}$ \textbf{to} $\text{end} - 1$}
-        \STATE $\text{bond\_type} \gets G.\text{bond\_types}[i]$
-        \IF{$\text{bond\_type} = \text{SINGLE}$}
-            \STATE $\text{valence} \gets \text{valence} + 1$
-        \ELSIF{$\text{bond\_type} = \text{DOUBLE}$}
-            \STATE $\text{valence} \gets \text{valence} + 2$
-        \ELSIF{$\text{bond\_type} = \text{TRIPLE}$}
-            \STATE $\text{valence} \gets \text{valence} + 3$
-        \ELSIF{$\text{bond\_type} = \text{AROMATIC}$}
-            \STATE $\text{valence} \gets \text{valence} + 2$ \COMMENT{Ligação aromática = 1.5}
-        \ENDIF
-    \ENDFOR
-    \STATE $\text{valence} \gets \text{valence} + G.\text{atoms}[\text{atom\_idx}].\text{hydrogen\_count}$
-    \RETURN $\text{valence}$
-\ENDFUNCTION
-\STATE
-\FOR{cada átomo $a$ em $G.\text{atoms}$}
-    \STATE $\text{expected} \gets \text{GetStandardValence}(a.\text{type}, a.\text{charge})$
-    \STATE $\text{actual} \gets \text{CalculateAtomValence}(G, a.\text{idx})$
-    \IF{$\text{actual} \neq \text{expected}$}
-        \RETURN \texttt{false}
-    \ENDIF
-\ENDFOR
-\RETURN \texttt{true}
+\State \textbf{Entrada}: Grafo molecular CSR $G = (V, E)$
+\State \textbf{Saída}: \texttt{true} se valências são válidas, \texttt{false} caso contrário
+\State
+\Function{GetStandardValence}{$\text{atom\_type}, \text{charge}$}
+    \State Tabela VSEPR:
+    \State \quad C: 4, N: 3, O: 2, S: 2/4/6, P: 3/5
+    \If{$\text{atom\_type} = \text{C}$}
+        \State \Return $4 - \text{charge}$
+    \ElsIf{$\text{atom\_type} = \text{N}$}
+        \State \Return $3 - \text{charge}$
+    \ElsIf{$\text{atom\_type} = \text{O}$}
+        \State \Return $2 - \text{charge}$
+    \ElsIf{$\text{atom\_type} = \text{S}$}
+        \State \Return $\{2, 4, 6\}$ \Comment{Hipervalente}
+    \ElsIf{$\text{atom\_type} = \text{P}$}
+        \State \Return $\{3, 5\}$ \Comment{Hipervalente}
+    \EndIf
+\EndFunction
+\State
+\Function{CalculateAtomValence}{$G, \text{atom\_idx}$}
+    \State $\text{valence} \gets 0$
+    \State $\text{start} \gets G.\text{row\_ptr}[\text{atom\_idx}]$
+    \State $\text{end} \gets G.\text{row\_ptr}[\text{atom\_idx} + 1]$
+    \For{$i \gets \text{start}$ \textbf{to} $\text{end} - 1$}
+        \State $\text{bond\_type} \gets G.\text{bond\_types}[i]$
+        \If{$\text{bond\_type} = \text{SINGLE}$}
+            \State $\text{valence} \gets \text{valence} + 1$
+        \ElsIf{$\text{bond\_type} = \text{DOUBLE}$}
+            \State $\text{valence} \gets \text{valence} + 2$
+        \ElsIf{$\text{bond\_type} = \text{TRIPLE}$}
+            \State $\text{valence} \gets \text{valence} + 3$
+        \ElsIf{$\text{bond\_type} = \text{AROMATIC}$}
+            \State $\text{valence} \gets \text{valence} + 2$ \Comment{Ligação aromática = 1.5}
+        \EndIf
+    \EndFor
+    \State $\text{valence} \gets \text{valence} + G.\text{atoms}[\text{atom\_idx}].\text{hydrogen\_count}$
+    \State \Return $\text{valence}$
+\EndFunction
+\State
+\For{cada átomo $a$ em $G.\text{atoms}$}
+    \State $\text{expected} \gets \text{GetStandardValence}(a.\text{type}, a.\text{charge})$
+    \State $\text{actual} \gets \text{CalculateAtomValence}(G, a.\text{idx})$
+    \If{$\text{actual} \neq \text{expected}$}
+        \State \Return \texttt{false}
+    \EndIf
+\EndFor
+\State \Return \texttt{true}
 \end{algorithmic}
 \end{algorithm}
 

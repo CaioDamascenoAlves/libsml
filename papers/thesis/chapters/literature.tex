@@ -1,18 +1,14 @@
 \chapter{Revisão de Literatura}
 
-\section{Introdução}
-
 A digitalização do espaço químico alterou fundamentalmente a trajetória da descoberta de fármacos, ciência de materiais e biologia de sistemas. No cerne desta transformação digital reside a representação da molécula—uma entidade física discreta—como uma estrutura de dados manipulável. Enquanto a teoria de grafos fornece a abstração matemática para átomos e ligações, o intercâmbio prático dessa informação depende fortemente de notações de string lineares, mais notavelmente o \emph{Simplified Molecular Input Line Entry System} (SMILES).
 
 \section{Notação SMILES: Fundamentos e Evolução}
 
-\subsection{Origem e Motivação}
-
 Introduzido por David Weininger no final dos anos 1980 \cite{weininger1988smiles}, o SMILES alcançou ubiquidade devido à sua compactação e legibilidade humana. A notação permite representar moléculas complexas como strings ASCII, facilitando armazenamento em bases de dados textuais e transmissão via protocolos de rede padrão.
 
-\subsection{Especificação Formal}
+A especificação OpenSMILES \cite{opensmiles2016} define a gramática formal da notação:
 
-A especificação OpenSMILES \cite{opensmiles2016} define a gramática formal da notação, incluindo:
+A especificação OpenSMILES \cite{opensmiles2016} define a gramática formal da notação:
 
 \begin{itemize}
     \item \textbf{Átomos orgânicos}: Representação implícita (C, N, O) vs explícita (\texttt{[NH4+]})
@@ -22,60 +18,19 @@ A especificação OpenSMILES \cite{opensmiles2016} define a gramática formal da
     \item \textbf{Estereoquímica}: Configurações tetraédricas (\texttt{@}, \texttt{@@}) e geométricas (\texttt{/}, \texttt{\textbackslash})
 \end{itemize}
 
-\subsection{Limitações e Extensões}
-
-Trabalhos recentes propõem extensões à notação SMILES:
-
-\begin{description}
-    \item[SELFIES] \cite{krenn2022selfies}: Representação garantidamente válida baseada em gramática, eliminando strings inválidas para machine learning.
-    \item[DeepSMILES]: Simplificação para modelos de sequência, substituindo parênteses por marcadores de profundidade.
-    \item[TokenSMILES] \cite{tokensmiles2025}: Padronização dirigida por gramática para consistência em datasets de treinamento.
-\end{description}
+Trabalhos recentes propõem extensões à notação SMILES. SELFIES \cite{krenn2022selfies} oferece representação garantidamente válida baseada em gramática, eliminando strings inválidas para machine learning. DeepSMILES simplifica a notação para modelos de sequência. TokenSMILES \cite{tokensmiles2025} propõe padronização dirigida por gramática para consistência em datasets de treinamento.
 
 \section{Teoria de Linguagens Formais}
 
-\subsection{Hierarquia de Chomsky e SMILES}
-
 A classificação formal de linguagens categoriza-as baseando-se no poder generativo requerido. A literatura posiciona definitivamente SMILES fora do domínio de Linguagens Regulares \cite{hopcroft2006automata}, significando que um motor de expressões regulares padrão é insuficiente para parsing correto.
 
-\subsubsection{Estrutura Livre de Contexto de Ramificações}
-
-A string SMILES \texttt{C(C(C)C)O} representa uma estrutura em árvore. Os parênteses indicam desvio da cadeia principal (operação \emph{push}) e o fechamento indica retorno ao ponto de ramificação (\emph{pop}). Um parser baseado apenas em regex falharia em parear parênteses aninhados corretamente, limitação conhecida de gramáticas regulares \cite{hopcroft2006automata}.
-
-\subsubsection{Aspectos Sensíveis ao Contexto de Anéis}
-
-A notação de fechamento de anéis (ex.: \texttt{C1...C1}) introduz referências cruzadas que tecnicamente movem a descrição para o domínio de Gramáticas Sensíveis ao Contexto (CSG). Na prática, números de anel são tratados como tokens a serem resolvidos semanticamente, permitindo que o parser principal permaneça um Autômato de Pilha (PDA).
+A string SMILES \texttt{C(C(C)C)O} representa uma estrutura em árvore. Os parênteses indicam desvio da cadeia principal (operação \emph{push}) e o fechamento indica retorno ao ponto de ramificação (\emph{pop}). Um parser baseado apenas em regex falharia em parear parênteses aninhados corretamente, limitação conhecida de gramáticas regulares \cite{hopcroft2006automata}. A notação de fechamento de anéis (ex.: \texttt{C1...C1}) introduz referências cruzadas que tecnicamente movem a descrição para o domínio de Gramáticas Sensíveis ao Contexto (CSG). Na prática, números de anel são tratados como tokens a serem resolvidos semanticamente, permitindo que o parser principal permaneça um Autômato de Pilha (PDA).
 
 \subsection{Estratégias de Parsing}
 
-\subsubsection{Recursive Descent}
+Um parser recursive descent cria mapeamento direto entre regras gramaticais e funções C. Para SMILES, funções como \texttt{parse\_atom()}, \texttt{parse\_bond()} e \texttt{parse\_branch()} chamam-se mutuamente recursivamente. Esta abordagem é intuitiva e espelha diretamente a gramática OpenSMILES, tratando ramificação aninhada naturalmente via call stack C. Porém, é vulnerável a stack overflow em strings extremamente profundas.
 
-Um parser recursive descent cria mapeamento direto entre regras gramaticais e funções C. Para SMILES, funções como \texttt{parse\_atom()}, \texttt{parse\_bond()} e \texttt{parse\_branch()} chamam-se mutuamente recursivamente.
-
-\textbf{Vantagens:}
-\begin{itemize}
-    \item Abordagem intuitiva, espelha diretamente a gramática OpenSMILES
-    \item Trata ramificação aninhada naturalmente via call stack C
-\end{itemize}
-
-\textbf{Desvantagens:}
-\begin{itemize}
-    \item Vulnerável a stack overflow em strings extremamente profundas
-    \item Embora raro em moléculas drug-like, representa risco de estabilidade
-\end{itemize}
-
-\subsubsection{Adaptação do Algoritmo Shunting Yard}
-
-O algoritmo Shunting Yard de Dijkstra \cite{dijkstra1961shunting}, originalmente projetado para expressões matemáticas, mapeia-se notavelmente bem para SMILES:
-
-\begin{itemize}
-    \item \textbf{Mapeamento}: Átomos como operandos, ligações como operadores
-    \item \textbf{Mecanismo}: Duas pilhas (operadores e operandos)
-    \item \textbf{Otimização}: Implementação iterativa, elimina recursão
-    \item \textbf{Complexidade}: Converte SMILES em sequência postfix-like de operações de grafo em passo linear $O(N)$
-\end{itemize}
-
-\subsection{Tokenização: Máquinas de Estados Finitos}
+O algoritmo Shunting Yard de Dijkstra \cite{dijkstra1961shunting}, originalmente projetado para expressões matemáticas, mapeia-se notavelmente bem para SMILES. Átomos funcionam como operandos e ligações como operadores, usando duas pilhas para conversão em sequência postfix-like de operações de grafo em passo linear $O(N)$. A implementação iterativa elimina recursão.
 
 Antes do parsing gramatical, bytes ASCII brutos devem ser tokenizados. A especificação OpenSMILES inclui tokens multi-caractere como \texttt{Cl} (Cloro), \texttt{[NH4+]} (Amônio entre colchetes) e \texttt{\%12} (número de anel de dois dígitos).
 

@@ -164,8 +164,9 @@ void test_cyclopropane() {
 
 void test_euler_benzene() {
     // Benzene: V=6, E=6, expected R = E - V + 1 = 1
+    // Note: CSR stores edges bidirectionally, so divide by 2
     SmilesGraph* g = smiles_parse("c1ccccc1");
-    int expected_rings = g->num_edges - g->num_atoms + 1;
+    int expected_rings = (g->num_edges / 2) - g->num_atoms + 1;
     int passed = (g && g->ring_count == expected_rings);
     print_result("Euler validation - benzene", passed);
     if (g) smiles_graph_free(g);
@@ -173,8 +174,9 @@ void test_euler_benzene() {
 
 void test_euler_naphthalene() {
     // Naphthalene: V=10, E=11, expected R = 11 - 10 + 1 = 2
+    // Note: CSR stores edges bidirectionally, so divide by 2
     SmilesGraph* g = smiles_parse("c1ccc2ccccc2c1");
-    int expected_rings = g->num_edges - g->num_atoms + 1;
+    int expected_rings = (g->num_edges / 2) - g->num_atoms + 1;
     int passed = (g && g->ring_count == expected_rings);
     print_result("Euler validation - naphthalene", passed);
     if (g) smiles_graph_free(g);

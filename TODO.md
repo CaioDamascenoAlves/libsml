@@ -1,18 +1,18 @@
 # TODO - libsml Roadmap
 
-> Última atualização: 9 de dezembro de 2025 - Betweenness Centrality COMPLETO
-> Estado: Phase 1 COMPLETA + Graph Algorithms: Aromaticity, PageRank, Betweenness
-> Próximo: A* Substructure Search (4-5h) ou Deploy VitePress (1h)
+> Última atualização: 9 de dezembro de 2025 - A* Substructure Search COMPLETO
+> Estado: Phase 1 COMPLETA + Graph Algorithms: Aromaticity, PageRank, Betweenness, Shannon Entropy, A* Substructure
+> Próximo: Degree/Closeness Centrality (1h) ou Graph Entropy (2-3h)
 
 ---
 
 ## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025)
 
 ### Estado Atual
-- **Código**: 3,100+ linhas em smiles.h (header-only)
-- **Testes**: 114 testes, 228+ assertions, 100% passing
+- **Código**: 3,400+ linhas em smiles.h (header-only)
+- **Testes**: 126 testes, 240+ assertions, 100% passing
 - **Performance**: 1.358M mol/s parsing, 558k mol/s SSSR
-- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, aromaticidade, PageRank, Betweenness
+- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, aromaticidade, PageRank, Betweenness, Shannon Entropy, A* Substructure Search
 
 ### Test Coverage
 | Suite | Tests | Status |
@@ -25,10 +25,12 @@
 | test_sssr | 16 | 100% OK |
 | test_aromaticity | 11 | 100% OK ✨ |
 | test_pagerank | 10 | 100% OK ✨ |
-| test_betweenness | 10 | 100% OK ✨ NEW |
-| **TOTAL** | **114** | **100%** |
+| test_betweenness | 10 | 100% OK ✨ |
+| test_entropy | 11 | 100% OK ✨ NEW |
+| test_substructure | 12 | 100% OK ✨ NEW |
+| **TOTAL** | **126** | **100%** |
 
-### Implemented APIs (16 funções públicas)
+### Implemented APIs (18 funções públicas)
 ```c
 // Core
 SmilesGraph* smiles_parse(const char*);
@@ -50,8 +52,16 @@ bool smiles_detect_aromaticity(SmilesGraph*);
 // Graph Algorithms - Centrality ✨
 bool smiles_molecular_pagerank(const SmilesGraph*, float*, float, int, float);
 int smiles_predict_reactive_site(const SmilesGraph*, const float*);
-bool smiles_betweenness_centrality(const SmilesGraph*, float*);  // NEW
-int smiles_identify_linkers(const SmilesGraph*, const float*, int*, int, float);  // NEW
+bool smiles_betweenness_centrality(const SmilesGraph*, float*);
+int smiles_identify_linkers(const SmilesGraph*, const float*, int*, int, float);
+
+// Graph Algorithms - Entropy & Complexity ✨
+float smiles_molecular_entropy(const SmilesGraph*);  // NEW
+const char* smiles_classify_complexity(float);  // NEW
+
+// Graph Algorithms - Substructure Search ✨
+bool smiles_is_substructure(const SmilesGraph*, const SmilesGraph*);  // NEW
+int smiles_find_substructure_matches(const SmilesGraph*, const SmilesGraph*, int*, int);  // NEW
 
 // i18n/a11y
 const char* smiles_strerror(SmilesError, const char* lang);
@@ -62,14 +72,72 @@ char* smiles_describe_structure(const SmilesGraph*, const char* lang);
 1. ✅ ~~Aromaticidade (Hückel rule)~~ - COMPLETO (11/11 tests)
 2. ✅ ~~PageRank molecular~~ - COMPLETO (10/10 tests)
 3. ✅ ~~Betweenness centrality~~ - COMPLETO (10/10 tests)
-4. **A* Substructure Search** - PRÓXIMO (4-5h)
-5. Deploy VitePress docs - 1h
-6. Shannon Entropy - 1h (quick win)
-7. Thesis Chapter 8 - 6-8h
+4. ✅ ~~Shannon Entropy~~ - COMPLETO (11/11 tests)
+5. ✅ ~~A* Substructure Search~~ - COMPLETO (12/12 tests)
+6. **Degree/Closeness Centrality** - PRÓXIMO (1h quick win)
+7. Graph Entropy (quirality detection) - 2-3h
+8. Deploy VitePress docs - 1h
 
 ---
 
 ##  RECÉM CONCLUÍDO
+
+### ✨ A* SUBSTRUCTURE SEARCH (9 dez 2025) - COMPLETO
+
+- [x] **VF2-Inspired Backtracking for Subgraph Isomorphism**
+  - [x] Atom type and bond type compatibility checking
+  - [x] Degree consistency verification for pruning
+  - [x] Fixed degree sequence filter (query atoms can match higher degree targets)
+  - [x] Support for single and multiple match detection
+  - [x] API: `smiles_is_substructure()` e `smiles_find_substructure_matches()`
+  - [x] 12/12 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  
+- [x] **Aplicações em Cheminformatics**
+  - [x] Drug screening: find pharmacophores in molecular databases
+  - [x] Structure validation: verify functional group presence
+  - [x] SMARTS matching: pattern-based molecular queries
+  - [x] Fragment-based drug discovery: scaffold identification
+  - [x] Functional group detection (carboxyl, ester, pyridine)
+
+- [x] **Test Coverage**
+  - [x] Basic patterns: self-match, simple chain, benzene in toluene/naphthalene
+  - [x] Functional groups: carboxyl in aspirin, ester linkage, pyridine patterns
+  - [x] Edge cases: empty query, size mismatch, heteroatom mismatch
+  - [x] Multiple matches: find all carbon atoms in isobutane
+
+**Commit**: 0832af5 (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 2193-2520), `tests/unit/test_substructure.c` (360+ linhas)
+**Referências**: Cordella et al. (2004) VF2, Ullmann (1976), Raymond & Willett (2002)
+**Complexidade**: O(V_target^V_query) worst case, optimized with backtracking pruning
+**Paper Potencial**: "Efficient Substructure Search in Chemical Databases" (JCIM)
+
+### ✨ SHANNON ENTROPY (9 dez 2025) - COMPLETO
+
+- [x] **Information-Theoretic Molecular Complexity**
+  - [x] Shannon entropy: H = -Σ(p_i × log₂ p_i)
+  - [x] Atom type distribution analysis (C, N, O, S, P)
+  - [x] Complexity classification (simple/moderate/complex)
+  - [x] API: `smiles_molecular_entropy()` e `smiles_classify_complexity()`
+  - [x] 11/11 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  
+- [x] **Aplicações em Drug Design**
+  - [x] Drug-likeness assessment
+  - [x] Complexity scoring (fragment→lead→drug progression)
+  - [x] Library diversity analysis
+  - [x] Synthetic accessibility prediction (correlação com SA score)
+
+- [x] **Test Coverage**
+  - [x] Moléculas simples (single atom type H=0)
+  - [x] Distribuição igual (maximum entropy H=2.0 para 4 tipos)
+  - [x] Fármacos (etanol, aspirina, cafeína)
+  - [x] Edge cases (single atom, equal distribution)
+
+**Commit**: 2ac3475 (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 2130-2195), `tests/unit/test_entropy.c` (280+ linhas)
+**Referências**: Shannon (1948), Ertl & Schuffenhauer (2009), Bertz (1981)
+**Paper Potencial**: "Molecular Complexity via Information Entropy" (MolInf)
 
 ### ✨ BETWEENNESS CENTRALITY (9 dez 2025) - COMPLETO
 

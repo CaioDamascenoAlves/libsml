@@ -47,11 +47,22 @@ O parser atual é sintaticamente correto, mas não valida completamente a quími
   - **Arquivo**: `tests/test_stereo.c` com 100% dos testes passando
   - **Commit**: 913e178 (9 de dezembro de 2025)
 
-- [x] **Validação Química (Valência)** - PARCIALMENTE COMPLETO
-  - [x] Implementar uma tabela de valências padrão para os elementos.
-  - [x] Verificar a valência de cada átomo após o parsing.
-  - [ ] Adicionar suporte para parsing de hidrogênios explícitos `[H]`.
-  - [ ] Validar valências em compostos aromáticos
+- [x] **Validação Química (Valência)** ✅ COMPLETO (9 dez 2025)
+  - [x] Implementar tabela de valências padrão para os elementos
+  - [x] Verificar a valência de cada átomo após o parsing
+  - [x] Função `smiles_validate_valence()` implementada (header-only)
+  - [x] Suporte para cargas formais ([NH4+], [O-])
+  - [x] Suporte para átomos hipervalentes (S: 2-6, P: 3-5)
+  - [x] 21/21 testes funcionais passando
+  - [x] Documentação completa (VSEPR, teoria dos orbitais)
+  - **Arquivo**: `tests/test_valence.c`, `include/smiles.h`
+  - **Commit**: f128b78
+  - **Metodologia**: TDD (Red → Green → Refactor) + DDD
+
+- [ ] **Validação Avançada de Valência**
+  - [ ] Adicionar suporte para parsing de hidrogênios explícitos `[H]`
+  - [ ] Validar valências em compostos aromáticos (depende de SSSR)
+  - [ ] Adicionar heurísticas para átomos raros (halogens, metais)
 
 - [x] **Parsing Avançado de Átomos em Colchetes** - PARCIALMENTE COMPLETO
   - [x] Extrair carga formal (e.g., `[NH4+]`).

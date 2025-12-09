@@ -6,9 +6,10 @@
 - **Parser Core**: Parsing SMILES sintático 100% funcional
 - **Performance**: 1.358M mol/s (123× vs RDKit) ✅ VALIDADO
 - **Estereoquímica**: @ e @@ implementados (5/5 testes OK)
+- **Validação de Valência**: C, N, O, S, P (21/21 testes OK) ✅ NOVO
 - **i18n/a11y**: 3 idiomas, WCAG 2.1, screen readers
 - **Documentação**: VitePress completo (16 arquivos, 3 idiomas)
-- **Testes**: 3 suites (main: 18, i18n: 11, stereo: 5) = 34 testes OK
+- **Testes**: 4 suites (main: 18, i18n: 11, stereo: 5, valence: 21) = 55 testes OK
 - **Benchmarks**: 3 programas (tox21, stereo, canonicalization)
 - **Tese**: 49 páginas, LaTeX compilando, metadados corretos
 
@@ -16,21 +17,23 @@
 
 ## 🔴 GAPS CRÍTICOS (Impede uso real)
 
-### 1. **Validação de Valência** (ALTA PRIORIDADE)
-- **Problema**: Parser aceita moléculas quimicamente impossíveis
-- **Exemplo**: `C(C)(C)(C)(C)(C)` (carbono com 6 ligações)
-- **Ação**: Implementar tabela de valências + verificação pós-parse
-- **Tempo**: 2-3h
-- **Arquivo**: `src/parser.c` ou novo `src/valence.c`
+### ~~1. Validação de Valência~~ ✅ COMPLETO
+- ✅ **Implementado**: `smiles_validate_valence()` (header-only)
+- ✅ **Cobertura**: C (4), N (3), O (2), S (2-6), P (3-5)
+- ✅ **Features**: Charges ([NH4]+, [O]-), hipervalência
+- ✅ **Testes**: 21/21 passando
+- ✅ **Docs**: Completa (VSEPR, orbitais d, exemplos)
+- ✅ **Commit**: f128b78 (TDD + DDD)
 
-### 2. **Percepção de Anéis (SSSR)** (MÉDIA PRIORIDADE)
+### 2. **Percepção de Anéis (SSSR)** (ALTA PRIORIDADE)
+### 2. **Percepção de Anéis (SSSR)** (ALTA PRIORIDADE)
 - **Problema**: Sem SSSR, não há aromaticidade real
 - **Bloqueio**: Canonicalização completa depende disso
 - **Ação**: Implementar algoritmo de Figueras ou BFS+ciclos
 - **Tempo**: 4-6h
-- **Arquivo**: novo `src/ring_perception.c`
+- **Arquivo**: novo no `include/smiles.h` (header-only)
 
-### 3. **Aromaticidade** (MÉDIA PRIORIDADE)
+### 3. **Aromaticidade** (ALTA PRIORIDADE)
 - **Problema**: Átomos aromáticos (c, n, o) não são validados
 - **Bloqueio**: Depende de SSSR
 - **Ação**: Regra de Hückel (4n+2 elétrons π)

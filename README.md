@@ -4,19 +4,35 @@
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
 [![C Standard](https://img.shields.io/badge/C-C99-blue.svg)]()
 
-Uma biblioteca C99 minimalista, header-only e de alta performance para parsing de notação SMILES.
+Uma biblioteca C99 de alta performance para parsing SMILES e análise avançada de grafos moleculares.
 
 ## O Que É?
 
-`libsml` é uma implementação data-oriented de parser SMILES (Simplified Molecular Input Line Entry System), projetada para:
+`libsml` é uma plataforma completa para quimioinformática moderna que unifica parsing ultra-rápido com algoritmos avançados de teoria de grafos:
 
-- **Header-only**: Zero build system, fácil de integrar (estilo stb).
-- **Zero dependências**: C99 puro e `stdlib`.
-- **Performance Extrema**: Throughput de parsing superior a 1.3 milhão de moléculas por segundo.
-- **Footprint Mínimo**: Design com foco em eficiência de memória (arena allocation).
-- **Escopo Restrito**: Foco em parsing puro para máxima velocidade.
-- **Multilíngue**: Mensagens de erro em Inglês, Português e Espanhol.
-- **Acessível**: Descrições semânticas para leitores de tela.
+### Core Features
+- **Header-only**: Zero build system, fácil de integrar (estilo stb)
+- **Zero dependências**: C99 puro e `stdlib`
+- **Performance Extrema**: 1.358M moléculas/segundo (27-123x mais rápido que RDKit)
+- **CSR Graph Structure**: Cache-friendly, otimizada para grafos moleculares esparsos
+- **Data-Oriented Design**: Structure-of-Arrays, zero-copy parsing
+
+### Molecular Analysis
+- **Ring Perception (SSSR)**: 558k moléculas/segundo, anéis simples/fundidos/ponte/spiro
+- **Stereochemistry**: Parsing completo de centros tetraédricos (@, @@)
+- **Isotopes**: Suporte a [13C], [2H], [15N], [18O]
+- **Valence Validation**: 21 testes funcionais, suporte a hipervalentes
+
+### Graph Algorithms (Planned)
+- **PageRank Molecular**: Predição de densidade eletrônica e reatividade
+- **Betweenness Centrality**: Identificação de linkers em fármacos
+- **A* Substructure Search**: Busca otimizada de padrões moleculares
+- **Shannon Entropy**: Métricas de complexidade molecular
+
+### Internationalization & Accessibility
+- **Multilíngue**: Mensagens de erro em Inglês, Português e Espanhol
+- **Acessível**: Descrições semânticas para leitores de tela (NVDA, JAWS, Orca)
+- **16 códigos de erro** estruturados com lookup O(1)
 
 ## Performance
 
@@ -170,15 +186,38 @@ make test
 python3 tools/benchmarks/benchmark.py
 ```
 
-## Roadmap de Alto Nível
+## Roadmap
 
-O foco atual do desenvolvimento está em:
+### Phase 1: Core Features (COMPLETE)
+- Parsing SMILES with branches, rings, stereochemistry
+- CSR graph structure with data-oriented design
+- Canonicalization (Morgan algorithm)
+- Internationalization (en, pt-BR, es)
+- Accessibility (screen reader support)
+- Ring perception (SSSR) with BFS
+- Isotope parsing
+- Valence validation
 
-1.  **Robustez e Validação Semântica**: Implementar validação de quiralidade e valência química.
-2.  **Algoritmos Fundamentais**: Adicionar percepção de anéis (SSSR) e aromaticidade.
-3.  **Ecossistema**: Criar bindings para Python.
+### Phase 2: Graph Algorithms (IN PROGRESS)
+- **PageRank Molecular**: Electron density prediction, aromatic reactivity
+- **Betweenness Centrality**: Linker identification in drug molecules
+- **A* Substructure Search**: Fast pattern matching
+- **Shannon Entropy**: Molecular complexity metric
+- Complete unit tests and documentation
 
-Para um roadmap detalhado, veja o arquivo [TODO.md](TODO.md).
+### Phase 3: Advanced Features (PLANNED)
+- Aromaticity detection (Huckel rule)
+- Robust canonicalization with stereochemistry
+- Python bindings (ctypes/CFFI)
+- WebAssembly compilation
+- Continuous benchmarking pipeline
+
+### Phase 4: Research & Papers (FUTURE)
+- "Molecular PageRank for NMR Prediction" (JCIM)
+- "Graph Centrality Metrics for Drug Design" (JMedChem)
+- "libsml: A Graph Algorithm Toolkit" (J. Cheminformatics)
+
+Para roadmap detalhado, veja [TODO.md](TODO.md).
 
 ## Contribuindo
 

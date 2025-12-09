@@ -1,18 +1,18 @@
 # TODO - libsml Roadmap
 
-> Última atualização: 9 de dezembro de 2025 - A* Substructure Search COMPLETO
-> Estado: Phase 1 COMPLETA + Graph Algorithms: Aromaticity, PageRank, Betweenness, Shannon Entropy, A* Substructure
-> Próximo: Degree/Closeness Centrality (1h) ou Graph Entropy (2-3h)
+> Última atualização: 9 de dezembro de 2025 - Degree/Closeness Centrality COMPLETO
+> Estado: Phase 1 COMPLETA + Graph Algorithms: 6 algoritmos implementados
+> Próximo: Graph Entropy com Quirality (2-3h) depois clustering/shortest paths
 
 ---
 
 ## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025)
 
 ### Estado Atual
-- **Código**: 3,400+ linhas em smiles.h (header-only)
-- **Testes**: 126 testes, 240+ assertions, 100% passing
+- **Código**: 3,600+ linhas em smiles.h (header-only)
+- **Testes**: 137 testes, 250+ assertions, 100% passing
 - **Performance**: 1.358M mol/s parsing, 558k mol/s SSSR
-- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, aromaticidade, PageRank, Betweenness, Shannon Entropy, A* Substructure Search
+- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, 6 algoritmos de grafos
 
 ### Test Coverage
 | Suite | Tests | Status |
@@ -26,11 +26,12 @@
 | test_aromaticity | 11 | 100% OK ✨ |
 | test_pagerank | 10 | 100% OK ✨ |
 | test_betweenness | 10 | 100% OK ✨ |
-| test_entropy | 11 | 100% OK ✨ NEW |
-| test_substructure | 12 | 100% OK ✨ NEW |
-| **TOTAL** | **126** | **100%** |
+| test_entropy | 11 | 100% OK ✨ |
+| test_substructure | 12 | 100% OK ✨ |
+| test_degree_closeness | 11 | 100% OK ✨ NEW |
+| **TOTAL** | **137** | **100%** |
 
-### Implemented APIs (18 funções públicas)
+### Implemented APIs (21 funções públicas)
 ```c
 // Core
 SmilesGraph* smiles_parse(const char*);
@@ -54,14 +55,17 @@ bool smiles_molecular_pagerank(const SmilesGraph*, float*, float, int, float);
 int smiles_predict_reactive_site(const SmilesGraph*, const float*);
 bool smiles_betweenness_centrality(const SmilesGraph*, float*);
 int smiles_identify_linkers(const SmilesGraph*, const float*, int*, int, float);
+bool smiles_degree_centrality(const SmilesGraph*, float*);  // NEW
+bool smiles_normalized_degree_centrality(const SmilesGraph*, float*);  // NEW
+bool smiles_closeness_centrality(const SmilesGraph*, float*);  // NEW
 
 // Graph Algorithms - Entropy & Complexity ✨
-float smiles_molecular_entropy(const SmilesGraph*);  // NEW
-const char* smiles_classify_complexity(float);  // NEW
+float smiles_molecular_entropy(const SmilesGraph*);
+const char* smiles_classify_complexity(float);
 
 // Graph Algorithms - Substructure Search ✨
-bool smiles_is_substructure(const SmilesGraph*, const SmilesGraph*);  // NEW
-int smiles_find_substructure_matches(const SmilesGraph*, const SmilesGraph*, int*, int);  // NEW
+bool smiles_is_substructure(const SmilesGraph*, const SmilesGraph*);
+int smiles_find_substructure_matches(const SmilesGraph*, const SmilesGraph*, int*, int);
 
 // i18n/a11y
 const char* smiles_strerror(SmilesError, const char* lang);
@@ -74,13 +78,45 @@ char* smiles_describe_structure(const SmilesGraph*, const char* lang);
 3. ✅ ~~Betweenness centrality~~ - COMPLETO (10/10 tests)
 4. ✅ ~~Shannon Entropy~~ - COMPLETO (11/11 tests)
 5. ✅ ~~A* Substructure Search~~ - COMPLETO (12/12 tests)
-6. **Degree/Closeness Centrality** - PRÓXIMO (1h quick win)
-7. Graph Entropy (quirality detection) - 2-3h
-8. Deploy VitePress docs - 1h
+6. ✅ ~~Degree/Closeness Centrality~~ - COMPLETO (11/11 tests)
+7. **Graph Entropy (quirality detection)** - PRÓXIMO (2-3h)
+8. Clustering Coefficients - 1-2h
+9. Deploy VitePress docs - 1h
 
 ---
 
 ##  RECÉM CONCLUÍDO
+
+### ✨ DEGREE & CLOSENESS CENTRALITY (9 dez 2025) - COMPLETO
+
+- [x] **Fundamental Centrality Measures**
+  - [x] Degree Centrality: O(V) - count of edges per atom
+  - [x] Normalized Degree: degree / (n-1) for size-independent comparison
+  - [x] Closeness Centrality: O(V²) - BFS-based all-pairs shortest paths
+  - [x] Formula: C(v) = (n-1) / Σ d(v,u)
+  - [x] API: `smiles_degree_centrality()`, `smiles_normalized_degree_centrality()`, `smiles_closeness_centrality()`
+  - [x] 11/11 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  
+- [x] **Aplicações em Drug Design**
+  - [x] Hub detection: identify highly connected atoms (binding hotspots)
+  - [x] Drug target identification: central atoms in protein-ligand interactions
+  - [x] Binding site prediction: high-degree atoms participate in binding
+  - [x] Scaffold analysis: core atoms with many connections
+  - [x] Central atom identification: atoms equidistant from all others
+  - [x] Metabolic stability: central atoms protected from metabolism
+  - [x] Core-periphery detection: distinguish scaffold from substituents
+
+- [x] **Test Coverage**
+  - [x] Degree tests: simple chain, branched (quaternary), benzene, normalized, single atom
+  - [x] Closeness tests: linear chain, branched, benzene, single atom, star graph
+  - [x] Combined analysis: degree vs closeness correlation
+  - [x] Chemistry interpretation: quaternary carbons, scaffold cores
+
+**Commit**: 92b9820 (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 2510-2700), `tests/unit/test_degree_closeness.c` (410+ linhas)
+**Referências**: Freeman (1978), Sabidussi (1966), Batista (2008), Estrada (2006)
+**Paper Potencial**: "Centrality Measures for Rational Drug Design" (J Comput Aided Mol Des)
 
 ### ✨ A* SUBSTRUCTURE SEARCH (9 dez 2025) - COMPLETO
 

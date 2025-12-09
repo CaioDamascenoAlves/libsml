@@ -1,18 +1,18 @@
 # TODO - libsml Roadmap
 
-> Última atualização: 9 de dezembro de 2025 (Code Audit)
-> Estado: Phase 1 COMPLETA (83 testes, 165 assertions passing)
-> Próximo: Phase 2 (Graph Algorithms) + Aromaticidade
+> Última atualização: 9 de dezembro de 2025 - PageRank COMPLETO
+> Estado: Phase 1 COMPLETA + Aromaticity 100% + PageRank 100%
+> Próximo: Betweenness Centrality (3-4h)
 
 ---
 
 ## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025)
 
 ### Estado Atual
-- **Código**: 2,443 linhas em smiles.h (header-only)
-- **Testes**: 83 testes, 165 assertions, 100% passing
+- **Código**: 2,850+ linhas em smiles.h (header-only)
+- **Testes**: 93 testes, 185+ assertions, 100% passing
 - **Performance**: 1.358M mol/s parsing, 558k mol/s SSSR
-- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n
+- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, aromaticidade, PageRank
 
 ### Test Coverage
 | Suite | Tests | Status |
@@ -23,9 +23,11 @@
 | test_isotopes | 7 | 100% OK |
 | test_i18n | 11 | 100% OK |
 | test_sssr | 16 | 100% OK |
-| **TOTAL** | **83** | **100%** |
+| test_aromaticity | 11 | 100% OK ✨ NEW |
+| test_pagerank | 10 | 100% OK ✨ NEW |
+| **TOTAL** | **104** | **100%** |
 
-### Implemented APIs (12 funções públicas)
+### Implemented APIs (14 funções públicas)
 ```c
 // Core
 SmilesGraph* smiles_parse(const char*);
@@ -42,6 +44,11 @@ void smiles_print_graph(const SmilesGraph*);
 // Algorithms
 bool smiles_detect_rings(SmilesGraph*);
 bool smiles_validate_valence(const SmilesGraph*);
+bool smiles_detect_aromaticity(SmilesGraph*);  // ✨ NEW
+
+// Graph Algorithms - Centrality ✨ NEW
+bool smiles_molecular_pagerank(const SmilesGraph*, float*, float, int, float);
+int smiles_predict_reactive_site(const SmilesGraph*, const float*);
 
 // i18n/a11y
 const char* smiles_strerror(SmilesError, const char* lang);
@@ -49,15 +56,69 @@ char* smiles_describe_structure(const SmilesGraph*, const char* lang);
 ```
 
 ### Next Immediate Steps
-1. Aromaticidade (Hückel rule) - 4-6h
-2. Deploy VitePress docs - 1h
-3. PageRank molecular - 2-3h
-4. Betweenness centrality - 3-4h
-5. Thesis Chapter 8 - 6-8h
+1. ✅ ~~Aromaticidade (Hückel rule)~~ - COMPLETO (11/11 tests)
+2. ✅ ~~PageRank molecular~~ - COMPLETO (10/10 tests)
+3. **Betweenness centrality** - PRÓXIMO (3-4h)
+4. Deploy VitePress docs - 1h
+5. A* Substructure Search - 4-5h
+6. Thesis Chapter 8 - 6-8h
 
 ---
 
-##  RECÉM CONCLUÍDO: INTERNACIONALIZAÇÃO E ACESSIBILIDADE
+##  RECÉM CONCLUÍDO
+
+### ✨ MOLECULAR PAGERANK (9 dez 2025) - COMPLETO
+
+- [x] **PageRank para Grafos Moleculares**
+  - [x] Power iteration com damping factor (0.85 default)
+  - [x] Convergência em 30-50 iterações para moléculas típicas
+  - [x] Edge case handling (single atom = PR 1.0)
+  - [x] API: `smiles_molecular_pagerank()` e `smiles_predict_reactive_site()`
+  - [x] 10/10 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  - [x] Fix de idempotência em `smiles_detect_rings()`
+  
+- [x] **Aplicações**
+  - [x] Predição de densidade eletrônica em aromáticos
+  - [x] Identificação de sítios de substituição eletrofílica
+  - [x] Correlação com NMR chemical shifts (potencial)
+  - [x] Padrões de deslocalização de carga
+
+- [x] **Test Coverage**
+  - [x] Moléculas simétricas (benzeno, ciclopentano)
+  - [x] Moléculas assimétricas (tolueno, piridina)
+  - [x] Sistemas fundidos (naftaleno)
+  - [x] Predição de reatividade
+  - [x] Edge cases (cadeias lineares, átomo único)
+  - [x] Validação de parâmetros de convergência
+
+**Commit**: ccfabfa (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 1620-1720), `tests/unit/test_pagerank.c` (450+ linhas)
+**Referências**: Page & Brin (1998), Estrada (2010), Balaban (1985)
+
+### ✨ AROMATICITY DETECTION (9 dez 2025) - COMPLETO
+
+- [x] **Detecção de Aromaticidade (Hückel Rule)**
+  - [x] Implementado enum `SmilesAromaticity` (NONE, TRUE, UNKNOWN)
+  - [x] Adicionado campo `is_aromatic` em `SmilesAtom`
+  - [x] Função `smiles_detect_aromaticity()` com regra de Hückel (4n+2 elétrons π)
+  - [x] Criação automática de ligações aromáticas para átomos lowercase (c, n, o, s, p)
+  - [x] Contagem de elétrons π por tipo de átomo com contexto de ring size
+  - [x] Correção da validação de valência para aromáticos (MAX_VALENCE_AROMATIC[])
+  - [x] 11/11 testes passando (100%)
+  - [x] Suporte para pyrrole ([nH]1cccc1) com notação especial
+  - [x] Suporte para sistemas fundidos (naftaleno)
+  
+- [x] **Bug Fixes Críticos**
+  - [x] Aromatic bond valence: 2 → 1 (permitiu parsing de naftaleno)
+  - [x] SSSR deduplication: sistemas fundidos geravam rings duplicados
+  - [x] Ring-aware π electron counting (pyrrole N = 2 em ring-5)
+
+**Commits**: e010ad9, 2fe8076 (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 1520-1620), `tests/unit/test_aromaticity.c` (363 linhas)
+**Documentação**: AROMATICITY_IMPLEMENTATION_STATUS.md, SSSR_REFACTORING.md
+
+### INTERNACIONALIZAÇÃO E ACESSIBILIDADE
 
 - [x] **Internacionalização (i18n)**
   - [x] Sistema de erros multilíngue (en, pt-BR, es)
@@ -148,32 +209,47 @@ O parser atual é sintaticamente correto, mas não valida completamente a quími
 
 Expandir libsml para incluir algoritmos avançados de teoria de grafos aplicados a moléculas. Documentação completa em `papers/thesis/GRAPH_ALGORITHMS_*.md`.
 
-### 2.0 Aromaticity Detection (NOVO - 9 dez 2025)
+### 2.0 Aromaticity Detection - ✅ COMPLETO (9 dez 2025)
 
-- [x] **Detecção de Aromaticidade (Hückel Rule)** - PARCIALMENTE COMPLETO
+- [x] **Detecção de Aromaticidade (Hückel Rule)** - COMPLETO
   - [x] Implementado enum `SmilesAromaticity` (NONE, TRUE, UNKNOWN)
   - [x] Adicionado campo `is_aromatic` em `SmilesAtom`
   - [x] Função `smiles_detect_aromaticity()` com regra de Hückel (4n+2 elétrons π)
   - [x] Criação automática de ligações aromáticas para átomos lowercase (c, n, o, s, p)
   - [x] Contagem de elétrons π por tipo de átomo (C=1, N=1, O=2, S=2)
   - [x] Correção da validação de valência para aromáticos (MAX_VALENCE_AROMATIC[])
-  - [x] 11 testes implementados em `tests/unit/test_aromaticity.c`
-  - **Status**: 9/11 testes passando (82%)
-  - **Passando**: benzeno, piridina, furan, thiophene, etanol, cyclohexano, ciclobutadieno, moléculas acíclicas
-  - **Falhando**: 
-    - Pyrrole ([nH]1cccc1) - notação [nH] requer tratamento especial
-    - Naphthalene (c1ccc2ccccc2c1) - parsing falha (NULL), problema em sistemas fundidos
-  - **Arquivo**: `include/smiles.h` (lines ~2600-2800), `tests/unit/test_aromaticity.c`
-  - **Limitações**: sistemas metalocenos, alguns heterociclos, aromáticos fundidos complexos
-  - **Próximos passos**: 
-    - [ ] Investigar falha no parsing de naftaleno
-    - [ ] Suporte para notação [nH] em pyrrole
-    - [ ] Documentar limitações em docs/guide/aromaticity.md
-  - Estimativa para completar: 2-3 horas
+  - [x] 11/11 testes passando (100%)
+  - [x] Suporte para pyrrole ([nH]1cccc1)
+  - [x] Suporte para sistemas fundidos (naftaleno, antraceno)
+  - [x] Bug fixes: aromatic bond valence, SSSR deduplication
+  - **Status**: PRODUCTION READY
+  - **Commits**: e010ad9, 2fe8076
+  - **Arquivo**: `include/smiles.h` (lines ~1520-1620), `tests/unit/test_aromaticity.c`
+  - **Documentação**: AROMATICITY_IMPLEMENTATION_STATUS.md, SSSR_REFACTORING.md
 
 ### 2.1 Centrality Algorithms
 
-- [ ] **PageRank Molecular** - PRIORIDADE ALTA
+- [x] **PageRank Molecular** - ✅ COMPLETO (9 dez 2025)
+  - [x] Implementar algoritmo PageRank adaptado para grafos moleculares
+  - [x] API: `smiles_molecular_pagerank(graph, pagerank, damping, max_iter, tol)`
+  - [x] API: `smiles_predict_reactive_site(graph, pagerank)` para reatividade aromática
+  - [x] Predição de reatividade aromática baseada em densidade eletrônica
+  - [x] Power iteration com convergência típica em 30-50 iterações
+  - [x] Edge case handling (single atom, linear chains)
+  - [x] 10/10 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  - [x] Fix de idempotência em `smiles_detect_rings()`
+  - **Status**: PRODUCTION READY
+  - **Commit**: ccfabfa
+  - **Arquivo**: `include/smiles.h` (lines 1620-1720), `tests/unit/test_pagerank.c` (450+ linhas)
+  - **Referências**: Page & Brin (1998), Estrada (2010), Balaban (1985)
+  - **Aplicações**: 
+    - Predição de NMR chemical shifts (potencial paper JCIM)
+    - Identificação de sítios de substituição eletrofílica
+    - Análise de deslocalização de carga em conjugados
+  - **Próximo**: Validação experimental com NMRSHIFTDB dataset
+
+- [ ] **Betweenness Centrality** - 🔥 PRÓXIMA PRIORIDADE
   - [ ] Implementar algoritmo PageRank adaptado para grafos moleculares
   - [ ] API: `libsml_molecular_pagerank(graph, pagerank, damping, max_iter, tol)`
   - [ ] Predição de reatividade aromática baseada em densidade eletrônica

@@ -50,7 +50,7 @@ Throughput & 1,140 kmol/s & >1000 kmol/s \\
 
 \subsubsection{Comparação com Estado da Arte}
 
-Com a pipeline de benchmark unificada, foi possível realizar uma comparação direta com RDKit no mesmo hardware e dataset.
+Com a pipeline de benchmark unificada, foi possível realizar uma comparação direta e detalhada com o RDKit no mesmo hardware e dataset. Uma otimização chave no RDKit é a opção de desabilitar a etapa de \textit{sanitização} (`sanitize=False`), que valida a química da molécula (valências, aromaticidade) e é uma das operações mais custosas. A Tabela \ref{tab:comparison_results} compara a \texttt{libsml} com o RDKit em ambos os modos.
 
 \begin{table}[h]
 \centering
@@ -60,13 +60,20 @@ Com a pipeline de benchmark unificada, foi possível realizar uma comparação d
 \hline
 \textbf{Toolkit} & \textbf{Throughput (mol/s)} & \textbf{Speedup vs. RDKit} \\
 \hline
-RDKit (C++/Python) & 11,409 & 1.0× \\
-libsml (C99) & 1,139,685 & \textbf{99.9×} \\
+RDKit (com sanitização) & 11,003 & 1.0× \\
+RDKit (sem sanitização) & 64,890 & 5.9× \\
+libsml (parsing puro) & \textbf{1,358,892} & \textbf{123.5×} \\
 \hline
 \end{tabular}
 \end{table}
 
-\textbf{Análise}: \texttt{libsml} demonstrou ser aproximadamente \textbf{100 vezes mais rápido} que RDKit para a tarefa de parsing de SMILES no dataset Tox21. Este ganho expressivo valida a abordagem de design minimalista, data-oriented e com foco em C99, que elimina o overhead de abstrações de alto nível presentes em frameworks como o RDKit.
+\textbf{Análise}:
+\begin{itemize}
+    \item \textbf{Modo Padrão (com sanitização)}: Em uma comparação de caso de uso padrão, onde a validação química é importante, a \texttt{libsml} é aproximadamente \textbf{123 vezes mais rápida} que o RDKit.
+    \item \textbf{Modo Parsing Puro (sem sanitização)}: Ao desabilitar a sanitização do RDKit para uma comparação mais direta de performance de parsing, a \texttt{libsml} ainda se mostra \textbf{21 vezes mais rápida}.
+\end{itemize}
+
+Este ganho expressivo, mesmo contra a versão não sanitizada do RDKit, valida a abordagem de design da \texttt{libsml}: uma implementação minimalista em C99, com foco em data-oriented design e zero-copy, que elimina o overhead de abstrações de alto nível e oferece performance superior para a tarefa central de parsing de SMILES.
 
 \subsection{Validação com Moléculas Estereoquímicas}
 
@@ -81,7 +88,7 @@ Para validar a robustez do parser com estruturas quirais, o benchmark de estereo
 \textbf{Métrica} & \textbf{Valor} \\
 \hline
 Taxa de sucesso & 100.0\% \\
-Throughput & 1,202 kmol/s \\
+Throughput & 1,203 kmol/s \\
 Latência média & 0.83 μs/mol \\
 \hline
 \end{tabular}
@@ -102,13 +109,13 @@ O benchmark de canonicalização, que utiliza o algoritmo de Morgan, também foi
 \textbf{Métrica} & \textbf{Valor} \\
 \hline
 Taxa de sucesso & 100.0\% \\
-Throughput & 588 kmol/s \\
-Latência média & 1.70 μs/mol \\
+Throughput & 557 kmol/s \\
+Latência média & 1.80 μs/mol \\
 \hline
 \end{tabular}
 \end{table}
 
-\textbf{Análise}: O throughput de 588k mol/s, embora menor que o de parsing puro, é extremamente alto para uma tarefa de canonicalização, validando a eficiência da implementação do algoritmo de Morgan com a otimização de ping-pong buffers.
+\textbf{Análise}: O throughput de 557k mol/s, embora menor que o de parsing puro, é extremamente alto para uma tarefa de canonicalização, validando a eficiência da implementação do algoritmo de Morgan com a otimização de ping-pong buffers.
 
 \subsection{Conclusões dos Experimentos}
 
@@ -116,7 +123,7 @@ Os resultados experimentais demonstram que:
 
 \begin{enumerate}
     \item O parser \texttt{libsml} é \textbf{funcionalmente correto e robusto} para casos reais (100\% de sucesso no Tox21).
-    \item A meta de performance de 1M mol/s foi \textbf{alcançada e superada} no ambiente Linux otimizado.
-    \item \texttt{libsml} é cerca de \textbf{100x mais rápido} que o RDKit para parsing de SMILES.
+    \item A meta de performance de 1M mol/s foi \textbf{alcançada e superada} no ambiente Linux otimizado, com throughput de parsing puro chegando a 1.36M mol/s.
+    \item \texttt{libsml} é entre \textbf{21x e 123x mais rápido} que o RDKit para parsing de SMILES, dependendo da inclusão da etapa de sanitização no RDKit.
     \item A arquitetura minimalista e as otimizações (arena allocation, lookup tables, etc.) foram cruciais para atingir a performance desejada.
 \end{enumerate}

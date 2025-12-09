@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -95,6 +95,13 @@ test-substructure:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_substructure $(TEST_DIR)/test_substructure.c -lm
 	@echo "=== Running Substructure Search Tests ==="
 	@$(TEST_BUILD)/test_substructure
+
+test-degree-closeness:
+	@echo "=== Building Degree/Closeness Centrality Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_degree_closeness $(TEST_DIR)/test_degree_closeness.c -lm
+	@echo "=== Running Degree/Closeness Tests ==="
+	@$(TEST_BUILD)/test_degree_closeness
 
 # ===== BENCHMARKS =====# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr

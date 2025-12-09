@@ -2511,6 +2511,186 @@ int smiles_find_substructure_matches(
     return num_matches;
 }
 
+/* ===== DEGREE & CLOSENESS CENTRALITY ===== */
+
+/**
+ * @brief Compute degree centrality for all atoms in a molecular graph
+ * 
+ * Degree centrality is simply the number of edges (bonds) connected to each atom.
+ * This is the most basic centrality measure but useful for identifying hubs.
+ * 
+ * @param graph Molecular graph
+ * @param degree Output array for degree centrality values
+ * @return true on success, false on error
+ * 
+ * @complexity O(V) - trivial, just count edges from CSR format
+ * 
+ * @example
+ * ```c
+ * SmilesGraph* graph = smiles_parse("CC(C)C");  // Isobutane
+ * float* degree = malloc(graph->num_atoms * sizeof(float));
+ * smiles_degree_centrality(graph, degree);  // [1, 3, 1, 1]
+ * ```
+ * 
+ * @applications
+ * - Hub detection: Identify highly connected atoms (binding hotspots)
+ * - Drug target identification: Central atoms in protein-ligand interactions
+ * - Binding site prediction: High-degree atoms participate in binding
+ * - Scaffold analysis: Core atoms with many connections
+ * 
+ * @references
+ * - Freeman, L. C. (1978) "Centrality in social networks conceptual clarification"
+ * - Batista, J. et al. (2008) "A study of molecular topology centrality measures"
+ */
+bool smiles_degree_centrality(const SmilesGraph* graph, float* degree) {
+    if (!graph || !degree) return false;
+    
+    for (int i = 0; i < graph->num_atoms; i++) {
+        degree[i] = (float)(graph->row_ptr[i + 1] - graph->row_ptr[i]);
+    }
+    
+    return true;
+}
+
+/**
+ * @brief Compute normalized degree centrality
+ * 
+ * Normalized degree centrality divides by (n-1) to get values in [0, 1] range.
+ * This allows comparison across molecules of different sizes.
+ * 
+ * @param graph Molecular graph
+ * @param norm_degree Output array for normalized degree centrality
+ * @return true on success, false on error
+ * 
+ * @complexity O(V)
+ * 
+ * @note For single atom graphs, normalized degree is 0.0
+ */
+bool smiles_normalized_degree_centrality(const SmilesGraph* graph, float* norm_degree) {
+    if (!graph || !norm_degree) return false;
+    
+    if (graph->num_atoms == 1) {
+        norm_degree[0] = 0.0f;
+        return true;
+    }
+    
+    float n_minus_1 = (float)(graph->num_atoms - 1);
+    
+    for (int i = 0; i < graph->num_atoms; i++) {
+        int degree = graph->row_ptr[i + 1] - graph->row_ptr[i];
+        norm_degree[i] = (float)degree / n_minus_1;
+    }
+    
+    return true;
+}
+
+/**
+ * @brief Compute closeness centrality using BFS-based all-pairs shortest paths
+ * 
+ * Closeness centrality is the inverse of the average shortest path distance
+ * to all other vertices. High closeness means an atom is "central" in the molecule.
+ * 
+ * Formula: C(v) = (n-1) / Σ d(v,u) where d = shortest path distance
+ * 
+ * @param graph Molecular graph
+ * @param closeness Output array for closeness centrality values (range [0,1])
+ * @return true on success, false on error
+ * 
+ * @complexity O(V²) using BFS from each vertex
+ * 
+ * @example
+ * ```c
+ * SmilesGraph* graph = smiles_parse("CCCCC");  // Pentane
+ * float* closeness = malloc(graph->num_atoms * sizeof(float));
+ * smiles_closeness_centrality(graph, closeness);
+ * // Center atom (index 2) has highest closeness
+ * ```
+ * 
+ * @applications
+ * - Central atom identification: Atoms equidistant from all others
+ * - Metabolic stability: Central atoms protected from metabolism
+ * - Core-periphery detection: Distinguish scaffold from substituents
+ * - Drug-like properties: Central atoms correlate with better ADME
+ * 
+ * @references
+ * - Sabidussi, G. (1966) "The centrality index of a graph"
+ * - Freeman, L. C. (1978) "Centrality in social networks"
+ * - Estrada, E. (2006) "Characterization of 3D molecular structure"
+ * 
+ * @note For single atom graphs, closeness is 0.0 (undefined)
+ */
+bool smiles_closeness_centrality(const SmilesGraph* graph, float* closeness) {
+    if (!graph || !closeness) return false;
+    
+    int n = graph->num_atoms;
+    
+    /* Special case: single atom */
+    if (n == 1) {
+        closeness[0] = 0.0f;
+        return true;
+    }
+    
+    /* Allocate BFS data structures */
+    int* distances = (int*)malloc(n * sizeof(int));
+    int* queue = (int*)malloc(n * sizeof(int));
+    bool* visited = (bool*)malloc(n * sizeof(bool));
+    
+    /* Run BFS from each vertex to compute all-pairs shortest paths */
+    for (int source = 0; source < n; source++) {
+        /* Initialize BFS */
+        for (int i = 0; i < n; i++) {
+            distances[i] = -1;
+            visited[i] = false;
+        }
+        
+        int queue_head = 0;
+        int queue_tail = 0;
+        
+        queue[queue_tail++] = source;
+        distances[source] = 0;
+        visited[source] = true;
+        
+        /* BFS traversal */
+        while (queue_head < queue_tail) {
+            int current = queue[queue_head++];
+            int current_dist = distances[current];
+            
+            /* Explore neighbors */
+            for (int i = graph->row_ptr[current]; i < graph->row_ptr[current + 1]; i++) {
+                int neighbor = graph->col_indices[i];
+                
+                if (!visited[neighbor]) {
+                    visited[neighbor] = true;
+                    distances[neighbor] = current_dist + 1;
+                    queue[queue_tail++] = neighbor;
+                }
+            }
+        }
+        
+        /* Compute closeness for this source vertex */
+        int sum_distances = 0;
+        for (int i = 0; i < n; i++) {
+            if (i != source) {
+                sum_distances += distances[i];
+            }
+        }
+        
+        /* Closeness = (n-1) / sum_distances */
+        if (sum_distances > 0) {
+            closeness[source] = (float)(n - 1) / (float)sum_distances;
+        } else {
+            closeness[source] = 0.0f;  /* Disconnected graph */
+        }
+    }
+    
+    /* Cleanup */
+    free(distances);
+    free(queue);
+    free(visited);
+    
+    return true;
+}
+
 /* ===== CANONICALIZATION (Morgan Algorithm) ===== */
 
 static const char* atom_type_to_symbol(SmilesAtomType type) {

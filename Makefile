@@ -68,6 +68,16 @@ test-sssr:
 	@echo "=== Running SSSR Tests ==="
 	@$(TEST_BUILD)/test_sssr
 
+test-pagerank:
+	@echo "=== Building PageRank Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_pagerank $(TEST_DIR)/test_pagerank.c -lm
+	@echo "=== Running PageRank Tests ==="
+	@$(TEST_BUILD)/test_pagerank
+
+# ===== BENCHMARKS =====
+	@$(TEST_BUILD)/test_pagerank
+
 # ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr
 

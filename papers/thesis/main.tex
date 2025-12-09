@@ -2,21 +2,119 @@
 
 \usepackage[brazil]{babel}
 \usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{newunicodechar}
 \usepackage{graphicx}
 \usepackage{amsmath}
+\usepackage{amssymb}
 \usepackage{amsthm}
 \usepackage{url}
-\usepackage{hyperref}
+
+% Hyperref deve ser carregado por último (exceto cleveref)
+\usepackage[
+    pdftitle={libsml: Parsing de Notação SMILES em C - Uma Abordagem Baseada em Teoria dos Grafos, Data-Oriented Design e Internacionalização para Acessibilidade Universal},
+    pdfauthor={Caio Damasceno Alves},
+    pdfsubject={Trabalho de Conclusão de Curso - Bacharelado em Sistemas de Informação - UFOP},
+    pdfkeywords={SMILES, Cheminformatics, Parser, C99, Data-Oriented Design, Internationalization, Accessibility, Performance, Graph Theory, Computational Chemistry, Open Source},
+    pdfproducer={LaTeX with hyperref},
+    pdfcreator={pdfTeX},
+    pdflang={pt-BR},
+    pdfstartview={FitH},
+    pdfpagemode={UseOutlines},
+    bookmarks=true,
+    bookmarksopen=true,
+    bookmarksnumbered=true,
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue,
+    breaklinks=true,
+    unicode=true
+]{hyperref}
+
+% Metadados adicionais do documento
+\hypersetup{
+    pdfinfo={
+        Title={libsml: Parsing de Notação SMILES em C},
+        Author={Caio Damasceno Alves},
+        Subject={TCC - Bacharelado em Sistemas de Informação - UFOP},
+        Keywords={SMILES; Parser; Cheminformatics; C99; Performance; i18n; a11y; Open Source; Data-Oriented Design; Graph Theory; Molecular Representation; Chemical Informatics; Computational Chemistry; Software Engineering; Accessibility; Internationalization; High Performance Computing; Zero Dependencies; Header-Only Library; Stereochemistry; Canonicalization; Benchmark; RDKit Comparison; VitePress Documentation; WCAG 2.1; Screen Readers; Multilingual; Portuguese; Spanish; English},
+        Creator={pdfLaTeX + hyperref},
+        Producer={TeX Live 2023},
+        CreationDate={D:20251209000000-03'00'},
+        ModDate={D:20251209000000-03'00'}
+    }
+}
+
+% Define Unicode characters for LaTeX
+\newunicodechar{✓}{\checkmark}
+\newunicodechar{✗}{\times}
+\newunicodechar{├}{+}
+\newunicodechar{│}{|}
+\newunicodechar{└}{+}
+\newunicodechar{─}{-}
 
 \title{libsml: Parsing de Notação SMILES em C \\
 Uma Abordagem Baseada em Teoria dos Grafos, Data-Oriented Design \\
 e Internacionalização para Acessibilidade Universal}
-\author{Caio Damasceno Alves}
+\author{Caio Damasceno Alves\\
+    \\
+    Bacharelado em Sistemas de Informação\\
+    Universidade Federal de Ouro Preto (UFOP)\\
+    Ouro Preto, MG, Brasil}
 \date{Dezembro de 2025}
 
 \begin{document}
 
 \maketitle
+
+% Página de informações bibliográficas
+\thispagestyle{empty}
+\vspace*{2cm}
+\begin{center}
+\textbf{\Large Ficha Catalográfica}
+\end{center}
+\vspace{1cm}
+
+\noindent
+\textbf{Título:} libsml: Parsing de Notação SMILES em C - Uma Abordagem Baseada em Teoria dos Grafos, Data-Oriented Design e Internacionalização para Acessibilidade Universal
+
+\noindent
+\textbf{Autor:} Caio Damasceno Alves
+
+\noindent
+\textbf{Tipo:} Trabalho de Conclusão de Curso (TCC)
+
+\noindent
+\textbf{Instituição:} Universidade Federal de Ouro Preto (UFOP)
+
+\noindent
+\textbf{Curso:} Bacharelado em Sistemas de Informação
+
+\noindent
+\textbf{Área de Concentração:} Quimioinformática e Engenharia de Software
+
+\noindent
+\textbf{Data:} Dezembro de 2025
+
+\noindent
+\textbf{Número de Páginas:} 49
+
+\noindent
+\textbf{Palavras-chave:} SMILES, Parser, Quimioinformática, C99, Performance, Internacionalização, Acessibilidade, Teoria dos Grafos, Data-Oriented Design
+
+\noindent
+\textbf{Resumo:} Esta tese apresenta a libsml, uma biblioteca em C puro (C99) para parsing de notação SMILES que alcança throughput de 1.358 milhões de moléculas por segundo, 123 vezes mais rápido que RDKit. A implementação incorpora sistema pioneiro de internacionalização (i18n) com suporte a 3 idiomas e conformidade WCAG 2.1 para acessibilidade. A biblioteca utiliza estruturas CSR (Compressed Sparse Row) e algoritmos otimizados, mantendo zero dependências externas. Inclui suporte completo a estereoquímica tetraédrica e documentação multilíngue com VitePress.
+
+\noindent
+\textbf{Repositório:} \url{https://github.com/CaioDamascenoAlves/libsml}
+
+\noindent
+\textbf{Licença:} MIT License
+
+\vfill
+
+\clearpage
 
 \tableofcontents
 

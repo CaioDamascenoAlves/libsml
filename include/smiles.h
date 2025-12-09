@@ -39,10 +39,16 @@ typedef enum {
     SMILES_TOKEN_BRANCH_OPEN,     /* ( */
     SMILES_TOKEN_BRANCH_CLOSE,    /* ) */
     SMILES_TOKEN_RING_CLOSURE,    /* 1-9, %10-%99 */
-    SMILES_TOKEN_STEREO_TETRAHEDRAL, /* @, @@ */
     SMILES_TOKEN_EOF,             /* End of input */
     SMILES_TOKEN_ERROR            /* Invalid token */
 } SmilesTokenType;
+
+/* Stereochemistry Types */
+typedef enum {
+    SMILES_STEREO_NONE,
+    SMILES_STEREO_TETRA_CW,     /* Clockwise (@) */
+    SMILES_STEREO_TETRA_CCW     /* Counter-clockwise (@@) */
+} SmilesStereo;
 
 /* Token (DDD: Aggregate Root do domínio léxico) */
 typedef struct {
@@ -50,6 +56,7 @@ typedef struct {
     const char* start;      /* Ponteiro para início do lexema (zero-copy) */
     size_t length;          /* Tamanho do lexema */
     int ring_number;        /* Para RING_CLOSURE: número do anel */
+    SmilesStereo stereochemistry; /* For atoms */
 } SmilesToken;
 
 /* Tokenizer State (DDD: Entity) */
@@ -101,12 +108,6 @@ typedef enum {
     SMILES_BOND_TRIPLE = 3,
     SMILES_BOND_AROMATIC = 4
 } SmilesBondType;
-
-typedef enum {
-    SMILES_STEREO_NONE,
-    SMILES_STEREO_TETRA_CW,     /* Clockwise (@) */
-    SMILES_STEREO_TETRA_CCW     /* Counter-clockwise (@@) */
-} SmilesStereo;
 
 typedef struct {
     SmilesAtomType type;
@@ -385,10 +386,11 @@ static int add_atom(ParserState* state, SmilesAtomType type) {
 }
 
 // Helper function to parse content within brackets like [NH4+]
-static bool parse_bracket_atom_content(const char* content, size_t length, SmilesAtomType* out_type, int* out_charge, int* out_h_count) {
+static bool parse_bracket_atom_content(const char* content, size_t length, SmilesAtomType* out_type, int* out_charge, int* out_h_count, SmilesStereo* out_stereo) {
     *out_type = SMILES_ATOM_UNKNOWN;
     *out_charge = 0;
     *out_h_count = 0;
+    *out_stereo = SMILES_STEREO_NONE;
 
     const char* ptr = content;
     const char* end = content + length;
@@ -411,13 +413,27 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         else if (strcmp(atom_chars, "O") == 0) *out_type = SMILES_ATOM_O;
         else if (strcmp(atom_chars, "S") == 0) *out_type = SMILES_ATOM_S;
         else if (strcmp(atom_chars, "P") == 0) *out_type = SMILES_ATOM_P;
+        else if (strcmp(atom_chars, "F") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Placeholder
+        else if (strcmp(atom_chars, "Cl") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Placeholder
+        else if (strcmp(atom_chars, "Br") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Placeholder
         // Add more atoms as needed
         else return false; // Unknown atom type
     } else {
         return false; // Expected atomic symbol
     }
 
-    // 2. Parse hydrogen count (e.g., H4)
+    // 2. Parse stereochemistry
+    if (ptr < end && *ptr == '@') {
+        ptr++;
+        if (ptr < end && *ptr == '@') {
+            *out_stereo = SMILES_STEREO_TETRA_CCW;
+            ptr++;
+        } else {
+            *out_stereo = SMILES_STEREO_TETRA_CW;
+        }
+    }
+
+    // 3. Parse hydrogen count (e.g., H4)
     if (ptr < end && *ptr == 'H') {
         ptr++;
         if (ptr < end && isdigit(*ptr)) {
@@ -428,7 +444,7 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         }
     }
 
-    // 3. Parse charge (e.g., + or +1 or ++ or -)
+    // 4. Parse charge (e.g., + or +1 or ++ or -)
     if (ptr < end && (*ptr == '+' || *ptr == '-')) {
         char initial_charge_char = *ptr;
         int sign = (initial_charge_char == '+') ? 1 : -1;
@@ -552,10 +568,6 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
 
     while (1) {
         SmilesToken token = smiles_tokenizer_next(&tokenizer);
-        if (token.type == SMILES_TOKEN_STEREO_TETRAHEDRAL) {
-            pending_stereo = (token.length == 2) ? SMILES_STEREO_TETRA_CCW : SMILES_STEREO_TETRA_CW;
-            continue; /* Get next token which should be an atom */
-        }
 
         if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_ERROR) {
             if (token.type == SMILES_TOKEN_ERROR) error = true;
@@ -865,6 +877,7 @@ void smiles_tokenizer_init(SmilesTokenizer* tokenizer, const char* input) {
 
 SmilesToken smiles_tokenizer_next(SmilesTokenizer* tokenizer) {
     SmilesToken token = {0};
+    token.stereochemistry = SMILES_STEREO_NONE;
 
     /* End of input */
     if (tokenizer->pos >= tokenizer->length) {
@@ -912,19 +925,6 @@ SmilesToken smiles_tokenizer_next(SmilesTokenizer* tokenizer) {
         token.type = SMILES_TOKEN_BRANCH_CLOSE;
         token.length = 1;
         tokenizer->pos++;
-        return token;
-    }
-
-    /* Stereochemistry */
-    if (current == '@') {
-        token.type = SMILES_TOKEN_STEREO_TETRAHEDRAL;
-        tokenizer->pos++;
-        if (tokenizer->pos < tokenizer->length && tokenizer->input[tokenizer->pos] == '@') {
-            token.length = 2;
-            tokenizer->pos++;
-        } else {
-            token.length = 1;
-        }
         return token;
     }
 

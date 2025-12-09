@@ -140,6 +140,7 @@ typedef struct {
 /* Parser state (DDD: Aggregate) */
 typedef struct {
     SmilesAtom* atoms;
+    int* current_valence;
     int num_atoms;
     int atom_capacity;
 
@@ -163,8 +164,18 @@ static const SmilesAtomType ATOM_LOOKUP[256] = {
     ['O'] = SMILES_ATOM_O, ['o'] = SMILES_ATOM_O,
     ['S'] = SMILES_ATOM_S, ['s'] = SMILES_ATOM_S,
     ['P'] = SMILES_ATOM_P, ['p'] = SMILES_ATOM_P,
-    ['B'] = SMILES_ATOM_C, ['b'] = SMILES_ATOM_C,
-    ['F'] = SMILES_ATOM_C, ['I'] = SMILES_ATOM_C
+    ['B'] = SMILES_ATOM_UNKNOWN, ['b'] = SMILES_ATOM_UNKNOWN,
+    ['F'] = SMILES_ATOM_UNKNOWN, ['I'] = SMILES_ATOM_UNKNOWN
+};
+
+/* Lookup table for maximum valence (simplified) */
+static const int MAX_VALENCE[] = {
+    [SMILES_ATOM_C] = 4,
+    [SMILES_ATOM_N] = 3,
+    [SMILES_ATOM_O] = 2,
+    [SMILES_ATOM_S] = 6,
+    [SMILES_ATOM_P] = 5,
+    [SMILES_ATOM_UNKNOWN] = 255 /* No check for unknown */
 };
 
 /* Lookup table for organic atoms (optimization) */
@@ -207,10 +218,12 @@ static int add_atom(ParserState* state, SmilesAtomType type) {
     if (state->num_atoms >= state->atom_capacity) {
         state->atom_capacity *= 2;
         state->atoms = (SmilesAtom*)realloc(state->atoms, state->atom_capacity * sizeof(SmilesAtom));
+        state->current_valence = (int*)realloc(state->current_valence, state->atom_capacity * sizeof(int));
     }
     state->atoms[state->num_atoms].type = type;
     state->atoms[state->num_atoms].charge = 0;
     state->atoms[state->num_atoms].hydrogen_count = 0;
+    state->current_valence[state->num_atoms] = 0;
     return state->num_atoms++;
 }
 
@@ -291,8 +304,12 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
 
     /* Initialize parser state */
     ParserState state = {0};
+    SmilesGraph* graph = NULL;
+    bool error = false;
+
     state.atom_capacity = 16;
     state.atoms = (SmilesAtom*)calloc(state.atom_capacity, sizeof(SmilesAtom));
+    state.current_valence = (int*)calloc(state.atom_capacity, sizeof(int));
     state.edge_capacity = 32;
     state.edges = (Edge*)malloc(state.edge_capacity * sizeof(Edge));
     state.branch_capacity = 16;
@@ -314,6 +331,7 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
         SmilesToken token = smiles_tokenizer_next(&tokenizer);
 
         if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_ERROR) {
+            if (token.type == SMILES_TOKEN_ERROR) error = true;
             break;
         }
 
@@ -326,6 +344,16 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
             if (state.last_atom != -1) {
                 add_edge(&state, state.last_atom, atom_idx, pending_bond);
                 add_edge(&state, atom_idx, state.last_atom, pending_bond);
+
+                /* Valence Check */
+                state.current_valence[state.last_atom] += pending_bond;
+                state.current_valence[atom_idx] += pending_bond;
+
+                if (state.current_valence[state.last_atom] > MAX_VALENCE[state.atoms[state.last_atom].type] ||
+                    state.current_valence[atom_idx] > MAX_VALENCE[atom_type]) {
+                    error = true;
+                    break;
+                }
             }
 
             state.last_atom = atom_idx;
@@ -365,32 +393,40 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                 state.rings[ring_num].bond_type = pending_bond;
             } else {
                 /* Closing ring closure */
-                int other_atom = state.rings[ring_num].atom_idx;
+                int other_atom_idx = state.rings[ring_num].atom_idx;
                 SmilesBondType bond = state.rings[ring_num].bond_type;
-                add_edge(&state, state.last_atom, other_atom, bond);
-                add_edge(&state, other_atom, state.last_atom, bond);
+                add_edge(&state, state.last_atom, other_atom_idx, bond);
+                add_edge(&state, other_atom_idx, state.last_atom, bond);
+
+                /* Valence Check */
+                state.current_valence[state.last_atom] += bond;
+                state.current_valence[other_atom_idx] += bond;
+                
+                if (state.current_valence[state.last_atom] > MAX_VALENCE[state.atoms[state.last_atom].type] ||
+                    state.current_valence[other_atom_idx] > MAX_VALENCE[state.atoms[other_atom_idx].type]) {
+                    error = true;
+                    break;
+                }
+                
                 state.rings[ring_num].atom_idx = -1;  /* Reset */
             }
             pending_bond = SMILES_BOND_SINGLE;  /* Reset */
         }
     }
 
-    /* Build final graph with arena allocation (single malloc) */
-    SmilesGraph* graph = smiles_graph_alloc_arena(state.num_atoms, state.num_edges);
-    if (!graph) {
-        free(state.atoms);
-        free(state.edges);
-        free(state.branch_stack);
-        return NULL;
+    if (!error) {
+        /* Build final graph with arena allocation (single malloc) */
+        graph = smiles_graph_alloc_arena(state.num_atoms, state.num_edges);
+        if (graph) {
+            /* Copy atoms from temporary state to arena */
+            memcpy(graph->atoms, state.atoms, state.num_atoms * sizeof(SmilesAtom));
+            build_csr(graph, state.edges, state.num_edges, state.num_atoms);
+        }
     }
-
-    /* Copy atoms from temporary state to arena */
-    memcpy(graph->atoms, state.atoms, state.num_atoms * sizeof(SmilesAtom));
-
-    build_csr(graph, state.edges, state.num_edges, state.num_atoms);
 
     /* Cleanup temporary state */
     free(state.atoms);
+    free(state.current_valence);
     free(state.edges);
     free(state.branch_stack);
 

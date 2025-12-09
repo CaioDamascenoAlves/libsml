@@ -152,6 +152,17 @@ void test_parser_benzene() {
     printf("OK\n");
 }
 
+/* ===== PARSER SEMANTIC TESTS ===== */
+
+void test_parser_valence_check() {
+    printf("Test: Parser C(=O)(=O)C (hypervalent carbon) must fail... ");
+
+    SmilesGraph* g = smiles_parse("C(=O)(=O)C");
+    assert(g == NULL);
+
+    printf("OK\n");
+}
+
 void test_parse_empty_string() {
     printf("Test: Parse empty string... ");
     
@@ -394,6 +405,9 @@ int main() {
     test_parser_branching();
     test_parser_ring_closure();
     test_parser_benzene();
+
+    printf("\n--- Parser Semantic Tests ---\n");
+    test_parser_valence_check();
 
     printf("\n--- Tokenizer Tests ---\n");
     test_tokenizer_single_atom();

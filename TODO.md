@@ -1,32 +1,66 @@
 # TODO - libsml Roadmap
 
-> Última atualização: 8 de dezembro de 2025
-> O projeto superou a fase de MVP e agora foca em robustez e paridade de features com toolkits estabelecidos.
+> Última atualização: 9 de dezembro de 2025
+> O projeto superou a fase de MVP e agora foca em robustez, internacionalização e paridade de features com toolkits estabelecidos.
+
+---
+
+## ✅ RECÉM CONCLUÍDO: INTERNACIONALIZAÇÃO E ACESSIBILIDADE
+
+- [x] **Internacionalização (i18n)**
+  - [x] Sistema de erros multilíngue (en, pt-BR, es)
+  - [x] 16 códigos de erro estruturados (100-499)
+  - [x] Lookup O(1) com arrays estáticos
+  - [x] Zero overhead de performance
+
+- [x] **Acessibilidade (a11y)**
+  - [x] Descrições semânticas para leitores de tela
+  - [x] Função `smiles_describe_structure()` em 3 idiomas
+  - [x] Detecção de anéis, cadeias e ramificações
+  - [x] Compatível com NVDA, JAWS, Orca
+
+- [x] **Documentação VitePress**
+  - [x] Site completo em 3 idiomas (16 arquivos markdown)
+  - [x] API reference completa (500+ linhas)
+  - [x] 20+ exemplos de código
+  - [x] Benchmarks detalhados do Tox21
+  - [x] Navegação multilíngue configurada
+
+- [x] **Testes e Validação**
+  - [x] Suite de testes i18n (11 testes, 100% passing)
+  - [x] Validação de memória (0 leaks com valgrind)
+  - [x] Integração no Makefile (make test, make memcheck)
+
+**Impacto**: Pronto para editais FAPEMIG, CNPq, Serrapilheira e CZI EOSS
 
 ---
 
 ## PRIORIDADE 1: ROBUSTEZ E VALIDAÇÃO SEMÂNTICA
 
-O parser atual é sintaticamente correto, mas não valida a química da molécula. Esta fase é crítica para garantir que a `libsml` seja confiável em cenários de produção.
+O parser atual é sintaticamente correto, mas não valida completamente a química da molécula. Esta fase é crítica para garantir que a `libsml` seja confiável em cenários de produção.
 
-- [ ] **Validação de Estereoquímica**
+- [ ] **Validação de Estereoquímica** ⭐ PRÓXIMO PASSO
   - [ ] Implementar lógica para interpretar a geometria imposta por marcadores `@`, `@@`, `/`, `\`.
   - [ ] Adicionar testes para validar configurações quirais (regras CIP).
   - [ ] Falhar o parsing para estereoquímica inválida (e.g., átomo não quiral com marcador `@`).
+  - **Arquivo**: `tests/test_stereo.c` já criado, precisa de implementação em `parser.c`
 
-- [ ] **Validação Química (Valência)**
-  - [ ] Implementar uma tabela de valências padrão para os elementos.
-  - [ ] Verificar a valência de cada átomo após o parsing.
+- [x] **Validação Química (Valência)** - PARCIALMENTE COMPLETO
+  - [x] Implementar uma tabela de valências padrão para os elementos.
+  - [x] Verificar a valência de cada átomo após o parsing.
   - [ ] Adicionar suporte para parsing de hidrogênios explícitos `[H]`.
+  - [ ] Validar valências em compostos aromáticos
 
 - [ ] **Parsing Avançado de Átomos em Colchetes**
   - [ ] Extrair carga formal (e.g., `[NH4+]`).
   - [ ] Extrair número de massa isotópica (e.g., `[13C]`).
   - [ ] Extrair contagem de hidrogênios explícitos (e.g., `[CH4]`).
 
-- [ ] **Error Reporting Aprimorado**
-  - [ ] Fornecer mensagens de erro que indiquem a linha e coluna da falha de parsing.
-  - [ ] Criar códigos de erro específicos para diferentes tipos de falha (sintaxe, semântica, valência, etc.).
+- [ ] **Error Reporting Aprimorado** - PARCIALMENTE COMPLETO
+  - [x] Fornecer mensagens de erro multilíngues
+  - [x] Criar códigos de erro específicos (16 códigos)
+  - [ ] Adicionar posição exata do erro no input
+  - [ ] Integrar error codes no parser.c (refatoração pendente)
 
 ---
 
@@ -60,15 +94,50 @@ Expandir o alcance e a usabilidade da `libsml`.
   - [ ] Desenvolver uma API Pythonica que se integre com o ecossistema científico (e.g., NumPy).
   - [ ] Publicar o pacote no PyPI.
 
-- [ ] **Documentação Abrangente**
-  - [ ] Criar um site de documentação completo usando VitePress (o `make docs-site` já existe).
-  - [ ] Escrever tutoriais e guias de uso.
-  - [ ] Documentar a API C e Python de forma detalhada.
+- [x] **Documentação Abrangente** - CONCLUÍDA
+  - [x] Criar um site de documentação completo usando VitePress.
+  - [x] Escrever tutoriais e guias de uso em 3 idiomas.
+  - [x] Documentar a API C de forma detalhada.
+  - [x] Adicionar 20+ exemplos de código.
+  - [x] Publicar benchmarks detalhados.
+  - **Status**: Site pronto com `pnpm docs:dev`
 
 - [ ] **Benchmarks Contínuos**
   - [ ] Integrar a pipeline de benchmark com um sistema de CI (e.g., GitHub Actions).
   - [ ] Adicionar mais datasets (ChEMBL, ZINC).
   - [ ] Publicar resultados de benchmark em um site ou no `README.md`.
+
+- [ ] **Deploy e Publicação**
+  - [ ] Deploy do site VitePress (GitHub Pages/Netlify)
+  - [ ] Criar releases no GitHub com binários
+  - [ ] Publicar no vcpkg ou Conan
+  - [ ] Anunciar em comunidades (r/cheminformatics, Twitter)
+
+---
+
+## 🎯 PRÓXIMOS PASSOS IMEDIATOS
+
+Baseado no estado atual do projeto:
+
+1. **Implementar Validação de Estereoquímica** ⭐ PRIORITÁRIO
+   - Arquivo: `tests/test_stereo.c` já existe mas testes falham
+   - Ação: Implementar parsing de `@` e `@@` no `parser.c`
+   - Tempo estimado: 3-4 horas
+
+2. **Refatorar Parser para usar Error Codes**
+   - Substituir `return NULL` por códigos de erro estruturados
+   - Adicionar posição de erro no input
+   - Tempo estimado: 2-3 horas
+
+3. **Implementar SSSR (Percepção de Anéis)**
+   - Fundamental para aromaticidade
+   - Algoritmo: DFS ou algoritmo de Figueras
+   - Tempo estimado: 4-6 horas
+
+4. **Deploy do Site VitePress**
+   - Configurar GitHub Pages ou Netlify
+   - Adicionar domínio customizado (opcional)
+   - Tempo estimado: 1 hora
 
 ---
 

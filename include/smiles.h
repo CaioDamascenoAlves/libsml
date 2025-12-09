@@ -259,6 +259,62 @@ int smiles_predict_reactive_site(
     const float* pagerank
 );
 
+/**
+ * @brief Compute betweenness centrality to identify bridge atoms
+ * @note Betweenness measures how often an atom lies on shortest paths
+ *       between other atoms. High betweenness indicates "linker" atoms
+ *       that connect functional groups in drug molecules.
+ *
+ * @param graph Parsed molecular graph
+ * @param betweenness Output array (size = num_atoms), allocated by caller
+ * @return true if computation succeeded, false on error
+ *
+ * @example
+ *   SmilesGraph* g = smiles_parse("CC(=O)Oc1ccccc1C(=O)O");  // Aspirin
+ *   float* bc = calloc(g->num_atoms, sizeof(float));
+ *   smiles_betweenness_centrality(g, bc);
+ *   // C-O linker has highest betweenness
+ *   free(bc);
+ *
+ * @complexity O(V·E) - Brandes' algorithm for unweighted graphs
+ * @memory O(V²) worst case for predecessor lists
+ * @reference Brandes (2001) - "A faster algorithm for betweenness centrality"
+ * @application Drug design: identify modifiable linkers, scaffold hopping
+ */
+bool smiles_betweenness_centrality(
+    const SmilesGraph* graph,
+    float* betweenness
+);
+
+/**
+ * @brief Identify linker atoms with high betweenness centrality
+ * @note Linkers are atoms connecting functional groups, typically:
+ *       - Single bonds between aromatic rings (biphenyls)
+ *       - Ester linkages in prodrugs
+ *       - Methylene bridges in drug scaffolds
+ *
+ * @param graph Parsed molecular graph
+ * @param betweenness Betweenness array (computed by smiles_betweenness_centrality)
+ * @param linkers Output array of linker atom indices
+ * @param max_linkers Maximum number of linkers to return
+ * @param threshold Multiplier for mean betweenness (typical: 1.5-2.0)
+ * @return Number of linkers identified
+ *
+ * @example
+ *   float* bc = calloc(g->num_atoms, sizeof(float));
+ *   smiles_betweenness_centrality(g, bc);
+ *   int linkers[10];
+ *   int n = smiles_identify_linkers(g, bc, linkers, 10, 1.5f);
+ *   printf("Found %d linker atoms\n", n);
+ */
+int smiles_identify_linkers(
+    const SmilesGraph* graph,
+    const float* betweenness,
+    int* linkers,
+    int max_linkers,
+    float threshold
+);
+
 /* Chemical Validation (DDD: Domain Rules) */
 /**
  * @brief Validate chemical valence rules for all atoms in graph
@@ -1737,6 +1793,292 @@ int smiles_predict_reactive_site(
     }
     
     return most_reactive;
+}
+
+/* ===== BETWEENNESS CENTRALITY (Brandes' Algorithm) ===== */
+
+/**
+ * @brief Internal: Simple stack for betweenness algorithm
+ */
+typedef struct {
+    int* items;
+    int size;
+    int capacity;
+} SmilesStack;
+
+static SmilesStack* smiles_stack_create(int capacity) {
+    SmilesStack* s = (SmilesStack*)malloc(sizeof(SmilesStack));
+    if (!s) return NULL;
+    s->items = (int*)malloc(capacity * sizeof(int));
+    if (!s->items) {
+        free(s);
+        return NULL;
+    }
+    s->size = 0;
+    s->capacity = capacity;
+    return s;
+}
+
+static void smiles_stack_push(SmilesStack* s, int item) {
+    if (s && s->size < s->capacity) {
+        s->items[s->size++] = item;
+    }
+}
+
+static int smiles_stack_pop(SmilesStack* s) {
+    if (s && s->size > 0) {
+        return s->items[--s->size];
+    }
+    return -1;
+}
+
+static void smiles_stack_free(SmilesStack* s) {
+    if (s) {
+        if (s->items) free(s->items);
+        free(s);
+    }
+}
+
+/**
+ * @brief Internal: Simple queue for BFS traversal
+ */
+typedef struct {
+    int* items;
+    int front;
+    int rear;
+    int capacity;
+} SmilesQueue;
+
+static SmilesQueue* smiles_queue_create(int capacity) {
+    SmilesQueue* q = (SmilesQueue*)malloc(sizeof(SmilesQueue));
+    if (!q) return NULL;
+    q->items = (int*)malloc(capacity * sizeof(int));
+    if (!q->items) {
+        free(q);
+        return NULL;
+    }
+    q->front = 0;
+    q->rear = 0;
+    q->capacity = capacity;
+    return q;
+}
+
+static void smiles_queue_enqueue(SmilesQueue* q, int item) {
+    if (q && q->rear < q->capacity) {
+        q->items[q->rear++] = item;
+    }
+}
+
+static int smiles_queue_dequeue(SmilesQueue* q) {
+    if (q && q->front < q->rear) {
+        return q->items[q->front++];
+    }
+    return -1;
+}
+
+static bool smiles_queue_empty(const SmilesQueue* q) {
+    return !q || (q->front >= q->rear);
+}
+
+static void smiles_queue_free(SmilesQueue* q) {
+    if (q) {
+        if (q->items) free(q->items);
+        free(q);
+    }
+}
+
+/**
+ * @brief Compute betweenness centrality using Brandes' algorithm (2001)
+ * @implementation
+ *   1. For each source atom s:
+ *      - BFS to compute shortest paths from s
+ *      - Track predecessors and path counts
+ *      - Backward accumulation to compute dependencies
+ *   2. Sum dependencies across all sources
+ *   3. Normalize (divide by 2 for undirected graphs)
+ * @complexity O(V·E) for unweighted graphs
+ */
+bool smiles_betweenness_centrality(
+    const SmilesGraph* graph,
+    float* betweenness
+) {
+    if (!graph || !betweenness) return false;
+    if (graph->num_atoms == 0) return false;
+    
+    int n = graph->num_atoms;
+    
+    /* Initialize betweenness to zero */
+    memset(betweenness, 0, n * sizeof(float));
+    
+    /* For each source atom */
+    for (int s = 0; s < n; s++) {
+        /* Stack for reverse order traversal */
+        SmilesStack* S = smiles_stack_create(n);
+        if (!S) return false;
+        
+        /* Predecessors list for each atom */
+        int** P = (int**)malloc(n * sizeof(int*));
+        int* P_size = (int*)calloc(n, sizeof(int));
+        if (!P || !P_size) {
+            smiles_stack_free(S);
+            free(P);
+            free(P_size);
+            return false;
+        }
+        
+        for (int i = 0; i < n; i++) {
+            P[i] = (int*)malloc(n * sizeof(int));
+            if (!P[i]) {
+                for (int j = 0; j < i; j++) free(P[j]);
+                free(P);
+                free(P_size);
+                smiles_stack_free(S);
+                return false;
+            }
+        }
+        
+        /* Distance from source */
+        int* dist = (int*)malloc(n * sizeof(int));
+        if (!dist) {
+            for (int i = 0; i < n; i++) free(P[i]);
+            free(P);
+            free(P_size);
+            smiles_stack_free(S);
+            return false;
+        }
+        
+        for (int i = 0; i < n; i++) {
+            dist[i] = -1;
+        }
+        dist[s] = 0;
+        
+        /* Number of shortest paths */
+        float* sigma = (float*)calloc(n, sizeof(float));
+        if (!sigma) {
+            free(dist);
+            for (int i = 0; i < n; i++) free(P[i]);
+            free(P);
+            free(P_size);
+            smiles_stack_free(S);
+            return false;
+        }
+        sigma[s] = 1.0f;
+        
+        /* BFS from source */
+        SmilesQueue* Q = smiles_queue_create(n);
+        if (!Q) {
+            free(sigma);
+            free(dist);
+            for (int i = 0; i < n; i++) free(P[i]);
+            free(P);
+            free(P_size);
+            smiles_stack_free(S);
+            return false;
+        }
+        
+        smiles_queue_enqueue(Q, s);
+        
+        while (!smiles_queue_empty(Q)) {
+            int v = smiles_queue_dequeue(Q);
+            smiles_stack_push(S, v);
+            
+            /* For each neighbor of v */
+            for (int i = graph->row_ptr[v]; i < graph->row_ptr[v + 1]; i++) {
+                int w = graph->col_indices[i];
+                
+                /* First time visiting w? */
+                if (dist[w] < 0) {
+                    dist[w] = dist[v] + 1;
+                    smiles_queue_enqueue(Q, w);
+                }
+                
+                /* Shortest path to w via v? */
+                if (dist[w] == dist[v] + 1) {
+                    sigma[w] += sigma[v];
+                    P[w][P_size[w]++] = v;  /* v is predecessor of w */
+                }
+            }
+        }
+        
+        /* Accumulation (back-propagation of dependencies) */
+        float* delta = (float*)calloc(n, sizeof(float));
+        if (!delta) {
+            smiles_queue_free(Q);
+            free(sigma);
+            free(dist);
+            for (int i = 0; i < n; i++) free(P[i]);
+            free(P);
+            free(P_size);
+            smiles_stack_free(S);
+            return false;
+        }
+        
+        while (S->size > 0) {
+            int w = smiles_stack_pop(S);
+            
+            for (int i = 0; i < P_size[w]; i++) {
+                int v = P[w][i];
+                delta[v] += (sigma[v] / sigma[w]) * (1.0f + delta[w]);
+            }
+            
+            if (w != s) {
+                betweenness[w] += delta[w];
+            }
+        }
+        
+        /* Cleanup iteration */
+        free(delta);
+        smiles_queue_free(Q);
+        free(sigma);
+        free(dist);
+        for (int i = 0; i < n; i++) free(P[i]);
+        free(P);
+        free(P_size);
+        smiles_stack_free(S);
+    }
+    
+    /* Normalize for undirected graphs (each path counted twice) */
+    for (int i = 0; i < n; i++) {
+        betweenness[i] /= 2.0f;
+    }
+    
+    return true;
+}
+
+/**
+ * @brief Identify linker atoms based on betweenness threshold
+ * @note Linkers are atoms with betweenness > threshold × mean
+ */
+int smiles_identify_linkers(
+    const SmilesGraph* graph,
+    const float* betweenness,
+    int* linkers,
+    int max_linkers,
+    float threshold
+) {
+    if (!graph || !betweenness || !linkers) return 0;
+    if (max_linkers <= 0) return 0;
+    
+    int n = graph->num_atoms;
+    
+    /* Compute mean betweenness */
+    float mean = 0.0f;
+    for (int i = 0; i < n; i++) {
+        mean += betweenness[i];
+    }
+    mean /= n;
+    
+    /* Find atoms with betweenness > threshold * mean */
+    int count = 0;
+    float cutoff = threshold * mean;
+    
+    for (int i = 0; i < n && count < max_linkers; i++) {
+        if (betweenness[i] > cutoff) {
+            linkers[count++] = i;
+        }
+    }
+    
+    return count;
 }
 
 /* ===== CANONICALIZATION (Morgan Algorithm) ===== */

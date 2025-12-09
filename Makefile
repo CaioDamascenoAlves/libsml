@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -75,10 +75,14 @@ test-pagerank:
 	@echo "=== Running PageRank Tests ==="
 	@$(TEST_BUILD)/test_pagerank
 
-# ===== BENCHMARKS =====
-	@$(TEST_BUILD)/test_pagerank
+test-betweenness:
+	@echo "=== Building Betweenness Centrality Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_betweenness $(TEST_DIR)/test_betweenness.c -lm
+	@echo "=== Running Betweenness Tests ==="
+	@$(TEST_BUILD)/test_betweenness
 
-# ===== BENCHMARKS =====
+# ===== BENCHMARKS =====# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr
 
 bench-tox21:

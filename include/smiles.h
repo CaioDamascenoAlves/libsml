@@ -1087,7 +1087,9 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     
     /* Calculate expected number of rings using Euler's formula */
     /* For a connected graph: R = E - V + 1 */
-    int expected_rings = graph->num_edges - graph->num_atoms + 1;
+    /* Note: CSR format stores each edge twice (both directions) */
+    int num_unique_edges = graph->num_edges / 2;
+    int expected_rings = num_unique_edges - graph->num_atoms + 1;
     
     /* No rings if cyclomatic number <= 0 */
     if (expected_rings <= 0) {

@@ -20,6 +20,25 @@ void test_parse_simple_molecule() {
     printf("OK\n");
 }
 
+void test_parse_empty_string() {
+    printf("Test: Parse empty string... ");
+    
+    SmilesGraph* g = smiles_parse("");
+    assert(g == NULL);
+    
+    printf("OK\n");
+}
+
+void test_atom_count() {
+    printf("Test: Atom count... ");
+
+    SmilesGraph* g = smiles_parse("CCCCCC");
+    assert(smiles_atom_count(g) == 6);
+
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
 /* ===== PARSER TESTS (CSR Graph Construction) ===== */
 
 void test_parser_single_bond_implicit() {
@@ -163,24 +182,19 @@ void test_parser_valence_check() {
     printf("OK\n");
 }
 
-void test_parse_empty_string() {
-    printf("Test: Parse empty string... ");
-    
-    SmilesGraph* g = smiles_parse("");
-    assert(g == NULL);
-    
-    printf("OK\n");
-}
+void test_parser_bracketed_atom_nh4() {
+    printf("Test: Parser [NH4+] (ammonium) ... ");
 
-void test_atom_count() {
-    printf("Test: Atom count... ");
-
-    SmilesGraph* g = smiles_parse("CCCCCC");
-    assert(smiles_atom_count(g) == 6);
-
+    SmilesGraph* g = smiles_parse("[NH4+]");
+    assert(g != NULL);
+    assert(g->num_atoms == 1);
+    assert(g->atoms[0].type == SMILES_ATOM_N);
+    assert(g->atoms[0].charge == 1);
+    assert(g->atoms[0].hydrogen_count == 4);
     smiles_graph_free(g);
     printf("OK\n");
 }
+
 
 /* ===== TOKENIZER TESTS (TDD) ===== */
 
@@ -408,6 +422,7 @@ int main() {
 
     printf("\n--- Parser Semantic Tests ---\n");
     test_parser_valence_check();
+    test_parser_bracketed_atom_nh4();
 
     printf("\n--- Tokenizer Tests ---\n");
     test_tokenizer_single_atom();

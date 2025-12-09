@@ -213,7 +213,6 @@ static void add_edge(ParserState* state, int from, int to, SmilesBondType bond_t
     state->num_edges++;
 }
 
-/* Helper: Add atom */
 static int add_atom(ParserState* state, SmilesAtomType type) {
     if (state->num_atoms >= state->atom_capacity) {
         state->atom_capacity *= 2;
@@ -226,6 +225,71 @@ static int add_atom(ParserState* state, SmilesAtomType type) {
     state->current_valence[state->num_atoms] = 0;
     return state->num_atoms++;
 }
+
+// Helper function to parse content within brackets like [NH4+]
+static bool parse_bracket_atom_content(const char* content, size_t length, SmilesAtomType* out_type, int* out_charge, int* out_h_count) {
+    *out_type = SMILES_ATOM_UNKNOWN;
+    *out_charge = 0;
+    *out_h_count = 0;
+
+    const char* ptr = content;
+    const char* end = content + length;
+
+    // 1. Parse atomic symbol (e.g., N in NH4+)
+    // Can be 1 or 2 characters. First char uppercase. Second char lowercase.
+    if (ptr < end && isupper(*ptr)) {
+        char atom_chars[3] = {0};
+        atom_chars[0] = *ptr;
+        ptr++;
+
+        if (ptr < end && islower(*ptr)) {
+            atom_chars[1] = *ptr;
+            ptr++;
+        }
+        
+        // Convert string to SmilesAtomType
+        if (strcmp(atom_chars, "N") == 0) *out_type = SMILES_ATOM_N;
+        else if (strcmp(atom_chars, "C") == 0) *out_type = SMILES_ATOM_C;
+        else if (strcmp(atom_chars, "O") == 0) *out_type = SMILES_ATOM_O;
+        else if (strcmp(atom_chars, "S") == 0) *out_type = SMILES_ATOM_S;
+        else if (strcmp(atom_chars, "P") == 0) *out_type = SMILES_ATOM_P;
+        // Add more atoms as needed
+        else return false; // Unknown atom type
+    } else {
+        return false; // Expected atomic symbol
+    }
+
+    // 2. Parse hydrogen count (e.g., H4)
+    if (ptr < end && *ptr == 'H') {
+        ptr++;
+        if (ptr < end && isdigit(*ptr)) {
+            *out_h_count = atoi(ptr);
+            while (ptr < end && isdigit(*ptr)) ptr++;
+        } else {
+            *out_h_count = 1; // Default to H1 if no digit
+        }
+    }
+
+    // 3. Parse charge (e.g., + or +1 or ++ or -)
+    if (ptr < end && (*ptr == '+' || *ptr == '-')) {
+        char initial_charge_char = *ptr;
+        int sign = (initial_charge_char == '+') ? 1 : -1;
+        ptr++;
+        int charge_val = 1; // Default to 1 if no digit
+
+        if (ptr < end && isdigit(*ptr)) {
+            charge_val = atoi(ptr);
+            while (ptr < end && isdigit(*ptr)) ptr++;
+        } else if (ptr < end && *ptr == initial_charge_char) { // e.g., "++"
+            charge_val = 2; // Default to 2 if repeated + or -
+            ptr++;
+        }
+        *out_charge = sign * charge_val;
+    }
+
+    return true;
+}
+
 
 /* Helper: Allocate graph with arena allocation (single malloc for all data) */
 static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges) {
@@ -335,11 +399,29 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
             break;
         }
 
-        if (token.type == SMILES_TOKEN_ATOM_ORGANIC || token.type == SMILES_TOKEN_ATOM_BRACKET) {
-            /* Add atom */
-            SmilesAtomType atom_type = char_to_atom(token.start[0]);
-            int atom_idx = add_atom(&state, atom_type);
+        SmilesAtomType atom_type = SMILES_ATOM_UNKNOWN;
+        int charge = 0;
+        int h_count = 0;
+        int atom_idx = -1;
 
+        if (token.type == SMILES_TOKEN_ATOM_ORGANIC) {
+            atom_type = char_to_atom(token.start[0]);
+            atom_idx = add_atom(&state, atom_type);
+        } else if (token.type == SMILES_TOKEN_ATOM_BRACKET) {
+            const char* bracket_content = token.start + 1;
+            size_t bracket_length = token.length - 2; // Remove [ and ]
+
+            if (!parse_bracket_atom_content(bracket_content, bracket_length, &atom_type, &charge, &h_count)) {
+                error = true;
+                break;
+            }
+            atom_idx = add_atom(&state, atom_type);
+            state.atoms[atom_idx].charge = charge;
+            state.atoms[atom_idx].hydrogen_count = h_count;
+        }
+
+
+        if (atom_idx != -1) { // If an atom was successfully added
             /* Connect to previous atom */
             if (state.last_atom != -1) {
                 add_edge(&state, state.last_atom, atom_idx, pending_bond);
@@ -349,8 +431,12 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                 state.current_valence[state.last_atom] += pending_bond;
                 state.current_valence[atom_idx] += pending_bond;
 
-                if (state.current_valence[state.last_atom] > MAX_VALENCE[state.atoms[state.last_atom].type] ||
-                    state.current_valence[atom_idx] > MAX_VALENCE[atom_type]) {
+                // Include explicit hydrogens in valence calculation
+                int valence1 = state.current_valence[state.last_atom] + state.atoms[state.last_atom].hydrogen_count;
+                int valence2 = state.current_valence[atom_idx] + state.atoms[atom_idx].hydrogen_count;
+
+                if (valence1 > MAX_VALENCE[state.atoms[state.last_atom].type] ||
+                    valence2 > MAX_VALENCE[state.atoms[atom_idx].type]) {
                     error = true;
                     break;
                 }
@@ -402,8 +488,12 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                 state.current_valence[state.last_atom] += bond;
                 state.current_valence[other_atom_idx] += bond;
                 
-                if (state.current_valence[state.last_atom] > MAX_VALENCE[state.atoms[state.last_atom].type] ||
-                    state.current_valence[other_atom_idx] > MAX_VALENCE[state.atoms[other_atom_idx].type]) {
+                // Include explicit hydrogens in valence calculation
+                int valence1 = state.current_valence[state.last_atom] + state.atoms[state.last_atom].hydrogen_count;
+                int valence2 = state.current_valence[other_atom_idx] + state.atoms[other_atom_idx].hydrogen_count;
+
+                if (valence1 > MAX_VALENCE[state.atoms[state.last_atom].type] ||
+                    valence2 > MAX_VALENCE[state.atoms[other_atom_idx].type]) {
                     error = true;
                     break;
                 }

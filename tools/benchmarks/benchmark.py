@@ -2,7 +2,7 @@ import subprocess
 import re
 import time
 import statistics
-from rdkit import Chem # Assumindo RDKit instalado
+from rdkit import Chem
 
 # --- Configuration ---
 LIBSML_BENCHMARKS = {
@@ -19,8 +19,11 @@ def run_c_benchmark(command, name):
     print(f"Running C benchmark: {name} ({NUM_REPETITIONS} repetitions)...")
     results = []
     for i in range(NUM_REPETITIONS):
-        print(f"  Repetition {i+1}/{NUM_REPETITIONS}...")
+        print(f"  Repetition {i+1}/{NUM_REPETITIONS}...", end="", flush=True)
+        start_time = time.perf_counter()
         process = subprocess.run([command], capture_output=True, text=True, check=True)
+        end_time = time.perf_counter()
+        print(f" done in {end_time - start_time:.2f}s")
         output = process.stdout
 
         # Extract metrics
@@ -46,25 +49,6 @@ def run_c_benchmark(command, name):
         })
     return results
 
-def print_summary(benchmark_name, results):
-    throughputs = [r["throughput"] for r in results]
-    latencies = [r["latency"] for r in results]
-    success_rates = [r["success_rate"] for r in results]
-
-    avg_throughput = statistics.mean(throughputs)
-    std_throughput = statistics.stdev(throughputs) if len(throughputs) > 1 else 0
-    
-    avg_latency = statistics.mean(latencies)
-    std_latency = statistics.stdev(latencies) if len(latencies) > 1 else 0
-
-    avg_success_rate = statistics.mean(success_rates)
-
-    print(f"\n--- Results for {benchmark_name} ---")
-    print(f"  Avg Throughput: {avg_throughput:,.0f} mol/s (Std Dev: {std_throughput:,.0f})")
-    print(f"  Avg Latency:    {avg_latency:.2f} us/mol (Std Dev: {std_latency:.2f})")
-    print(f"  Avg Success Rate: {avg_success_rate:.1f}%")
-    print(f"  Target Gap:     {(TARGET_THROUGHPUT_MOL_PER_SEC / avg_throughput):.2f}x slower than target (Target: {TARGET_THROUGHPUT_MOL_PER_SEC:,.0f} mol/s)")
-
 def load_smiles_from_csv(filepath):
     smiles_list = []
     with open(filepath, 'r') as f:
@@ -77,18 +61,20 @@ def load_smiles_from_csv(filepath):
                 smiles_list.append(smiles)
     return smiles_list
 
-def benchmark_rdkit_with_tox21(smiles_list):
-    print(f"\nRunning RDKit benchmark with Tox21 dataset ({len(smiles_list)} molecules)...")
+def benchmark_rdkit_with_tox21(smiles_list, sanitize):
+    mode = "sanitized" if sanitize else "unsanitized"
+    print(f"\nRunning RDKit benchmark ({mode}) with Tox21 dataset ({len(smiles_list)} molecules)...")
     results = []
     for i in range(NUM_REPETITIONS):
-        print(f"  Repetition {i+1}/{NUM_REPETITIONS}...")
+        print(f"  Repetition {i+1}/{NUM_REPETITIONS}...", end="", flush=True)
         start_time = time.perf_counter()
         success_count = 0
         for smi in smiles_list:
-            mol = Chem.MolFromSmiles(smi)
+            mol = Chem.MolFromSmiles(smi, sanitize=sanitize)
             if mol is not None:
                 success_count += 1
         end_time = time.perf_counter()
+        print(f" done in {end_time - start_time:.2f}s")
         
         elapsed_time_s = (end_time - start_time)
         throughput = len(smiles_list) / elapsed_time_s if elapsed_time_s > 0 else 0
@@ -113,20 +99,22 @@ if __name__ == "__main__":
         results = run_c_benchmark(bench_command, bench_name)
         all_results[bench_name] = results
         
-    # 2. Run RDKit benchmark with Tox21
-    print("\n--- RDKit Benchmark ---")
+    # 2. Run RDKit benchmarks
     tox21_smiles = load_smiles_from_csv(DATASET_PATH)
-    rdkit_tox21_results = benchmark_rdkit_with_tox21(tox21_smiles)
-    all_results["rdkit_tox21"] = rdkit_tox21_results
+    all_results["rdkit_sanitized"] = benchmark_rdkit_with_tox21(tox21_smiles, sanitize=True)
+    all_results["rdkit_unsanitized"] = benchmark_rdkit_with_tox21(tox21_smiles, sanitize=False)
 
     print("\n=== Benchmark Summary ===")
+    print(f"{'Benchmark':<20} | {'Throughput (mol/s)':>20} | {'Latency (us/mol)':>18} | {'Success Rate':>15}")
+    print("-" * 80)
+    
     for name, results_list in all_results.items():
         if results_list:
             avg_throughput = statistics.mean([r["throughput"] for r in results_list])
             avg_latency = statistics.mean([r["latency"] for r in results_list])
             avg_success = statistics.mean([r["success_rate"] for r in results_list])
-            print(f"- {name.ljust(15)}: {avg_throughput:,.0f} mol/s | {avg_latency:.2f} us/mol | {avg_success:.1f}% success")
+            print(f"- {name:<18} | {avg_throughput:>17,.0f} | {avg_latency:>18.2f} | {avg_success:>14.1f}%")
         else:
-            print(f"- {name.ljust(15)}: No data")
+            print(f"- {name:<18} | {'No data':>17} | {'No data':>18} | {'No data':>15}")
 
     print("\nBenchmark pipeline completed.")

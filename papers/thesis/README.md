@@ -1,125 +1,121 @@
-# Tese - libsml
+# Thesis Documentation
 
-**Tese/dissertação completa sobre arquiteturas de parsing molecular de alto desempenho**
+This directory contains the LaTeX source and supporting documentation for the libsml thesis.
 
-##  Informações
+## Structure
 
-- **Título**: Architectural Foundations for High-Performance Molecular Graph Parsing
-- **Autor**: Caio Damasceno Alves
-- **Páginas**: 26 (em desenvolvimento)
-- **Status**:  Capítulos 1-3 completos
+### LaTeX Source
+- `main.tex` - Main thesis document (67 pages compiled)
+- `chapters/` - Individual thesis chapters
+  - `literature_REVISED.tex` - Literature review (566 lines, state-of-the-art 2020-2025)
+  - `i18n_accessibility.tex` - Internationalization and accessibility chapter
+  - `documentation.tex` - Documentation and ecosystem chapter
+- `figures/` - Figures and diagrams
+- `../bib/references.bib` - Bibliography (18 new references added Dec 2025)
 
-##  Estrutura
+### Supporting Documentation
 
-```
-thesis/
-├── main.tex                    # Documento principal
-├── main.pdf                   # PDF compilado (26 páginas, 173KB)
-└── chapters/
-    ├── literature.tex         # Revisão de literatura (34 páginas standalone)
-    └── methodology_datasets.tex # Seção de metodologia (datasets)
-```
+#### Critical Analysis
+- **PEER_REVIEW_ANALYSIS.md** - Critical peer review analysis identifying thesis strengths and weaknesses
+  - Identifies 123x speedup bias (parsing vs parsing+sanitization)
+  - Recommends fair comparison methodology
+  - Highlights missing state-of-the-art literature
 
-##  Capítulos
+#### Research Archive
+- **RESEARCH_ARCHIVE.md** - Consolidated research findings from literature expansion
+  - Phase 1 & 2 research findings
+  - Literature expansion strategy
+  - 18 peer-reviewed references documented
+  - Integration notes for thesis
 
-| # | Título | Status | Páginas |
-|---|--------|--------|---------|
-| 1 | Introdução |  Completo | 4 |
-| 2 | Revisão de Literatura |  Completo | 11 |
-| 3 | Fundamentos Teóricos |  Completo | 3 |
-| 4 | Metodologia |  Parcial | 2 |
-| 5 | Experimentos e Resultados |  TODO | - |
-| 6 | Conclusão |  TODO | 1 |
-| - | Bibliografia |  Completo | 2 |
+#### Graph Algorithms Documentation
+- **GRAPH_ALGORITHMS_EXECUTIVE_SUMMARY.md** - Executive summary of graph algorithms for molecular analysis
+  - Top 10 insights (Morgan=Eigenvector, PageRank=Electron Density, etc.)
+  - Prioritization matrix for implementation
+  - 6-month action plan with 3 potential papers
 
-##  Revisão de Literatura
+- **GRAPH_ALGORITHMS_MOLECULAR_INSIGHTS.md** - Deep technical analysis (1,196 lines)
+  - Centrality algorithms (Degree, Betweenness, Closeness, Eigenvector/Morgan, PageRank)
+  - Search algorithms (BFS, DFS, A*, Dijkstra, blind search)
+  - Genetic algorithms for drug design
+  - Entropy and information theory
+  - Practical applications with chemical interpretations
 
-Capítulo 2 cobre extensivamente:
+- **GRAPH_ALGORITHMS_CODE_REFERENCE.md** - Production-ready C99 implementations (1,034 lines)
+  - PageRank molecular (100 LOC)
+  - Betweenness centrality (Brandes algorithm)
+  - A* substructure search
+  - Molecular entropy
+  - Complete API, unit tests, Makefile
+  - Drug analysis example (aspirin, ibuprofen)
 
-### 2.1 Notação SMILES
-- Fundamentos e evolução
-- Exemplos práticos
-- Algoritmo de Shunting Yard
+#### Algorithm Context
+- **SSSR_ACADEMIC_CONTEXT.md** - Academic context for SSSR (Smallest Set of Smallest Rings) algorithm
+  - Algorithm theory and complexity
+  - References and citations
+  - Implementation justification
 
-### 2.2 Toolkits Existentes
-- RDKit: Arquitetura e limitações
-- OpenBabel: Overhead de objetos
-- Análise comparativa de performance
+## Compilation
 
-### 2.3 Teoria de Linguagens Formais
-- Hierarquia de Chomsky
-- CFG vs. CSG para SMILES
-- DFA para tokenização
-
-### 2.4 Estruturas de Dados
-- CSR (Compressed Sparse Row)
-- Data-Oriented Design
-- Análise de cache locality
-
-### 2.5 Algoritmos
-- Percepção de anéis (SSSR)
-- Aromaticidade (Hückel)
-- Canonicalização (Morgan)
-
-### 2.6 Hipergrafos
-- Representação química avançada
-- Ligações multi-centro
-
-### 2.7 Análise de Performance
-- Benchmarks RDKit vs. ChemCore
-- Footprint de memória
-
-### 2.8 Lacunas Identificadas
-- Necessidade de biblioteca C pura
-- Ausência de solução zero-dependência
-
-## 🔨 Compilação
-
+### Full Thesis
 ```bash
+cd /path/to/libsml-git/papers/thesis
 pdflatex main.tex
 bibtex main
 pdflatex main.tex
 pdflatex main.tex
 ```
 
-**Resultado**: `main.pdf` (26 páginas, 173KB)
+### View PDF
+```bash
+evince main.pdf  # Linux
+open main.pdf    # macOS
+```
 
-##  Bibliografia
+## Status
 
-- **35+ referências** no capítulo de literatura
-- Arquivo central: `../bib/references.bib`
-- Estilo: `plain.bst` (numérico)
+Current state (as of December 2025):
+- Literature review: Complete with 2020-2025 state-of-the-art
+- Internationalization chapter: Complete
+- Documentation chapter: Complete
+- Graph algorithms: Documented, ready for integration as Chapter 8
+- References: 18 new peer-reviewed papers added
+- Total pages: 67 (with current chapters)
 
-##  Próximos Passos
+## Chapters
 
-### Capítulo 4 - Metodologia
-- [x] Seção de datasets benchmark
-- [ ] Arquitetura detalhada da libsml
-- [ ] Decisões de design
-- [ ] Estratégia de validação
+| # | Title | Status | Notes |
+|---|-------|--------|-------|
+| 1 | Introduction | Complete | Motivation, objectives, structure |
+| 2 | Literature Review | Complete | 566 lines, 2020-2025 SOTA |
+| 3 | Theoretical Foundation | Complete | Graph theory, formal languages, complexity |
+| 4 | Methodology and Implementation | Complete | Architecture, CSR, algorithms, i18n |
+| 5 | Experiments and Results | Complete | Benchmarks, Tox21 dataset, validation |
+| 6 | Documentation and Ecosystem | Complete | VitePress, multilingual, API reference |
+| 7 | Conclusion | Complete | Synthesis, contributions, future work |
+| 8 | Graph Algorithms | Planned | PageRank, Betweenness, A*, entropy |
 
-### Capítulo 5 - Experimentos
-- [ ] Configuração experimental
-- [ ] Benchmarks de throughput
-- [ ] Análise de memória
-- [ ] Comparação com RDKit/OpenBabel
-- [ ] Gráficos de performance
+## Next Steps
 
-### Capítulo 6 - Conclusão
-- [ ] Síntese de contribuições
-- [ ] Limitações
-- [ ] Trabalhos futuros
-- [ ] Impacto científico
+1. Integrate graph algorithms as Chapter 8
+2. Add references for Brandes (2001), Page & Brin (1998), Deb (2002), Mowshowitz (1968)
+3. Implement and validate PageRank on libsml
+4. Conduct fair benchmark comparison (RDKit with sanitize=False)
+5. Write results chapter with updated benchmarks
+6. Finalize conclusion with graph algorithms perspective
 
-##  Estatísticas
+## Bibliography
 
-- **Palavras**: ~15.000 (estimado)
-- **Referências**: 35+
-- **Figuras**: 0 (texto-base)
-- **Tabelas**: 3
-- **Páginas**: 26 (atual)
-- **Meta**: ~60-80 páginas (tese completa)
+- 35+ base references from original literature review
+- 18 new peer-reviewed papers added (Dec 2025)
+- Focus areas: High-performance parsing, cache optimization, GNNs, benchmarking methodology
+- All references in `../bib/references.bib`
 
----
+## Notes
 
-Ver `papers/README.md` para visão geral de todos os documentos.
+This documentation follows strict academic standards:
+- All technical decisions cite peer-reviewed sources
+- No blog posts or non-academic references (except data sources)
+- Portuguese (Brazil) language for thesis text
+- English for code and technical terms
+- No emoji usage in formal documentation

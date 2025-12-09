@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -88,6 +88,13 @@ test-entropy:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_entropy $(TEST_DIR)/test_entropy.c -lm
 	@echo "=== Running Entropy Tests ==="
 	@$(TEST_BUILD)/test_entropy
+
+test-substructure:
+	@echo "=== Building Substructure Search Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_substructure $(TEST_DIR)/test_substructure.c -lm
+	@echo "=== Running Substructure Search Tests ==="
+	@$(TEST_BUILD)/test_substructure
 
 # ===== BENCHMARKS =====# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr

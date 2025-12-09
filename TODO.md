@@ -92,7 +92,115 @@ O parser atual é sintaticamente correto, mas não valida completamente a quími
 
 ---
 
-## PRIORIDADE 2: ALGORITMOS FUNDAMENTAIS DE QUIMIOINFORMÁTICA
+## PRIORIDADE 2: GRAPH ALGORITHMS FOR MOLECULAR ANALYSIS
+
+Expandir libsml para incluir algoritmos avançados de teoria de grafos aplicados a moléculas. Documentação completa em `papers/thesis/GRAPH_ALGORITHMS_*.md`.
+
+### 2.1 Centrality Algorithms
+
+- [ ] **PageRank Molecular** - PRIORIDADE ALTA
+  - [ ] Implementar algoritmo PageRank adaptado para grafos moleculares
+  - [ ] API: `libsml_molecular_pagerank(graph, pagerank, damping, max_iter, tol)`
+  - [ ] Predição de reatividade aromática baseada em densidade eletrônica
+  - [ ] Validação: Correlação com NMR chemical shifts
+  - [ ] Referências: Page & Brin (1998), implementação em GRAPH_ALGORITHMS_CODE_REFERENCE.md
+  - [ ] Potencial paper: "Molecular PageRank for NMR Prediction" (JCIM)
+  - Estimativa: 2-3 horas de implementação
+
+- [ ] **Betweenness Centrality** - PRIORIDADE ALTA
+  - [ ] Implementar algoritmo de Brandes (2001) para betweenness
+  - [ ] API: `libsml_betweenness_centrality(graph, betweenness)`
+  - [ ] Identificação de átomos "linker" em fármacos
+  - [ ] Aplicação em drug design para otimização estrutural
+  - [ ] Referência: Brandes (2001), código completo disponível
+  - [ ] Potencial paper: "Betweenness Centrality in Drug Design" (JMedChem)
+  - Estimativa: 3-4 horas
+
+- [ ] **Degree, Closeness, Eigenvector Centrality** - PRIORIDADE MÉDIA
+  - [ ] Implementar métricas básicas de centralidade
+  - [ ] Eigenvector = Morgan Algorithm (já implementado)
+  - [ ] Documentação técnica completa disponível
+  - Estimativa: 1-2 horas
+
+### 2.2 Search and Path Algorithms
+
+- [ ] **A* Substructure Search** - PRIORIDADE ALTA
+  - [ ] Implementar A* para busca de subestruturas
+  - [ ] Heurística: degree sequence matching
+  - [ ] Mais rápido que backtracking puro
+  - [ ] Aplicação: detecção de padrões (benzeno, farmacóforos)
+  - [ ] Código completo em GRAPH_ALGORITHMS_CODE_REFERENCE.md
+  - Estimativa: 4-5 horas
+
+- [ ] **BFS/DFS Utilities** - PRIORIDADE MÉDIA
+  - [ ] BFS para distância topológica (fingerprints)
+  - [ ] DFS já implementado para detecção de ciclos (SSSR)
+  - [ ] Formalizar APIs públicas
+  - Estimativa: 1 hora
+
+### 2.3 Molecular Descriptors
+
+- [ ] **Shannon Entropy** - PRIORIDADE MÉDIA
+  - [ ] Implementar entropia molecular (diversidade de átomos)
+  - [ ] API: `libsml_molecular_entropy(graph)`
+  - [ ] Métrica de complexidade molecular
+  - [ ] Classificação: simple, moderate, drug-like, complex
+  - [ ] Código pronto em GRAPH_ALGORITHMS_CODE_REFERENCE.md
+  - Estimativa: 1 hora
+
+- [ ] **Graph Entropy** - PRIORIDADE BAIXA
+  - [ ] Entropia baseada em orbits de simetria
+  - [ ] Detecção de quiralidade via falta de simetria
+  - [ ] Referência: Mowshowitz (1968)
+  - Estimativa: 2-3 horas
+
+### 2.4 Documentation and Validation
+
+- [ ] **Unit Tests for Graph Algorithms**
+  - [ ] Tests para PageRank (benzeno, tolueno, naftaleno)
+  - [ ] Tests para Betweenness (aspirina, linkers)
+  - [ ] Tests para A* (substructure matching)
+  - [ ] Tests para Entropy (metano, aspirina)
+  - Template completo em GRAPH_ALGORITHMS_CODE_REFERENCE.md
+  - Estimativa: 3-4 horas
+
+- [ ] **VitePress Documentation**
+  - [ ] Página "Graph Algorithms" em docs/
+  - [ ] Exemplos práticos para cada algoritmo
+  - [ ] Casos de uso: drug design, GNN preprocessing
+  - [ ] Tradução para pt-BR e es
+  - Estimativa: 2-3 horas
+
+- [ ] **Thesis Integration**
+  - [ ] Criar capítulo 8: "Graph Algorithms for Molecular Analysis"
+  - [ ] Seções: Centrality, Search, Descriptors, Applications
+  - [ ] Pseudocódigo formal em LaTeX
+  - [ ] Diagramas de fluxo
+  - [ ] Estimativa de 15 páginas adicionais
+  - Estimativa: 6-8 horas
+
+### 2.5 Research Papers (Future Work)
+
+Potenciais publicações baseadas em Graph Algorithms:
+
+1. **"Molecular PageRank: A Novel Descriptor for Chemical Reactivity"**
+   - Hipótese: PageRank correlaciona com NMR chemical shifts
+   - Dataset: NMRSHIFTDB (43,000 espectros)
+   - Target: Journal of Chemical Information and Modeling (IF ~4.0)
+
+2. **"Graph Centrality Metrics for Rational Drug Design"**
+   - Betweenness para identificar linkers otimizáveis
+   - Case studies: 10 inibidores de quinase
+   - Target: Journal of Medicinal Chemistry (IF ~6.0)
+
+3. **"libsml: A Graph Algorithm Toolkit for Cheminformatics"**
+   - Software paper documentando todas features
+   - Benchmarks vs RDKit, OpenBabel, Indigo
+   - Target: Journal of Cheminformatics (IF ~5.0)
+
+---
+
+## PRIORIDADE 3: ALGORITMOS FUNDAMENTAIS DE QUIMIOINFORMÁTICA
 
 Para alcançar paridade de features com toolkits como o RDKit, os seguintes algoritmos são essenciais.
 

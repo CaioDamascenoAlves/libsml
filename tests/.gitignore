@@ -1,0 +1,12 @@
+# Executáveis de teste
+test_*_runner
+*_runner
+
+# Arquivos de debug temporários
+*.tmp
+*.log
+
+# Executáveis gerados
+*.o
+*.out
+a.out

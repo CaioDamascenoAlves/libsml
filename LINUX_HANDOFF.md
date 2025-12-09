@@ -35,21 +35,21 @@ Estou continuando o desenvolvimento do **libsml**, um parser SMILES de alta perf
 
 ### Otimizações Já Implementadas
 
-✅ **Item 1-4: Features Básicas**
+ **Item 1-4: Features Básicas**
 - Tokenizer DFA zero-copy
 - Parser com CSR graph construction
 - Canonicalização com algoritmo de Morgan
 - Benchmark com Tox21 dataset (100% success rate)
 
-✅ **Item 5.1: Morgan Loop Optimization**
+ **Item 5.1: Morgan Loop Optimization**
 - Ping-pong buffers (2 malloc em vez de 20)
 - Redução de 6× em operações de memória
 
-✅ **Item 5.2: Arena Allocation**
+ **Item 5.2: Arena Allocation**
 - Grafo completo em bloco único (1 malloc em vez de 5)
 - Ganho: 7.7% (559k → 602k mol/s)
 
-⏸️ **Item 5.3: SIMD / Otimizações Finais** ← VOCÊ ESTÁ AQUI
+⏸ **Item 5.3: SIMD / Otimizações Finais** ← VOCÊ ESTÁ AQUI
 
 ### Problema Identificado no Windows
 
@@ -263,10 +263,10 @@ if (has_avx2()) {
 
 ### Critérios de Aceitação
 
-✅ **Throughput:** ≥1M mol/s (ou ≥900k se com análise justificada)
-✅ **Corretude:** 22/22 testes passando, 100% success no Tox21
-✅ **Estabilidade:** Variância <5% entre runs consecutivas
-✅ **Reprodutibilidade:** Resultados consistentes com CPU em performance mode
+ **Throughput:** ≥1M mol/s (ou ≥900k se com análise justificada)
+ **Corretude:** 22/22 testes passando, 100% success no Tox21
+ **Estabilidade:** Variância <5% entre runs consecutivas
+ **Reprodutibilidade:** Resultados consistentes com CPU em performance mode
 
 ### Documentação Necessária
 
@@ -334,4 +334,4 @@ size tests/benchmark_tox21  # Ver segmentos text/data/bss
 
 **EXPECTATIVA:** Com melhor timing do Linux + flags otimizadas, devemos alcançar 800k-1M mol/s sem SIMD manual.
 
-**BOM TRABALHO E BOA SORTE! 🚀**
+**BOM TRABALHO E BOA SORTE! **

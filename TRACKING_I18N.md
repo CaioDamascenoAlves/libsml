@@ -3,7 +3,7 @@
 **Data de Início**: 8 de dezembro de 2025  
 **Data de Conclusão**: 9 de dezembro de 2025  
 **Objetivo**: Adicionar internacionalização e acessibilidade para competir em editais de fomento  
-**Status**: 100% COMPLETO - MISSÃO CUMPRIDA! 🎉
+**Status**: 100% COMPLETO - MISSÃO CUMPRIDA! 
 
 ---
 
@@ -53,7 +53,7 @@
 
 ---
 
-## 🚀 COMANDOS RÁPIDOS
+##  COMANDOS RÁPIDOS
 
 ```bash
 # Status atual
@@ -106,7 +106,7 @@ git commit -m "feat(i18n): Add enum-based error handling (PHASE 1)"
 
 ---
 
-## 📝 NOTAS DE IMPLEMENTAÇÃO
+##  NOTAS DE IMPLEMENTAÇÃO
 
 ### Decisões Técnicas
 - **Por que enum em vez de gettext?** → Zero dependências, sem overhead runtime
@@ -114,10 +114,10 @@ git commit -m "feat(i18n): Add enum-based error handling (PHASE 1)"
 - **Por que descritor semântico?** → Feature única que RDKit não tem, destaque competitivo
 
 ### Riscos e Mitigações
-- ⚠️ **Risco**: Quebrar API existente
+-  **Risco**: Quebrar API existente
   - **Mitigação**: Manter funções antigas, adicionar `_ex()` para novas
   
-- ⚠️ **Risco**: Overhead de performance
+-  **Risco**: Overhead de performance
   - **Mitigação**: Strings são estáticas, zero malloc, lookup O(1)
 
 ---
@@ -126,19 +126,19 @@ git commit -m "feat(i18n): Add enum-based error handling (PHASE 1)"
 
 ### FAPEMIG
 **Critério**: "Promove inclusão digital e acessibilidade"
-**Nossa resposta**: ✅ Primeira lib de quimioinformática com suporte a leitores de tela
+**Nossa resposta**:  Primeira lib de quimioinformática com suporte a leitores de tela
 
 ### CNPq
 **Critério**: "Divulgação científica em português"
-**Nossa resposta**: ✅ Documentação completa em PT-BR + mensagens de erro didáticas
+**Nossa resposta**:  Documentação completa em PT-BR + mensagens de erro didáticas
 
 ### Serrapilheira
 **Critério**: "Impacto social da ciência"
-**Nossa resposta**: ✅ Democratiza acesso à química computacional no Brasil
+**Nossa resposta**:  Democratiza acesso à química computacional no Brasil
 
 ### CZI EOSS
 **Critério**: "Essential tools for scientific research"
-**Nossa resposta**: ✅ First-class accessibility for visually impaired researchers worldwide
+**Nossa resposta**:  First-class accessibility for visually impaired researchers worldwide
 
 ---
 
@@ -186,4 +186,4 @@ A missão estará **100% completa** quando:
 ---
 
 **Última Atualização**: 9 de dezembro de 2025  
-**Status Final**: 🎉 MISSÃO 100% COMPLETA - Documentação profissional pronta para editais!
+**Status Final**:  MISSÃO 100% COMPLETA - Documentação profissional pronta para editais!

@@ -5,7 +5,7 @@
 
 ---
 
-## 🎯 CONTEXTO ESTRATÉGICO
+##  CONTEXTO ESTRATÉGICO
 
 O projeto libsml precisa se posicionar como uma ferramenta de **democratização científica** para competir em editais nacionais (FAPEMIG, CNPq, Serrapilheira) e internacionais (CZI, NumFOCUS). 
 
@@ -16,7 +16,7 @@ O projeto libsml precisa se posicionar como uma ferramenta de **democratização
 
 ---
 
-## 📋 MISSÃO: IMPLEMENTAÇÃO COMPLETA
+##  MISSÃO: IMPLEMENTAÇÃO COMPLETA
 
 ### **FASE 1: Refatorar Error Handling (Enum-based)**
 
@@ -453,7 +453,7 @@ int main() {
 
 ---
 
-## 🎯 CRITÉRIOS DE SUCESSO
+##  CRITÉRIOS DE SUCESSO
 
 A missão estará completa quando:
 
@@ -466,7 +466,7 @@ A missão estará completa quando:
 
 ---
 
-## 📊 IMPACTO ESPERADO
+##  IMPACTO ESPERADO
 
 ### Para Editais de Fomento
 
@@ -484,7 +484,7 @@ A missão estará completa quando:
 
 ---
 
-## 🚀 EXECUÇÃO IMEDIATA
+##  EXECUÇÃO IMEDIATA
 
 **Comando para o agente CLI:**
 
@@ -517,7 +517,7 @@ Funding target: FAPEMIG, CNPq, CZI EOSS"
 
 ---
 
-## 📝 PROMPT PARA AGENTE CLI
+##  PROMPT PARA AGENTE CLI
 
 Copie e cole este prompt no seu agente (aider, cursor, etc.):
 
@@ -558,4 +558,4 @@ Start with PHASE 1. Ask for confirmation before proceeding to next phase.
 
 ---
 
-**Está pronto para executar?** Posso gerar os arquivos completos se preferir começar já com o código pronto! 🚀
+**Está pronto para executar?** Posso gerar os arquivos completos se preferir começar já com o código pronto! 

@@ -1,6 +1,6 @@
 # Instruções para Compilação LaTeX
 
-## 📂 Estrutura
+##  Estrutura
 
 ```
 papers/
@@ -33,7 +33,7 @@ pdflatex main.tex
 ```
 **Saída**: `main.pdf` (26 páginas, ~173KB)
 
-## 📝 Workflow de 4 Passes
+##  Workflow de 4 Passes
 
 LaTeX requer múltiplas compilações para resolver todas as referências:
 
@@ -42,7 +42,7 @@ LaTeX requer múltiplas compilações para resolver todas as referências:
 3. **3ª Pass (pdflatex)**: Integra bibliografia no documento
 4. **4ª Pass (pdflatex)**: Resolve referências cruzadas finais
 
-## ⚙️ Opções de Compilação
+##  Opções de Compilação
 
 ### Modo Draft (mais rápido)
 ```bash
@@ -98,7 +98,7 @@ pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
 - Causados por palavras longas técnicas
 - Podem ser ignorados ou corrigidos manualmente com `\-` (hifenização sugerida)
 
-## 📚 Bibliografia
+##  Bibliografia
 
 ### Arquivo Central
 Todas as referências estão em: `papers/bib/references.bib`
@@ -117,7 +117,7 @@ Todas as referências estão em: `papers/bib/references.bib`
 3. Cite no texto: `\cite{autor2025}`
 4. Recompile com BibTeX
 
-## 🎯 VS Code LaTeX Workshop
+##  VS Code LaTeX Workshop
 
 ### Compilação Automática
 Se você usa LaTeX Workshop no VS Code:
@@ -129,7 +129,7 @@ Se você usa LaTeX Workshop no VS Code:
 - `Ctrl+Alt+V` - Abre PDF em aba VS Code
 - Sincronização bidirecional: Clique no PDF para ir ao código fonte
 
-## 📋 Checklist Pré-Submissão
+##  Checklist Pré-Submissão
 
 Antes de submeter artigo/tese:
 
@@ -141,15 +141,15 @@ Antes de submeter artigo/tese:
 - [ ] PDF gerado com tamanho razoável (<5MB)
 - [ ] Metadata do PDF correta (autor, título)
 
-## 📊 Arquivos Gerados
+##  Arquivos Gerados
 
 | Arquivo | Descrição | Versionar? |
 |---------|-----------|------------|
-| `main.pdf` | PDF final | ✅ Sim |
-| `main.tex` | Fonte LaTeX | ✅ Sim |
-| `*.aux` | Auxiliares | ❌ Não (em build/) |
-| `*.bbl` | Bibliografia processada | ❌ Não (em build/) |
-| `*.log` | Logs | ❌ Não (em build/) |
+| `main.pdf` | PDF final |  Sim |
+| `main.tex` | Fonte LaTeX |  Sim |
+| `*.aux` | Auxiliares |  Não (em build/) |
+| `*.bbl` | Bibliografia processada |  Não (em build/) |
+| `*.log` | Logs |  Não (em build/) |
 
 ---
 

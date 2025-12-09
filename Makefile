@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -57,9 +57,16 @@ test-valence:
 test-isotopes:
 	@echo "=== Building Isotope Parsing Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_isotopes tests/test_isotopes.c
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_isotopes $(TEST_DIR)/test_isotopes.c
 	@echo "=== Running Isotope Parsing Tests ==="
 	@$(TEST_BUILD)/test_isotopes
+
+test-sssr:
+	@echo "=== Building SSSR (Ring Perception) Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_sssr $(TEST_DIR)/test_sssr.c
+	@echo "=== Running SSSR Tests ==="
+	@$(TEST_BUILD)/test_sssr
 
 # ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory
@@ -88,14 +95,14 @@ bench-canon:
 bench-valence:
 	@echo "=== Building Valence Benchmark ==="
 	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_valence $(BENCH_DIR)/benchmark_valence.c
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_valence tests/benchmarks/benchmark_valence.c
 	@echo "=== Running Valence Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_valence
 
 bench-memory:
 	@echo "=== Building Memory Benchmark ==="
 	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_memory $(BENCH_DIR)/benchmark_memory.c
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_memory tests/benchmarks/benchmark_memory.c
 	@echo "=== Running Memory Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_memory
 

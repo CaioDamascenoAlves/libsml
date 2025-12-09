@@ -56,9 +56,9 @@ Este documento sintetiza o estado da arte em parsing de notação SMILES, estrut
 
 ```
 Hierarquia:
-├── Regular (FSA)          ❌ Insuficiente (não trata ramificações)
-├── Context-Free (PDA)     ✅ Adequada (ramificações via pilha)
-├── Context-Sensitive      ⚠️  Anéis (tratados semanticamente)
+├── Regular (FSA)           Insuficiente (não trata ramificações)
+├── Context-Free (PDA)      Adequada (ramificações via pilha)
+├── Context-Sensitive        Anéis (tratados semanticamente)
 └── Recursively Enumerable
 ```
 
@@ -114,9 +114,9 @@ Estado: INICIAL
 
 | Formato | Acesso | Memória | Cache | Mutabilidade | SMILES |
 |---------|--------|---------|-------|--------------|--------|
-| **Adjacency Matrix** | $O(1)$ | $O(V^2)$ | Médio | Alta | ❌ Pobre (grafos esparsos) |
-| **Linked Adj. List** | $O(deg)$ | Médio | Baixo | Alta | ⚠️ Razoável (fácil construir, lento traversar) |
-| **CSR (Flat Arrays)** | $O(deg)$ | $O(V+E)$ | Alto | Baixa | ✅ **Excelente** (ideal para grafos parseados) |
+| **Adjacency Matrix** | $O(1)$ | $O(V^2)$ | Médio | Alta |  Pobre (grafos esparsos) |
+| **Linked Adj. List** | $O(deg)$ | Médio | Baixo | Alta |  Razoável (fácil construir, lento traversar) |
+| **CSR (Flat Arrays)** | $O(deg)$ | $O(V+E)$ | Alto | Baixa |  **Excelente** (ideal para grafos parseados) |
 
 ### Compressed Sparse Row (CSR)
 

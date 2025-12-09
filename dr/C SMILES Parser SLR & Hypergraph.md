@@ -373,7 +373,7 @@ Citations Integrated:
 30. DIY Programming Language \#1: The Shunting Yard Algorithm \- YouTube, acessado em dezembro 8, 2025, [https://www.youtube.com/watch?v=unh6aK8WMwM](https://www.youtube.com/watch?v=unh6aK8WMwM)  
 31. OpenSMILES specification, acessado em dezembro 8, 2025, [http://opensmiles.org/opensmiles.html](http://opensmiles.org/opensmiles.html)  
 32. High Performance Text Parsing Using Finite State Machines (FSM) \- Hackernoon, acessado em dezembro 8, 2025, [https://hackernoon.com/high-performance-text-parsing-using-finite-state-machines-fsm-6d3m33j9](https://hackernoon.com/high-performance-text-parsing-using-finite-state-machines-fsm-6d3m33j9)  
-33. sheredom/json.h: 🗄️ single header json parser for C and C++ \- GitHub, acessado em dezembro 8, 2025, [https://github.com/sheredom/json.h](https://github.com/sheredom/json.h)  
+33. sheredom/json.h:  single header json parser for C and C++ \- GitHub, acessado em dezembro 8, 2025, [https://github.com/sheredom/json.h](https://github.com/sheredom/json.h)  
 34. How to get individual elements from a smiles string · rdkit rdkit · Discussion \#5690 \- GitHub, acessado em dezembro 8, 2025, [https://github.com/rdkit/rdkit/discussions/5690](https://github.com/rdkit/rdkit/discussions/5690)  
 35. Memory leakage when storing molecule objects in an iterable · Issue \#3239 · rdkit/rdkit, acessado em dezembro 8, 2025, [https://github.com/rdkit/rdkit/issues/3239](https://github.com/rdkit/rdkit/issues/3239)  
 36. Adaptive Hybrid Storage Format for Sparse Matrix–Vector Multiplication on Multi-Core SIMD CPUs \- MDPI, acessado em dezembro 8, 2025, [https://www.mdpi.com/2076-3417/12/19/9812](https://www.mdpi.com/2076-3417/12/19/9812)  

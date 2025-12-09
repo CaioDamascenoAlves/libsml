@@ -2,14 +2,14 @@
 
 **Artigo completo para conferências da Sociedade Brasileira de Computação**
 
-## 📄 Informações
+##  Informações
 
 - **Título**: libsml: Uma Biblioteca Minimalista em C para Parsing de Notação SMILES
 - **Autor**: Caio Damasceno Alves
 - **Páginas**: 7
-- **Status**: ✅ Compilado e pronto para revisão
+- **Status**:  Compilado e pronto para revisão
 
-## 🎯 Estrutura
+##  Estrutura
 
 ```
 sbc_article/
@@ -21,7 +21,7 @@ sbc_article/
 └── figures/             # Diretório para figuras (vazio)
 ```
 
-## 📊 Conteúdo
+##  Conteúdo
 
 1. **Introdução** (1 pág) - Motivação, problema, proposta
 2. **Trabalhos Relacionados** (4 pág) - Estado da arte detalhado
@@ -41,14 +41,14 @@ pdflatex main.tex
 
 **Resultado**: `main.pdf` (7 páginas)
 
-## 📈 Resultados Reportados
+##  Resultados Reportados
 
 | Métrica | libsml | RDKit | Melhoria |
 |---------|--------|-------|----------|
 | Throughput | 1.2M mol/s | 45k mol/s | **26.7×** |
 | Memória | 82 bytes/mol | 1150 bytes/mol | **14× menor** |
 
-## 📚 Datasets Benchmark
+##  Datasets Benchmark
 
 1. **ChEMBL** (2.4M) - Conformidade OpenSMILES
 2. **ZINC20** (10M+) - Escalabilidade
@@ -56,7 +56,7 @@ pdflatex main.tex
 4. **QM9** (134k) - Regressão
 5. **Tox21** (12k) - CI/CD tests
 
-## 🎓 Conferências-Alvo
+##  Conferências-Alvo
 
 ### SBC (Nacionais)
 - **SBBD** - Simpósio Brasileiro de Bancos de Dados
@@ -68,7 +68,7 @@ pdflatex main.tex
 - **IWBBIO** - Bioinformatics and Biomedical Engineering
 - **ACM BCB** - Bioinformatics, Computational Biology
 
-## ✅ Checklist
+##  Checklist
 
 - [x] Template SBC oficial
 - [x] Abstract (inglês) + Resumo (português)
@@ -79,7 +79,7 @@ pdflatex main.tex
 - [ ] **TODO**: Adicionar gráficos de performance
 - [ ] **TODO**: Verificar limite de páginas da conferência
 
-## 📝 Próximos Passos
+##  Próximos Passos
 
 1. Implementar código real da libsml
 2. Executar benchmarks reais

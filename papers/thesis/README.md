@@ -2,14 +2,14 @@
 
 **Tese/dissertação completa sobre arquiteturas de parsing molecular de alto desempenho**
 
-## 📄 Informações
+##  Informações
 
 - **Título**: Architectural Foundations for High-Performance Molecular Graph Parsing
 - **Autor**: Caio Damasceno Alves
 - **Páginas**: 26 (em desenvolvimento)
-- **Status**: ✅ Capítulos 1-3 completos
+- **Status**:  Capítulos 1-3 completos
 
-## 🎯 Estrutura
+##  Estrutura
 
 ```
 thesis/
@@ -20,19 +20,19 @@ thesis/
     └── methodology_datasets.tex # Seção de metodologia (datasets)
 ```
 
-## 📚 Capítulos
+##  Capítulos
 
 | # | Título | Status | Páginas |
 |---|--------|--------|---------|
-| 1 | Introdução | ✅ Completo | 4 |
-| 2 | Revisão de Literatura | ✅ Completo | 11 |
-| 3 | Fundamentos Teóricos | ✅ Completo | 3 |
-| 4 | Metodologia | ⏳ Parcial | 2 |
-| 5 | Experimentos e Resultados | 📝 TODO | - |
-| 6 | Conclusão | 📝 TODO | 1 |
-| - | Bibliografia | ✅ Completo | 2 |
+| 1 | Introdução |  Completo | 4 |
+| 2 | Revisão de Literatura |  Completo | 11 |
+| 3 | Fundamentos Teóricos |  Completo | 3 |
+| 4 | Metodologia |  Parcial | 2 |
+| 5 | Experimentos e Resultados |  TODO | - |
+| 6 | Conclusão |  TODO | 1 |
+| - | Bibliografia |  Completo | 2 |
 
-## 🔍 Revisão de Literatura
+##  Revisão de Literatura
 
 Capítulo 2 cobre extensivamente:
 
@@ -84,13 +84,13 @@ pdflatex main.tex
 
 **Resultado**: `main.pdf` (26 páginas, 173KB)
 
-## 📖 Bibliografia
+##  Bibliografia
 
 - **35+ referências** no capítulo de literatura
 - Arquivo central: `../bib/references.bib`
 - Estilo: `plain.bst` (numérico)
 
-## 📝 Próximos Passos
+##  Próximos Passos
 
 ### Capítulo 4 - Metodologia
 - [x] Seção de datasets benchmark
@@ -111,7 +111,7 @@ pdflatex main.tex
 - [ ] Trabalhos futuros
 - [ ] Impacto científico
 
-## 📊 Estatísticas
+##  Estatísticas
 
 - **Palavras**: ~15.000 (estimado)
 - **Referências**: 35+

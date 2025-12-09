@@ -1,8 +1,8 @@
-# 🧪 Test Suite - libsml
+#  Test Suite - libsml
 
 Testes automatizados para validação da biblioteca `libsml`.
 
-## 📋 Metodologia
+##  Metodologia
 
 ### **TDD (Test-Driven Development)**
 Todos os testes seguem o ciclo:
@@ -18,7 +18,7 @@ Testes focam no **domínio da química**:
 
 ---
 
-## 📂 Estrutura
+##  Estrutura
 
 ```
 tests/
@@ -35,7 +35,7 @@ tests/
 
 ---
 
-## 🧪 Test Suites
+##  Test Suites
 
 ### **1. test_main.c** (18 testes)
 **Cobertura**: Parsing básico de SMILES
@@ -75,7 +75,7 @@ gcc -o test_stereo_runner tests/test_stereo.c -I. -Wall -O2
 ./test_stereo_runner
 ```
 
-**Status**: ✅ 5/5 passando
+**Status**:  5/5 passando
 
 ---
 
@@ -96,7 +96,7 @@ gcc -o test_i18n_runner tests/test_i18n.c -I. -Wall -O2
 ./test_i18n_runner
 ```
 
-**Status**: ✅ 11/11 passando
+**Status**:  11/11 passando
 
 ---
 
@@ -131,7 +131,7 @@ gcc -o test_valence_runner tests/test_valence.c -I. -Wall -O2
 ./test_valence_runner
 ```
 
-**Status**: ✅ 21/21 passando
+**Status**:  21/21 passando
 
 **Implementação**:
 - `smiles_validate_valence()` em `include/smiles.h`
@@ -140,7 +140,7 @@ gcc -o test_valence_runner tests/test_valence.c -I. -Wall -O2
 
 ---
 
-## 🚀 Rodando Todos os Testes
+##  Rodando Todos os Testes
 
 ```bash
 make test
@@ -165,7 +165,7 @@ All 11 tests passed!
 Results: 21/26 tests passed (5 skipped)
 ```
 
-**Total**: ✅ **55 testes passando** (18 + 5 + 11 + 21)
+**Total**:  **55 testes passando** (18 + 5 + 11 + 21)
 
 ---
 
@@ -196,7 +196,7 @@ Remove executáveis de teste.
 
 ---
 
-## 📝 Convenções
+##  Convenções
 
 ### **Nomenclatura**
 - `test_*.c` - Test suites
@@ -247,19 +247,19 @@ gcc -fsanitize=undefined -g tests/test_main.c -o test_runner
 
 ---
 
-## 📊 Cobertura
+##  Cobertura
 
 | Suite | Testes | Status | Cobertura |
 |-------|--------|--------|-----------|
-| main | 18 | ✅ | Parsing básico |
-| stereo | 5 | ✅ | Estereoquímica @/@@ |
-| i18n | 11 | ✅ | Multilíngue + a11y |
-| valence | 21 | ✅ | Validação química |
-| **TOTAL** | **55** | ✅ | - |
+| main | 18 |  | Parsing básico |
+| stereo | 5 |  | Estereoquímica @/@@ |
+| i18n | 11 |  | Multilíngue + a11y |
+| valence | 21 |  | Validação química |
+| **TOTAL** | **55** |  | - |
 
 ---
 
-## 🎯 Próximos Testes
+##  Próximos Testes
 
 - [ ] `test_rings.c` - Percepção de anéis (SSSR)
 - [ ] `test_aromaticity.c` - Detecção de aromaticidade
@@ -269,7 +269,7 @@ gcc -fsanitize=undefined -g tests/test_main.c -o test_runner
 
 ---
 
-## 📚 Referências
+##  Referências
 
 - **TDD**: Kent Beck, "Test-Driven Development by Example"
 - **DDD**: Eric Evans, "Domain-Driven Design"

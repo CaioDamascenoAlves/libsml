@@ -92,10 +92,10 @@ sudo cpupower frequency-set -g powersave
 - Gap: 1.66×
 
 **Optimizations Implemented:**
-- ✅ Lookup tables for O(1) character classification
-- ✅ Arena allocation (single malloc per graph)
-- ✅ Morgan ping-pong buffers (6× fewer allocations)
-- ✅ Compiler flags: -O3 -march=native
+-  Lookup tables for O(1) character classification
+-  Arena allocation (single malloc per graph)
+-  Morgan ping-pong buffers (6× fewer allocations)
+-  Compiler flags: -O3 -march=native
 
 **Next Steps on Linux:**
 1. Run stable benchmarks with precise timing

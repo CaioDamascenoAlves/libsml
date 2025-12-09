@@ -7,7 +7,7 @@
 #include <stdlib.h>
 
 #define SMILES_IMPLEMENTATION
-#include "../include/smiles.h"
+#include "../../include/smiles.h"
 
 #define COLOR_GREEN   "\033[0;32m"
 #define COLOR_RED     "\033[0;31m"

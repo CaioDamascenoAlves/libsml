@@ -5,7 +5,7 @@
 
 ---
 
-## ✅ RECÉM CONCLUÍDO: INTERNACIONALIZAÇÃO E ACESSIBILIDADE
+##  RECÉM CONCLUÍDO: INTERNACIONALIZAÇÃO E ACESSIBILIDADE
 
 - [x] **Internacionalização (i18n)**
   - [x] Sistema de erros multilíngue (en, pt-BR, es)
@@ -39,7 +39,7 @@
 
 O parser atual é sintaticamente correto, mas não valida completamente a química da molécula. Esta fase é crítica para garantir que a `libsml` seja confiável em cenários de produção.
 
-- [x] **Validação de Estereoquímica** ✅ COMPLETO
+- [x] **Validação de Estereoquímica**  COMPLETO
   - [x] Implementar parsing de marcadores `@` e `@@` dentro de átomos bracket
   - [x] Adicionar testes para validar configurações quirais
   - [x] Suporte para múltiplos centros quirais
@@ -47,7 +47,7 @@ O parser atual é sintaticamente correto, mas não valida completamente a quími
   - **Arquivo**: `tests/test_stereo.c` com 100% dos testes passando
   - **Commit**: 913e178 (9 de dezembro de 2025)
 
-- [x] **Validação Química (Valência)** ✅ COMPLETO (9 dez 2025)
+- [x] **Validação Química (Valência)**  COMPLETO (9 dez 2025)
   - [x] Implementar tabela de valências padrão para os elementos
   - [x] Verificar a valência de cada átomo após o parsing
   - [x] Função `smiles_validate_valence()` implementada (header-only)
@@ -59,7 +59,7 @@ O parser atual é sintaticamente correto, mas não valida completamente a quími
   - **Commit**: f128b78
   - **Metodologia**: TDD (Red → Green → Refactor) + DDD
 
-- [x] **Parsing de Isótopos** ✅ COMPLETO (9 dez 2025)
+- [x] **Parsing de Isótopos**  COMPLETO (9 dez 2025)
   - [x] Adicionar campo `uint8_t isotope` na estrutura `SmilesAtom`
   - [x] Modificar `parse_bracket_atom_content()` para extrair número de massa
   - [x] Parsing de isótopos simples ([13C], [2H], [15N], [18O])
@@ -78,9 +78,9 @@ O parser atual é sintaticamente correto, mas não valida completamente a quími
   - [ ] Validar valências em compostos aromáticos (depende de SSSR)
   - [ ] Adicionar heurísticas para átomos raros (halogens, metais)
 
-- [x] **Parsing Avançado de Átomos em Colchetes** - ✅ COMPLETO (9 dez 2025)
+- [x] **Parsing Avançado de Átomos em Colchetes** -  COMPLETO (9 dez 2025)
   - [x] Extrair carga formal (e.g., `[NH4+]`).
-  - [x] Extrair número de massa isotópica (e.g., `[13C]`, `[2H]`). ✅ NOVO
+  - [x] Extrair número de massa isotópica (e.g., `[13C]`, `[2H]`).  NOVO
   - [x] Extrair contagem de hidrogênios explícitos (e.g., `[CH4]`).
   - [x] Extrair estereoquímica (e.g., `[C@H]`, `[C@@H]`).
 
@@ -143,11 +143,11 @@ Expandir o alcance e a usabilidade da `libsml`.
 
 ---
 
-## 🎯 PRÓXIMOS PASSOS IMEDIATOS
+##  PRÓXIMOS PASSOS IMEDIATOS
 
 Baseado no estado atual do projeto:
 
-1. **Implementar Validação de Estereoquímica** ⭐ PRIORITÁRIO
+1. **Implementar Validação de Estereoquímica**  PRIORITÁRIO
    - Arquivo: `tests/test_stereo.c` já existe mas testes falham
    - Ação: Implementar parsing de `@` e `@@` no `parser.c`
    - Tempo estimado: 3-4 horas
@@ -192,9 +192,9 @@ Baseado no estado atual do projeto:
 
 ---
 
-## 🎯 PRÓXIMOS PASSOS IMEDIATOS (Atualizado: 9 de dezembro de 2025)
+##  PRÓXIMOS PASSOS IMEDIATOS (Atualizado: 9 de dezembro de 2025)
 
-1. **Validação de Estereoquímica (CIP)** ⭐ RECOMENDADO
+1. **Validação de Estereoquímica (CIP)**  RECOMENDADO
    - Implementar validação das regras Cahn-Ingold-Prelog
    - Detectar centros quirais inválidos (átomos com marcador @ mas sem 4 substituintes distintos)
    - Adicionar testes para moléculas quirais complexas (mais de 2 centros)

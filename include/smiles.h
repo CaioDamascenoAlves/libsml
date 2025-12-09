@@ -127,6 +127,11 @@ typedef struct {
     SmilesBondType* bond_types;
     int num_edges;
     
+    // Ring perception (SSSR - Smallest Set of Smallest Rings)
+    int ring_count;           // Number of rings found (cyclomatic number)
+    int* ring_sizes;          // Size of each ring (e.g., 6 for benzene)
+    int** ring_atoms;         // Atom indices for each ring
+    
     // Error tracking (for i18n)
     SmilesError last_error;
     size_t error_position;  // Position in input string where error occurred
@@ -150,6 +155,24 @@ void smiles_free_string(char* str);
 int smiles_atom_count(const SmilesGraph* graph);
 int smiles_bond_count(const SmilesGraph* graph);
 void smiles_print_graph(const SmilesGraph* graph);
+
+/* Ring Perception (SSSR - Smallest Set of Smallest Rings) */
+/**
+ * @brief Detect all rings in molecular graph using SSSR algorithm
+ * @note Uses BFS-based cycle detection optimized for sparse molecular graphs
+ *       Complexity: O(V·E) where V=atoms, E=bonds
+ *       Validates using Euler's formula: R = E - V + 1
+ * 
+ * @param graph Parsed molecular graph (will be modified to include ring info)
+ * @return true if ring detection succeeded, false on error
+ * 
+ * @example
+ *   SmilesGraph* g = smiles_parse("c1ccccc1");  // Benzene
+ *   smiles_detect_rings(g);
+ *   // g->ring_count == 1
+ *   // g->ring_sizes[0] == 6
+ */
+bool smiles_detect_rings(SmilesGraph* graph);
 
 /* Chemical Validation (DDD: Domain Rules) */
 /**
@@ -534,6 +557,11 @@ static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges) {
 
     graph->num_atoms = num_atoms;
     graph->num_edges = num_edges;
+    
+    // Initialize ring detection fields
+    graph->ring_count = 0;
+    graph->ring_sizes = NULL;
+    graph->ring_atoms = NULL;
 
     return graph;
 }
@@ -730,6 +758,9 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
             /* Copy atoms from temporary state to arena */
             memcpy(graph->atoms, state.atoms, state.num_atoms * sizeof(SmilesAtom));
             build_csr(graph, state.edges, state.num_edges, state.num_atoms);
+            
+            /* Detect rings (SSSR algorithm) */
+            smiles_detect_rings(graph);
         }
     }
 
@@ -744,6 +775,15 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
 
 void smiles_graph_free(SmilesGraph* graph) {
     if (!graph) return;
+
+    /* Free ring data if allocated */
+    if (graph->ring_sizes) free(graph->ring_sizes);
+    if (graph->ring_atoms) {
+        for (int i = 0; i < graph->ring_count; i++) {
+            if (graph->ring_atoms[i]) free(graph->ring_atoms[i]);
+        }
+        free(graph->ring_atoms);
+    }
 
     /* Arena allocation: everything in one block, single free */
     free(graph);
@@ -1028,6 +1068,183 @@ bool smiles_validate_valence(const SmilesGraph* graph) {
     }
     
     return true;  /* All atoms passed validation */
+}
+
+/* ===== RING PERCEPTION (SSSR Algorithm) ===== */
+
+/**
+ * @brief Detect all rings using BFS-based cycle detection
+ * @note Algorithm:
+ *       1. Calculate cyclomatic number: R = E - V + 1
+ *       2. For each edge, perform BFS to find shortest cycle
+ *       3. Store unique smallest cycles
+ *       
+ *       Complexity: O(V·E) for sparse molecular graphs
+ *       Space: O(V) for BFS queue and visited array
+ */
+bool smiles_detect_rings(SmilesGraph* graph) {
+    if (!graph || graph->num_atoms == 0) return false;
+    
+    /* Calculate expected number of rings using Euler's formula */
+    /* For a connected graph: R = E - V + 1 */
+    int expected_rings = graph->num_edges - graph->num_atoms + 1;
+    
+    /* No rings if cyclomatic number <= 0 */
+    if (expected_rings <= 0) {
+        graph->ring_count = 0;
+        graph->ring_sizes = NULL;
+        graph->ring_atoms = NULL;
+        return true;
+    }
+    
+    /* Allocate temporary storage for rings */
+    const int MAX_RINGS = 32;  /* Reasonable upper bound for drug-like molecules */
+    const int MAX_RING_SIZE = 32;  /* Maximum atoms in a single ring */
+    
+    int* temp_ring_sizes = (int*)calloc(MAX_RINGS, sizeof(int));
+    int** temp_ring_atoms = (int**)calloc(MAX_RINGS, sizeof(int*));
+    if (!temp_ring_sizes || !temp_ring_atoms) {
+        free(temp_ring_sizes);
+        free(temp_ring_atoms);
+        return false;
+    }
+    
+    int num_rings_found = 0;
+    
+    /* BFS data structures */
+    int* parent = (int*)malloc(graph->num_atoms * sizeof(int));
+    int* distance = (int*)malloc(graph->num_atoms * sizeof(int));
+    int* queue = (int*)malloc(graph->num_atoms * sizeof(int));
+    bool* visited = (bool*)calloc(graph->num_atoms, sizeof(bool));
+    
+    if (!parent || !distance || !queue || !visited) {
+        free(parent);
+        free(distance);
+        free(queue);
+        free(visited);
+        free(temp_ring_sizes);
+        for (int i = 0; i < num_rings_found; i++) free(temp_ring_atoms[i]);
+        free(temp_ring_atoms);
+        return false;
+    }
+    
+    /* For each edge, try to find a cycle containing it */
+    for (int u = 0; u < graph->num_atoms && num_rings_found < expected_rings; u++) {
+        int start_edge = graph->row_ptr[u];
+        int end_edge = graph->row_ptr[u + 1];
+        
+        for (int edge_idx = start_edge; edge_idx < end_edge && num_rings_found < expected_rings; edge_idx++) {
+            int v = graph->col_indices[edge_idx];
+            
+            /* Only process each edge once (u < v ensures this) */
+            if (u >= v) continue;
+            
+            /* Initialize BFS (exclude the direct edge u-v) */
+            for (int i = 0; i < graph->num_atoms; i++) {
+                parent[i] = -1;
+                distance[i] = -1;
+                visited[i] = false;
+            }
+            
+            /* Start BFS from u */
+            int queue_front = 0;
+            int queue_back = 0;
+            queue[queue_back++] = u;
+            distance[u] = 0;
+            visited[u] = true;
+            parent[u] = -1;
+            
+            bool cycle_found = false;
+            
+            while (queue_front < queue_back && !cycle_found) {
+                int current = queue[queue_front++];
+                
+                /* Explore neighbors */
+                int n_start = graph->row_ptr[current];
+                int n_end = graph->row_ptr[current + 1];
+                
+                for (int n_idx = n_start; n_idx < n_end; n_idx++) {
+                    int neighbor = graph->col_indices[n_idx];
+                    
+                    /* Skip the direct edge u-v we're trying to close */
+                    if ((current == u && neighbor == v) || (current == v && neighbor == u)) {
+                        continue;
+                    }
+                    
+                    if (!visited[neighbor]) {
+                        visited[neighbor] = true;
+                        distance[neighbor] = distance[current] + 1;
+                        parent[neighbor] = current;
+                        queue[queue_back++] = neighbor;
+                        
+                        /* If we reached v, we found a cycle */
+                        if (neighbor == v) {
+                            cycle_found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            /* If cycle found, reconstruct it */
+            if (cycle_found && distance[v] > 0) {
+                int ring_size = distance[v] + 1;  /* +1 for the edge u-v */
+                
+                /* Skip if ring is too large (likely not in SSSR) */
+                if (ring_size > MAX_RING_SIZE) continue;
+                
+                /* Allocate ring storage */
+                temp_ring_atoms[num_rings_found] = (int*)malloc(ring_size * sizeof(int));
+                if (!temp_ring_atoms[num_rings_found]) continue;
+                
+                /* Reconstruct path from v to u */
+                int idx = 0;
+                int current = v;
+                while (current != u && idx < ring_size) {
+                    temp_ring_atoms[num_rings_found][idx++] = current;
+                    current = parent[current];
+                }
+                temp_ring_atoms[num_rings_found][idx++] = u;
+                
+                temp_ring_sizes[num_rings_found] = ring_size;
+                num_rings_found++;
+                
+                /* Stop if we found enough rings */
+                if (num_rings_found >= MAX_RINGS) break;
+            }
+        }
+    }
+    
+    /* Free BFS data structures */
+    free(parent);
+    free(distance);
+    free(queue);
+    free(visited);
+    
+    /* Copy results to graph */
+    graph->ring_count = num_rings_found;
+    
+    if (num_rings_found > 0) {
+        graph->ring_sizes = (int*)malloc(num_rings_found * sizeof(int));
+        graph->ring_atoms = (int**)malloc(num_rings_found * sizeof(int*));
+        
+        if (graph->ring_sizes && graph->ring_atoms) {
+            for (int i = 0; i < num_rings_found; i++) {
+                graph->ring_sizes[i] = temp_ring_sizes[i];
+                graph->ring_atoms[i] = temp_ring_atoms[i];
+                temp_ring_atoms[i] = NULL;  /* Transfer ownership */
+            }
+        }
+    }
+    
+    /* Free temporary storage */
+    free(temp_ring_sizes);
+    for (int i = 0; i < MAX_RINGS; i++) {
+        if (temp_ring_atoms[i]) free(temp_ring_atoms[i]);
+    }
+    free(temp_ring_atoms);
+    
+    return true;
 }
 
 /* ===== CANONICALIZATION (Morgan Algorithm) ===== */

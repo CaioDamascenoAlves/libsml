@@ -189,4 +189,4 @@ MIT License - see [LICENSE](https://github.com/CaioDamascenoAlves/libsml/blob/ma
 
 ---
 
-**Made with focus on performance, accessibility, and education** 🚀
+**Made with focus on performance, accessibility, and education** 

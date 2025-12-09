@@ -2,7 +2,7 @@
 
 Este diretório contém todos os documentos acadêmicos do projeto libsml.
 
-## 📁 Estrutura
+##  Estrutura
 
 ```
 papers/
@@ -34,33 +34,33 @@ papers/
 └── COMPILE.md            # Instruções de compilação
 ```
 
-## 🎯 Arquivos Principais
+##  Arquivos Principais
 
 | Arquivo | Descrição | Status |
 |---------|-----------|--------|
-| `sbc_article/main.pdf` | Artigo SBC (7 páginas) | ✅ Compilado |
-| `thesis/main.pdf` | Tese completa (26 páginas) | ✅ Compilado |
-| `bib/references.bib` | Bibliografia centralizada | ✅ 43 refs |
+| `sbc_article/main.pdf` | Artigo SBC (7 páginas) |  Compilado |
+| `thesis/main.pdf` | Tese completa (26 páginas) |  Compilado |
+| `bib/references.bib` | Bibliografia centralizada |  43 refs |
 
-## 📝 Documentos
+##  Documentos
 
 ### 1. Artigo SBC (`sbc_article/`)
 - **Título**: libsml: Uma Biblioteca Minimalista em C para Parsing de Notação SMILES
 - **Páginas**: 7
 - **Conferências-alvo**: SBBD, SBAC-PAD, WSCAD
-- **Status**: ✅ Pronto para revisão
+- **Status**:  Pronto para revisão
 
 ### 2. Tese (`thesis/`)
 - **Título**: Architectural Foundations for High-Performance Molecular Graph Parsing
 - **Páginas**: 26 (com literature review completo)
-- **Status**: ✅ Em desenvolvimento
+- **Status**:  Em desenvolvimento
 - **Capítulos**:
-  - ✅ Introdução
-  - ✅ Literatura (34 páginas standalone)
-  - ✅ Fundamentos Teóricos
-  - ⏳ Metodologia (parcial)
-  - ⏳ Experimentos
-  - ⏳ Conclusão
+  -  Introdução
+  -  Literatura (34 páginas standalone)
+  -  Fundamentos Teóricos
+  -  Metodologia (parcial)
+  -  Experimentos
+  -  Conclusão
 
 ## 🔨 Compilação
 
@@ -84,7 +84,7 @@ pdflatex main.tex
 
 **Nota**: Arquivos temporários (`.aux`, `.log`, `.bbl`, etc.) são automaticamente movidos para `build/` após compilação.
 
-## 📚 Bibliografia
+##  Bibliografia
 
 Arquivo único compartilhado: `bib/references.bib`
 
@@ -120,7 +120,7 @@ cd ../thesis
 pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
 ```
 
-## 📊 Estatísticas
+##  Estatísticas
 
 | Documento | Páginas | Refs | Tamanho |
 |-----------|---------|------|---------|
@@ -128,7 +128,7 @@ pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
 | Tese | 26 | 35+ | 173 KB |
 | **Total** | **33** | **43** | **316 KB** |
 
-## 🎓 Próximos Passos
+##  Próximos Passos
 
 ### Artigo SBC
 1. [ ] Revisar gramática/ortografia
@@ -143,7 +143,7 @@ pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
 4. [ ] Escrever Conclusão
 5. [ ] Revisão final
 
-## 📋 Checklist de Qualidade
+##  Checklist de Qualidade
 
 - [x] Bibliografia centralizada em `bib/`
 - [x] Template SBC incluído em `sbc_article/`

@@ -586,18 +586,27 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
             const char* bracket_content = token.start + 1;
             size_t bracket_length = token.length - 2; // Remove [ and ]
 
-            if (!parse_bracket_atom_content(bracket_content, bracket_length, &atom_type, &charge, &h_count)) {
+            SmilesStereo stereo = SMILES_STEREO_NONE;
+            if (!parse_bracket_atom_content(bracket_content, bracket_length, &atom_type, &charge, &h_count, &stereo)) {
                 error = true;
                 break;
             }
             atom_idx = add_atom(&state, atom_type);
             state.atoms[atom_idx].charge = charge;
             state.atoms[atom_idx].hydrogen_count = h_count;
+            // Stereochemistry from bracket takes priority over pending stereo
+            if (stereo != SMILES_STEREO_NONE) {
+                state.atoms[atom_idx].stereochemistry = stereo;
+                pending_stereo = SMILES_STEREO_NONE; // Clear pending if bracket has stereo
+            }
         }
 
 
         if (atom_idx != -1) { // If an atom was successfully added
-            state.atoms[atom_idx].stereochemistry = pending_stereo;
+            // Only apply pending_stereo if atom doesn't already have stereochemistry
+            if (state.atoms[atom_idx].stereochemistry == SMILES_STEREO_NONE) {
+                state.atoms[atom_idx].stereochemistry = pending_stereo;
+            }
             pending_stereo = SMILES_STEREO_NONE; /* Reset */
 
             /* Connect to previous atom */

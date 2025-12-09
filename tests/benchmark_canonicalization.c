@@ -32,6 +32,12 @@ void run_benchmark(const char* filename, CanonBenchmarkResults* results) {
     char line[MAX_LINE_LENGTH];
     memset(results, 0, sizeof(CanonBenchmarkResults));
 
+    // Skip header line
+    if (fgets(line, sizeof(line), file) == NULL) {
+        fclose(file);
+        return; // Empty file
+    }
+
     clock_t start = clock();
 
     while (fgets(line, sizeof(line), file)) {
@@ -42,8 +48,16 @@ void run_benchmark(const char* filename, CanonBenchmarkResults* results) {
 
         results->total++;
 
+        /* Extract SMILES string from CSV line (it's the last column) */
+        char* smiles = strrchr(line, ',');
+        if (smiles) {
+            smiles++; // Move past the comma
+        } else {
+            smiles = line; // Assume it's a plain SMILES file if no comma
+        }
+
         /* Canonicalize SMILES (this calls Morgan algorithm) */
-        char* canonical = smiles_canonicalize(line);
+        char* canonical = smiles_canonicalize(smiles);
         if (canonical) {
             results->success++;
             smiles_free_string(canonical);

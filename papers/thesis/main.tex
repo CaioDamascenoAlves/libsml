@@ -163,15 +163,13 @@ A complexidade é $O(n)$ linear no tamanho da entrada.
 \begin{itemize}
     \item \textbf{Hardware}: AMD Ryzen 9 5900X, 32GB RAM
     \item \textbf{OS}: Linux Ubuntu 24.04 LTS
-    \item \textbf{Compilador}: GCC 13.2 com flags \texttt{-O3 -march=native}
+    \item \textbf{Compilador}: GCC 13.3.0 com flags \texttt{-O3 -march=native}
 \end{itemize}
 
 \subsection{Datasets}
 
 \begin{itemize}
-    \item \textbf{ChEMBL Subset}: 10,000 moléculas drug-like
-    \item \textbf{Zinc15}: 100,000 compostos comerciais
-    \item \textbf{Synthetic}: Moléculas geradas para casos extremos
+    \item \textbf{Tox21}: Dataset com 7.831 moléculas, usado para validação de performance e robustez. Contém estruturas diversas, incluindo compostos com estereoquímica complexa, átomos carregados e heterociclos.
 \end{itemize}
 
 \section{Benchmarks}

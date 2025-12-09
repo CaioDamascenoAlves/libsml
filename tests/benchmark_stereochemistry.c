@@ -57,6 +57,12 @@ void run_benchmark(const char* filename, StereoBenchmarkResults* results) {
     char line[MAX_LINE_LENGTH];
     memset(results, 0, sizeof(StereoBenchmarkResults));
 
+    // Skip header line
+    if (fgets(line, sizeof(line), file) == NULL) {
+        fclose(file);
+        return; // Empty file
+    }
+
     clock_t start = clock();
 
     while (fgets(line, sizeof(line), file)) {
@@ -67,11 +73,19 @@ void run_benchmark(const char* filename, StereoBenchmarkResults* results) {
 
         results->total++;
 
+        /* Extract SMILES string from CSV line (it's the last column) */
+        char* smiles = strrchr(line, ',');
+        if (smiles) {
+            smiles++; // Move past the comma
+        } else {
+            smiles = line; // Assume it's a plain SMILES file if no comma
+        }
+
         /* Analyze stereochemistry markers */
-        analyze_stereochemistry(line, results);
+        analyze_stereochemistry(smiles, results);
 
         /* Try to parse */
-        SmilesGraph* graph = smiles_parse(line);
+        SmilesGraph* graph = smiles_parse(smiles);
         if (graph && graph->num_atoms > 0) {
             results->success++;
             smiles_graph_free(graph);
@@ -137,7 +151,7 @@ int main() {
     printf("Testing SMILES parser with chiral molecules (@, @@)\n\n");
 
     StereoBenchmarkResults results = {0};
-    run_benchmark("datasets/tox21_stereochemistry.csv", &results);
+    run_benchmark("libsml-git/tests/datasets/tox21_stereochemistry.csv", &results);
     print_results(&results);
 
     return 0;

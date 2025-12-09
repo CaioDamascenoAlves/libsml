@@ -5,6 +5,13 @@
 *.exe
 *.out
 build/
+test_runner
+tests/benchmark_*
+
+# Python
+.venv/
+__pycache__/
+*.pyc
 
 # LaTeX
 *.aux

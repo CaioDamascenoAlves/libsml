@@ -35,6 +35,12 @@ void run_benchmark(const char* filename, BenchmarkResults* results) {
     results->success = 0;
     results->failed = 0;
 
+    // Skip header line
+    if (fgets(line, sizeof(line), file) == NULL) {
+        fclose(file);
+        return; // Empty file
+    }
+
     clock_t start = clock();
 
     while (fgets(line, sizeof(line), file)) {
@@ -45,8 +51,16 @@ void run_benchmark(const char* filename, BenchmarkResults* results) {
 
         results->total++;
 
+        /* Extract SMILES string from CSV line (it's the last column) */
+        char* smiles = strrchr(line, ',');
+        if (smiles) {
+            smiles++; // Move past the comma
+        } else {
+            smiles = line; // Assume it's a plain SMILES file if no comma
+        }
+
         /* Try to parse */
-        SmilesGraph* graph = smiles_parse(line);
+        SmilesGraph* graph = smiles_parse(smiles);
         if (graph && graph->num_atoms > 0) {
             results->success++;
             smiles_graph_free(graph);

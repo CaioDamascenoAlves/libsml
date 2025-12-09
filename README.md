@@ -15,6 +15,8 @@ Uma biblioteca C99 minimalista, header-only e de alta performance para parsing d
 - **Performance Extrema**: Throughput de parsing superior a 1.3 milhão de moléculas por segundo.
 - **Footprint Mínimo**: Design com foco em eficiência de memória (arena allocation).
 - **Escopo Restrito**: Foco em parsing puro para máxima velocidade.
+- **Multilíngue**: Mensagens de erro em Inglês, Português e Espanhol.
+- **Acessível**: Descrições semânticas para leitores de tela.
 
 ## Performance
 
@@ -50,9 +52,61 @@ int main() {
         smiles_free_string(canonical_smiles);
     }
     
+    // Exemplo 3: Internacionalização (i18n)
+    SmilesError err = SMILES_ERR_VALENCE_EXCEEDED;
+    printf("EN: %s\n", smiles_strerror(err, "en"));
+    printf("PT: %s\n", smiles_strerror(err, "pt-BR"));
+    printf("ES: %s\n", smiles_strerror(err, "es"));
+    
+    // Exemplo 4: Acessibilidade (descrições semânticas)
+    graph = smiles_parse("c1ccccc1"); // Benzeno
+    if (graph) {
+        char* desc = smiles_describe_structure(graph, "pt-BR");
+        printf("Descrição: %s\n", desc);
+        // Output: "Molécula com 6 átomos: 6 carbonos. Contém 1 anel"
+        smiles_free_string(desc);
+        smiles_graph_free(graph);
+    }
+    
     return 0;
 }
 ```
+
+## Acessibilidade e Internacionalização
+
+A `libsml` é a primeira biblioteca de quimioinformática projetada com acessibilidade e inclusão como prioridades:
+
+### Suporte Multilíngue
+
+Mensagens de erro e descrições estão disponíveis em três idiomas:
+
+```c
+// Mensagens de erro localizadas
+const char* msg_en = smiles_strerror(error_code, "en");      // English
+const char* msg_pt = smiles_strerror(error_code, "pt-BR");   // Português
+const char* msg_es = smiles_strerror(error_code, "es");      // Español
+```
+
+### Descrições Semânticas para Leitores de Tela
+
+Em vez de ouvir "c um c c c c c um", cientistas com deficiência visual podem agora entender estruturas moleculares:
+
+```c
+// Benzeno (c1ccccc1)
+char* desc = smiles_describe_structure(graph, "pt-BR");
+// Output: "Molécula com 6 átomos: 6 carbonos. Contém 1 anel"
+
+// Etanol (CCO)
+desc = smiles_describe_structure(graph, "en");
+// Output: "Molecule with 3 atoms: 2 carbons, 1 oxygen. Linear chain"
+```
+
+**Benefícios:**
+- **Educação**: Pode ser usado em escolas brasileiras com mensagens em português
+- **Democratização**: Acessível para América Latina e países lusófonos
+- **Inclusão**: Primeira biblioteca química acessível para pessoas com deficiência visual
+
+Veja `examples/example_i18n_a11y.c` para demonstração completa.
 
 ## Instalação
 

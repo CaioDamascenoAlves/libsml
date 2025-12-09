@@ -114,6 +114,7 @@ typedef struct {
     int charge;
     int hydrogen_count;
     SmilesStereo stereochemistry;
+    uint8_t isotope;  /* 0 = no isotope (natural abundance), e.g. 13 for [13C], 2 for [2H] */
 } SmilesAtom;
 
 typedef struct {
@@ -396,21 +397,34 @@ static int add_atom(ParserState* state, SmilesAtomType type) {
     state->atoms[state->num_atoms].charge = 0;
     state->atoms[state->num_atoms].hydrogen_count = 0;
     state->atoms[state->num_atoms].stereochemistry = SMILES_STEREO_NONE;
+    state->atoms[state->num_atoms].isotope = 0;  /* No isotope by default */
     state->current_valence[state->num_atoms] = 0;
     return state->num_atoms++;
 }
 
 // Helper function to parse content within brackets like [NH4+]
-static bool parse_bracket_atom_content(const char* content, size_t length, SmilesAtomType* out_type, int* out_charge, int* out_h_count, SmilesStereo* out_stereo) {
+static bool parse_bracket_atom_content(const char* content, size_t length, SmilesAtomType* out_type, int* out_charge, int* out_h_count, SmilesStereo* out_stereo, uint8_t* out_isotope) {
     *out_type = SMILES_ATOM_UNKNOWN;
     *out_charge = 0;
     *out_h_count = 0;
     *out_stereo = SMILES_STEREO_NONE;
+    *out_isotope = 0;  /* 0 = no isotope (natural abundance) */
 
     const char* ptr = content;
     const char* end = content + length;
 
-    // 1. Parse atomic symbol (e.g., N in NH4+)
+    // 1. Parse isotope (e.g., 13 in [13C], 2 in [2H])
+    // Isotope is optional numeric prefix before atomic symbol
+    if (ptr < end && isdigit(*ptr)) {
+        int isotope_num = 0;
+        while (ptr < end && isdigit(*ptr)) {
+            isotope_num = isotope_num * 10 + (*ptr - '0');
+            ptr++;
+        }
+        *out_isotope = (uint8_t)isotope_num;
+    }
+
+    // 2. Parse atomic symbol (e.g., N in NH4+, C in [13C])
     // Can be 1 or 2 characters. First char uppercase. Second char lowercase.
     if (ptr < end && isupper(*ptr)) {
         char atom_chars[3] = {0};
@@ -428,16 +442,17 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         else if (strcmp(atom_chars, "O") == 0) *out_type = SMILES_ATOM_O;
         else if (strcmp(atom_chars, "S") == 0) *out_type = SMILES_ATOM_S;
         else if (strcmp(atom_chars, "P") == 0) *out_type = SMILES_ATOM_P;
-        else if (strcmp(atom_chars, "F") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Placeholder
-        else if (strcmp(atom_chars, "Cl") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Placeholder
-        else if (strcmp(atom_chars, "Br") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Placeholder
+        else if (strcmp(atom_chars, "H") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Hydrogen
+        else if (strcmp(atom_chars, "F") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Fluorine
+        else if (strcmp(atom_chars, "Cl") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Chlorine
+        else if (strcmp(atom_chars, "Br") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Bromine
         // Add more atoms as needed
         else return false; // Unknown atom type
     } else {
         return false; // Expected atomic symbol
     }
 
-    // 2. Parse stereochemistry
+    // 3. Parse stereochemistry
     if (ptr < end && *ptr == '@') {
         ptr++;
         if (ptr < end && *ptr == '@') {
@@ -448,7 +463,7 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         }
     }
 
-    // 3. Parse hydrogen count (e.g., H4)
+    // 4. Parse hydrogen count (e.g., H4)
     if (ptr < end && *ptr == 'H') {
         ptr++;
         if (ptr < end && isdigit(*ptr)) {
@@ -459,7 +474,7 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         }
     }
 
-    // 4. Parse charge (e.g., + or +1 or ++ or -)
+    // 5. Parse charge (e.g., + or +1 or ++ or -)
     if (ptr < end && (*ptr == '+' || *ptr == '-')) {
         char initial_charge_char = *ptr;
         int sign = (initial_charge_char == '+') ? 1 : -1;
@@ -602,13 +617,15 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
             size_t bracket_length = token.length - 2; // Remove [ and ]
 
             SmilesStereo stereo = SMILES_STEREO_NONE;
-            if (!parse_bracket_atom_content(bracket_content, bracket_length, &atom_type, &charge, &h_count, &stereo)) {
+            uint8_t isotope = 0;
+            if (!parse_bracket_atom_content(bracket_content, bracket_length, &atom_type, &charge, &h_count, &stereo, &isotope)) {
                 error = true;
                 break;
             }
             atom_idx = add_atom(&state, atom_type);
             state.atoms[atom_idx].charge = charge;
             state.atoms[atom_idx].hydrogen_count = h_count;
+            state.atoms[atom_idx].isotope = isotope;
             // Stereochemistry from bracket takes priority over pending stereo
             if (stereo != SMILES_STEREO_NONE) {
                 state.atoms[atom_idx].stereochemistry = stereo;

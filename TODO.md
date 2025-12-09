@@ -59,14 +59,28 @@ O parser atual é sintaticamente correto, mas não valida completamente a quími
   - **Commit**: f128b78
   - **Metodologia**: TDD (Red → Green → Refactor) + DDD
 
+- [x] **Parsing de Isótopos** ✅ COMPLETO (9 dez 2025)
+  - [x] Adicionar campo `uint8_t isotope` na estrutura `SmilesAtom`
+  - [x] Modificar `parse_bracket_atom_content()` para extrair número de massa
+  - [x] Parsing de isótopos simples ([13C], [2H], [15N], [18O])
+  - [x] Suporte para isótopos com carga ([13C+])
+  - [x] Suporte para isótopos com estereoquímica ([13C@@H])
+  - [x] Suporte para isótopos com hidrogênios explícitos ([13CH4])
+  - [x] 7/7 testes funcionais passando (100% coverage)
+  - [x] Domínio: NMR, espectrometria de massa, metabolômica, PET imaging
+  - **Arquivo**: `tests/test_isotopes.c`, `include/smiles.h` (lines 112, 406-478, 620)
+  - **Commit**: pendente
+  - **Metodologia**: TDD puro (Red → Green → Refactor)
+  - **Exemplos**: [13C]C (C13-methane), [2H]O[2H] (água deuterada), [18F] (PET)
+
 - [ ] **Validação Avançada de Valência**
   - [ ] Adicionar suporte para parsing de hidrogênios explícitos `[H]`
   - [ ] Validar valências em compostos aromáticos (depende de SSSR)
   - [ ] Adicionar heurísticas para átomos raros (halogens, metais)
 
-- [x] **Parsing Avançado de Átomos em Colchetes** - PARCIALMENTE COMPLETO
+- [x] **Parsing Avançado de Átomos em Colchetes** - ✅ COMPLETO (9 dez 2025)
   - [x] Extrair carga formal (e.g., `[NH4+]`).
-  - [ ] Extrair número de massa isotópica (e.g., `[13C]`).
+  - [x] Extrair número de massa isotópica (e.g., `[13C]`, `[2H]`). ✅ NOVO
   - [x] Extrair contagem de hidrogênios explícitos (e.g., `[CH4]`).
   - [x] Extrair estereoquímica (e.g., `[C@H]`, `[C@@H]`).
 

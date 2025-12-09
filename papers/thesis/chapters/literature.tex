@@ -32,23 +32,17 @@ Um parser recursive descent cria mapeamento direto entre regras gramaticais e fu
 
 O algoritmo Shunting Yard de Dijkstra \cite{dijkstra1961shunting}, originalmente projetado para expressões matemáticas, mapeia-se notavelmente bem para SMILES. Átomos funcionam como operandos e ligações como operadores, usando duas pilhas para conversão em sequência postfix-like de operações de grafo em passo linear $O(N)$. A implementação iterativa elimina recursão.
 
-Antes do parsing gramatical, bytes ASCII brutos devem ser tokenizados. A especificação OpenSMILES inclui tokens multi-caractere como \texttt{Cl} (Cloro), \texttt{[NH4+]} (Amônio entre colchetes) e \texttt{\%12} (número de anel de dois dígitos).
-
-\subsubsection{Autômatos Finitos Determinísticos}
-
-A forma mais eficiente de implementar um tokenizer em C é via Autômato Finito Determinístico (DFA) escrito manualmente. Diferentemente de Autômatos Finitos Não-Determinísticos (NFA) ou regex engines que podem fazer backtracking, um DFA transiciona para novo estado a cada caractere de entrada, garantindo processamento $O(1)$ por caractere.
+Antes do parsing gramatical, bytes ASCII brutos devem ser tokenizados. A especificação OpenSMILES inclui tokens multi-caractere como \texttt{Cl} (Cloro), \texttt{[NH4+]} (Amônio entre colchetes) e \texttt{\%12} (número de anel de dois dígitos). A forma mais eficiente de implementar um tokenizer em C é via Autômato Finito Determinístico (DFA) escrito manualmente. Diferentemente de Autômatos Finitos Não-Determinísticos (NFA) ou regex engines que podem fazer backtracking, um DFA transiciona para novo estado a cada caractere de entrada, garantindo processamento $O(1)$ por caractere.
 
 \textbf{Design Zero-Copy}: Insight crítico para performance é evitar cópia de substrings. O tokenizer não deve alocar memória para string \texttt{"Cl"}. Em vez disso, retorna enum (\texttt{ELEM\_Cl}) ou view leve (ponteiro + comprimento) para string original \cite{stb2024}.
 
 \section{Ecossistema de Software Existente}
 
+O panorama atual de bibliotecas para quimioinformática é dominado por soluções em C++ com dependências complexas, impondo barreiras significativas para deployment em ambientes restritos e para integração em pipelines de alto desempenho.
+
 \subsection{RDKit: O Padrão Industrial}
 
-\subsubsection{Arquitetura}
-
-RDKit \cite{rdkit2024} é implementado em C++14/17, dependendo fortemente de Boost, CMake e Eigen. A arquitetura emprega modelo de grafo orientado a objetos onde \texttt{Atom} e \texttt{Bond} são classes.
-
-\subsubsection{Limitações}
+RDKit \cite{rdkit2024} é implementado em C++14/17, dependendo fortemente de Boost, CMake e Eigen. A arquitetura emprega modelo de grafo orientado a objetos onde \texttt{Atom} e \texttt{Bond} são classes. As principais limitações desta abordagem incluem:
 
 \begin{enumerate}
     \item \textbf{Complexidade de Dependências}: Cadeia de dependências exclui uso em ambientes restritos (embedded, kernel drivers, FFI leves)
@@ -69,11 +63,7 @@ OpenBabel \cite{openbabel2011} oferece versatilidade excepcional para conversão
 
 \subsection{Soluções Emergentes}
 
-\subsubsection{ChemCore (Rust)}
-
-Implementação em Rust usando princípios Data-Oriented demonstrou speedups de $4\times$ sobre RDKit para tarefas de parsing \cite{rappoport2020chemcore}.
-
-\subsubsection{Demanda por Bibliotecas stb-style}
+Implementações em Rust como ChemCore usando princípios Data-Oriented demonstraram speedups de $4\times$ sobre RDKit para tarefas de parsing \cite{rappoport2020chemcore}, indicando que decisões arquiteturais impactam significativamente o desempenho.
 
 Literatura indica demanda crescente por bibliotecas single-header, domínio público, C puro \cite{stb2024}. Tal biblioteca para SMILES democratizaria acesso a parsing robusto, viabilizando:
 
@@ -84,6 +74,8 @@ Literatura indica demanda crescente por bibliotecas single-header, domínio púb
 \end{itemize}
 
 \section{Engenharia de Estruturas de Dados}
+
+A escolha de estruturas de dados para representação molecular impacta diretamente a eficiência computacional. Grafos moleculares possuem características únicas que permitem otimizações específicas não aplicáveis a grafos gerais.
 
 \subsection{Características de Grafos Moleculares}
 
@@ -98,17 +90,11 @@ Grafos moleculares distinguem-se de redes sociais ou web:
 
 \subsection{Limitações de Modelos Orientados a Objetos}
 
-\subsubsection{Fragmentação de Heap}
-
 Toolkits tradicionais criam novo objeto para cada átomo via \texttt{new}/\texttt{malloc}. Para base de dados de 10 milhões de moléculas, resultam centenas de milhões de pequenas alocações, causando fragmentação severa de heap.
 
-\subsubsection{Pointer Chasing}
-
-Em estrutura linkada (\texttt{Atom} $\rightarrow$ \texttt{Bond} $\rightarrow$ \texttt{Atom}), atravessar o grafo requer CPU perseguir ponteiros para endereços aleatórios de memória. CPUs modernas são significativamente mais rápidas processando dados contíguos que buscando da memória principal.
+Em estrutura linkada (\texttt{Atom} $\rightarrow$ \texttt{Bond} $\rightarrow$ \texttt{Atom}), atravessar o grafo requer CPU perseguir ponteiros para endereços aleatórios de memória (pointer chasing). CPUs modernas são significativamente mais rápidas processando dados contíguos que buscando da memória principal.
 
 \subsection{Data-Oriented Design em C}
-
-\subsubsection{Compressed Sparse Row (CSR)}
 
 Formato CSR, emprestado de álgebra linear de alto desempenho \cite{bulucc2009sparse}, é altamente recomendado para grafos estáticos. Consiste em dois arrays primários:
 
@@ -125,9 +111,7 @@ Formato CSR, emprestado de álgebra linear de alto desempenho \cite{bulucc2009sp
     \item[Alocação Única] Toda conectividade do grafo em único \texttt{malloc}, reduzindo overhead de chamadas de sistema
 \end{description}
 
-\subsubsection{Structure of Arrays (SoA)}
-
-Abordagem SoA separa dados "quentes" (topologia) de "frios" (propriedades), permitindo algoritmos que necessitam apenas topologia (ex.: busca de anéis) executar sem poluir cache com números atômicos ou cargas.
+Abordagem Structure of Arrays (SoA) separa dados "quentes" (topologia) de "frios" (propriedades), permitindo algoritmos que necessitam apenas topologia (ex.: busca de anéis) executar sem poluir cache com números atômicos ou cargas.
 
 \textbf{Estrutura Proposta em C:}
 
@@ -154,56 +138,35 @@ typedef struct {
 
 \subsection{Estratégias de Gerenciamento de Memória}
 
-\subsubsection{Arena Allocation}
-
 Para evitar overhead de \texttt{malloc}/\texttt{free} para cada pequena string parseada, biblioteca deve suportar \textbf{Arena Allocation}. Usuário fornece bloco grande de memória, parser incrementa ponteiro para alocar átomos/ligações. Cleanup torna-se $O(1)$ (apenas resetar ponteiro), mantém dados contíguos.
-
-\subsubsection{Stack vs Heap}
 
 Para moléculas pequenas (< 50 átomos drug-like), parser poderia teoricamente operar inteiramente na stack usando buffers de tamanho fixo, eliminando completamente alocação heap. API deveria permitir usuário fornecer próprios buffers, viabilizando modo "no-malloc" crítico para sistemas embarcados safety-critical.
 
 \section{Algoritmos de Quimioinformática}
 
+A implementação correta de algoritmos de quimioinformática é essencial para validar estruturas moleculares parseadas. Esta seção aborda algoritmos críticos para percepção de anéis, detecção de aromaticidade e canonicalização de strings SMILES.
+
 \subsection{Percepção de Anéis}
 
-\subsubsection{Smallest Set of Smallest Rings (SSSR)}
-
-Requisito padrão é SSSR, uma Base de Ciclo Mínima (MCB) do grafo \cite{berger2017cyclic}. Enquanto algoritmos MCB gerais como Horton ou de Pina são $O(V^3)$, grafos moleculares esparsos e planares permitem abordagem BFS mais simples e otimizada.
+Requisito padrão é SSSR (Smallest Set of Smallest Rings), uma Base de Ciclo Mínima (MCB) do grafo \cite{berger2017cyclic}. Enquanto algoritmos MCB gerais como Horton ou de Pina são $O(V^3)$, grafos moleculares esparsos e planares permitem abordagem BFS mais simples e otimizada.
 
 \textbf{Implementação:} Para cada átomo, executar BFS. Se BFS encontra átomo visitado (não parent imediato), ciclo é encontrado. Reter apenas ciclos primitivos (não decomponíveis em ciclos menores).
 
 \textbf{Verificação de Euler:} Checagem rápida para número de anéis (número ciclomático) é $R = E - V + 1$ (para componente conexo único), servindo como validação para parser.
 
-\subsubsection{Complexidade}
-
-Para grafos moleculares típicos:
-\begin{itemize}
-    \item \textbf{Sparse graphs}: $E \approx V$ (estruturas orgânicas drug-like)
-    \item \textbf{BFS por átomo}: $O(V + E)$ por átomo
-    \item \textbf{Complexidade total}: $O(V \cdot E)$, aceitável para moléculas < 100 átomos
-\end{itemize}
+Para grafos moleculares típicos, com $E \approx V$ (estruturas orgânicas drug-like) e BFS por átomo sendo $O(V + E)$ por átomo, a complexidade total é $O(V \cdot E)$, aceitável para moléculas < 100 átomos.
 
 \subsection{Detecção de Aromaticidade}
 
 String SMILES bruta como \texttt{c1ccccc1} (benzeno) possui ligações "aromáticas". Para realizar cálculos (ex.: campos de força), frequentemente necessitam ser "kekulizadas" (atribuir ligações alternadas duplas/simples), ou conversamente, estrutura \texttt{C1=CC=CC=C1} precisa ser reconhecida como aromática.
 
-\subsubsection{Algoritmo}
-
-\begin{enumerate}
-    \item Identificar todos os anéis SSSR
-    \item Para cada anel, verificar planaridade e contagem de elétrons
-    \item \textbf{Regra de Hückel}: Anel é aromático se contém $4n + 2$ elétrons $\pi$ \cite{balaban1976chemical}
-\end{enumerate}
+O processo envolve: (1) Identificar todos os anéis SSSR; (2) Para cada anel, verificar planaridade e contagem de elétrons; (3) Aplicar a \textbf{Regra de Hückel}: Anel é aromático se contém $4n + 2$ elétrons $\pi$ \cite{balaban1976chemical}.
 
 \textbf{Desafio:} Determinar contribuição de elétrons $\pi$ requer tabela de lookup. Por exemplo, nitrogênio pirrol \texttt{[nH]} contribui 2 elétrons, enquanto nitrogênio piridina \texttt{n} contribui 1. Biblioteca deve codificar essas regras eficientemente, provavelmente usando bitmasks no tipo atômico.
-
-\subsubsection{Kekulização}
 
 Kekulização (atribuir ligações duplas alternadas) equivale a encontrar \textbf{Perfect Matching} no grafo. Algoritmo Hopcroft-Karp ou Blossom de Edmonds podem resolver, mas para maioria dos grafos químicos, solver backtracking simples é mais rápido e menor \cite{weininger1989unique}.
 
 \subsection{Canonicalização}
-
-\subsubsection{Algoritmo de Morgan}
 
 Canonicalização garante que \texttt{CCO} e \texttt{OCC} mapeiem para string SMILES exatamente idêntica, crucial para deduplicação de bases de dados. Solução clássica é Algoritmo de Morgan \cite{morgan1965generation}:
 
@@ -216,11 +179,11 @@ Canonicalização garante que \texttt{CCO} e \texttt{OCC} mapeiem para string SM
 
 \textbf{Implementação C:} Requer ordenação eficiente. \texttt{qsort} da stdlib C é robusta, mas para alta performance, Radix Sort in-place ou sort customizado otimizado para tipo inteiro invariante específico pode gerar melhores resultados.
 
-\subsubsection{Quebra de Simetria}
-
-Algoritmo de Morgan pode oscilar em grafos altamente simétricos (ex.: Cubano). Variantes modernas (CANGEN) \cite{schneider2015canonical} introduzem regras de desempate baseadas em propriedades do grafo para garantir terminação e unicidade.
+O Algoritmo de Morgan pode oscilar em grafos altamente simétricos (ex.: Cubano). Variantes modernas (CANGEN) \cite{schneider2015canonical} introduzem regras de desempate baseadas em propriedades do grafo para garantir terminação e unicidade.
 
 \section{Hipergrafos e Deslocalização Química}
+
+Embora ligações químicas sejam fundamentalmente quântico-mecânicas, a prática da quimioinformática requer compromissos pragmáticos entre rigor teórico e eficiência computacional.
 
 \subsection{Motivação}
 
@@ -235,6 +198,8 @@ Alguns algoritmos avançados usam transformação de grafo dual onde ligações 
 Biblioteca deve parsear para grafo simples mas manter "aromático" como atributo de ordem de ligação. Retém compatibilidade com vasta maioria de algoritmos quimioinformáticos operando em estruturas Kekulé ou grafos marcados aromáticos \cite{horvath1992hypergraph}.
 
 \section{Análise de Performance}
+
+A avaliação de desempenho revela diferenças significativas entre toolkits existentes, com implicações importantes para escolhas arquiteturais de novas implementações.
 
 \subsection{Latência e Throughput Comparativos}
 

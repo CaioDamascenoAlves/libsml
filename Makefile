@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence
+test: test-main test-stereo test-i18n test-valence test-isotopes
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -53,6 +53,13 @@ test-valence:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_valence $(TEST_DIR)/test_valence.c
 	@echo "=== Running Valence Validation Tests ==="
 	@$(TEST_BUILD)/test_valence
+
+test-isotopes:
+	@echo "=== Building Isotope Parsing Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_isotopes tests/test_isotopes.c
+	@echo "=== Running Isotope Parsing Tests ==="
+	@$(TEST_BUILD)/test_isotopes
 
 # ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory

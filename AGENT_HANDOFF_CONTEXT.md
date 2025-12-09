@@ -1,8 +1,9 @@
 # Agent Handoff Context - libsml Development
 
-Data: 9 de dezembro de 2025
-Sessão anterior: Organização completa + Code audit + Planejamento estratégico
-Próxima fase: Implementação híbrida (Aromaticidade + PageRank)
+Data: 9 de dezembro de 2025 (atualizado às 18:00)
+Sessão anterior: Organização + Code audit + Implementação de Aromaticidade
+Status: Aromaticidade 82% completa (9/11 testes passando)
+Próxima fase: Finalizar Aromaticidade + PageRank Molecular
 
 ## PROMPT PARA PRÓXIMO AGENTE
 
@@ -33,10 +34,12 @@ Execute os seguintes comandos para entender o estado do projeto:
    wc -l include/smiles.h
    grep -E "^(bool|char\*|int|void|SmilesGraph\*)" include/smiles.h | grep -v "typedef" | head -20
 
-ESTADO ATUAL (9 dez 2025):
-- Código: 2,443 linhas em smiles.h
-- Testes: 83 testes, 165 assertions, 100% passing
+ESTADO ATUAL (9 dez 2025 - 18:00):
+- Código: ~2,600 linhas em smiles.h (incluindo aromaticidade)
+- Testes: 94 testes total (83 antigos + 11 aromaticidade)
+- Aromaticidade: 9/11 testes passando (82%)
 - Features completas: Parsing, SSSR, valência, isótopos, estereoquímica, i18n
+- Features em progresso: Aromaticidade (Hückel rule)
 - Performance: 1.358M mol/s parsing, 558k mol/s SSSR
 
 DECISÃO TOMADA:
@@ -45,14 +48,30 @@ Seguir Rota C (Híbrida) do NEXT_STEPS_RECOMMENDATIONS.md:
 - Semana 2: Betweenness + Deploy docs
 - Semana 3: Validação + Paper
 
-PRÓXIMA TAREFA IMEDIATA:
-Implementar aromaticidade básica (Hückel rule) em 2-3 dias:
+TAREFA ATUAL - AROMATICIDADE (82% COMPLETO):
 
-1. Adicionar enum SmilesAromaticity ao smiles.h
-2. Implementar função smiles_detect_aromaticity()
-3. Usar anéis do SSSR (já disponível)
-4. Testes: benzeno, piridina, furano
-5. Documentar limitações honestamente
+✓ Implementado:
+1. Enum SmilesAromaticity (NONE, TRUE, UNKNOWN) ✓
+2. Função smiles_detect_aromaticity() com regra de Hückel ✓
+3. Contagem de elétrons π (C=1, N=1, O=2, S=2) ✓
+4. Criação automática de ligações aromáticas ✓
+5. Validação de valência para aromáticos ✓
+6. 11 testes implementados (9 passando) ✓
+
+⚠ Problemas Identificados:
+1. Naphthalene (c1ccc2ccccc2c1) - parsing retorna NULL (SEGV)
+   - Causa: sistemas aromáticos fundidos não suportados pelo parser atual
+   - Próximo: investigar parse_bond_order() e ring closure com aromáticos
+   
+2. Pyrrole ([nH]1cccc1) - notação [nH] não totalmente suportada
+   - Causa: [nH] requer tratamento especial para H explícito
+   - Próximo: adicionar suporte em parse_bracket_atom_content()
+
+□ Próximos Passos (2-3h):
+1. Debug parsing de naftaleno (sistemas fundidos)
+2. Adicionar suporte [nH] para pyrrole
+3. Documentar limitações em docs/guide/aromaticity.md
+4. Atualizar TODO.md como COMPLETO quando 11/11 passar
 
 CÓDIGO DE REFERÊNCIA:
 - GRAPH_ALGORITHMS_CODE_REFERENCE.md tem implementações prontas

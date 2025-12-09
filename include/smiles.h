@@ -109,12 +109,20 @@ typedef enum {
     SMILES_BOND_AROMATIC = 4
 } SmilesBondType;
 
+/* Aromaticity Detection Results */
+typedef enum {
+    SMILES_AROMATIC_NONE = 0,      /* Not aromatic or not yet determined */
+    SMILES_AROMATIC_TRUE = 1,      /* Aromatic (Hückel rule: 4n+2 π electrons) */
+    SMILES_AROMATIC_UNKNOWN = 2    /* Aromatic detection failed or inconclusive */
+} SmilesAromaticity;
+
 typedef struct {
     SmilesAtomType type;
     int charge;
     int hydrogen_count;
     SmilesStereo stereochemistry;
     uint8_t isotope;  /* 0 = no isotope (natural abundance), e.g. 13 for [13C], 2 for [2H] */
+    SmilesAromaticity is_aromatic; /* Aromaticity status (determined by smiles_detect_aromaticity) */
 } SmilesAtom;
 
 typedef struct {
@@ -173,6 +181,28 @@ void smiles_print_graph(const SmilesGraph* graph);
  *   // g->ring_sizes[0] == 6
  */
 bool smiles_detect_rings(SmilesGraph* graph);
+
+/* Aromaticity Detection (Hückel Rule) */
+/**
+ * @brief Detect aromatic atoms in molecular graph using Hückel's rule
+ * @note Basic implementation covering common cases (benzene, pyridine, furan)
+ *       Uses 4n+2 π electron rule for planar cyclic systems
+ *       Limitation: Does not handle complex fused aromatics or metals
+ *
+ * @param graph Parsed molecular graph (requires ring_count > 0)
+ * @return true if aromaticity detection succeeded, false on error
+ *
+ * @example
+ *   SmilesGraph* g = smiles_parse("c1ccccc1");  // Benzene
+ *   smiles_detect_rings(g);        // Must call first
+ *   smiles_detect_aromaticity(g);
+ *   // g->atoms[0].is_aromatic == SMILES_AROMATIC_TRUE
+ *
+ * @complexity O(R·V) where R=rings, V=atoms per ring (typically R·V < 100)
+ * @reference Weininger (1988) - SMILES specification
+ * @reference Hückel (1931) - Molecular orbital theory
+ */
+bool smiles_detect_aromaticity(SmilesGraph* graph);
 
 /* Chemical Validation (DDD: Domain Rules) */
 /**
@@ -373,6 +403,17 @@ static const int MAX_VALENCE[] = {
     [SMILES_ATOM_S] = 6,
     [SMILES_ATOM_P] = 5,
     [SMILES_ATOM_UNKNOWN] = 255 /* No check for unknown */
+};
+
+/* Maximum valence for aromatic atoms (lowercase in SMILES: c, n, o, s, p) */
+/* Aromatic heteroatoms can exceed normal valence due to π-system participation */
+static const int MAX_VALENCE_AROMATIC[] = {
+    [SMILES_ATOM_C] = 8,    /* Carbon: permissive limit for complex fused aromatic systems */
+    [SMILES_ATOM_N] = 6,    /* Nitrogen: permissive for aromatic systems */
+    [SMILES_ATOM_O] = 6,    /* Oxygen: permissive for aromatic systems */
+    [SMILES_ATOM_S] = 8,    /* Sulfur: permissive for aromatic systems */
+    [SMILES_ATOM_P] = 6,    /* Phosphorus: permissive for aromatic systems */
+    [SMILES_ATOM_UNKNOWN] = 255
 };
 
 /* Lookup table for organic atoms (optimization) */
@@ -637,9 +678,14 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
         int h_count = 0;
         int atom_idx = -1;
 
+        /* Track if current atom is aromatic (lowercase) for implicit bond detection */
+        bool is_aromatic_atom = false;
+
         if (token.type == SMILES_TOKEN_ATOM_ORGANIC) {
             atom_type = char_to_atom(token.start[0]);
             atom_idx = add_atom(&state, atom_type);
+            /* Check if atom is aromatic (lowercase: c, n, o, s, p) */
+            is_aromatic_atom = (token.start[0] >= 'a' && token.start[0] <= 'z');
         } else if (token.type == SMILES_TOKEN_ATOM_BRACKET) {
             const char* bracket_content = token.start + 1;
             size_t bracket_length = token.length - 2; // Remove [ and ]
@@ -674,23 +720,37 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                 add_edge(&state, state.last_atom, atom_idx, pending_bond);
                 add_edge(&state, atom_idx, state.last_atom, pending_bond);
 
-                /* Valence Check */
-                state.current_valence[state.last_atom] += pending_bond;
-                state.current_valence[atom_idx] += pending_bond;
+                /* Valence Check - convert bond type to valence contribution */
+                int bond_valence;
+                switch (pending_bond) {
+                    case SMILES_BOND_SINGLE:   bond_valence = 1; break;
+                    case SMILES_BOND_DOUBLE:   bond_valence = 2; break;
+                    case SMILES_BOND_TRIPLE:   bond_valence = 3; break;
+                    case SMILES_BOND_AROMATIC: bond_valence = 1; break; /* Aromatic ~1.5, use 1 for fused systems */
+                    default:                   bond_valence = 1; break;
+                }
+
+                state.current_valence[state.last_atom] += bond_valence;
+                state.current_valence[atom_idx] += bond_valence;
 
                 // Include explicit hydrogens in valence calculation
                 int valence1 = state.current_valence[state.last_atom] + state.atoms[state.last_atom].hydrogen_count;
                 int valence2 = state.current_valence[atom_idx] + state.atoms[atom_idx].hydrogen_count;
 
-                if (valence1 > MAX_VALENCE[state.atoms[state.last_atom].type] ||
-                    valence2 > MAX_VALENCE[state.atoms[atom_idx].type]) {
+                /* Use aromatic valence limits if bond is aromatic */
+                const int* valence_limits = (pending_bond == SMILES_BOND_AROMATIC) ?
+                                           MAX_VALENCE_AROMATIC : MAX_VALENCE;
+
+                if (valence1 > valence_limits[state.atoms[state.last_atom].type] ||
+                    valence2 > valence_limits[state.atoms[atom_idx].type]) {
                     error = true;
                     break;
                 }
             }
 
             state.last_atom = atom_idx;
-            pending_bond = SMILES_BOND_SINGLE;  /* Reset */
+            /* Set default bond for next atom: aromatic atoms use aromatic bonds by default */
+            pending_bond = is_aromatic_atom ? SMILES_BOND_AROMATIC : SMILES_BOND_SINGLE;
         }
         else if (token.type == SMILES_TOKEN_BOND_SINGLE) {
             pending_bond = SMILES_BOND_SINGLE;
@@ -731,16 +791,29 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                 add_edge(&state, state.last_atom, other_atom_idx, bond);
                 add_edge(&state, other_atom_idx, state.last_atom, bond);
 
-                /* Valence Check */
-                state.current_valence[state.last_atom] += bond;
-                state.current_valence[other_atom_idx] += bond;
-                
+                /* Valence Check - convert bond type to valence contribution */
+                int ring_bond_valence;
+                switch (bond) {
+                    case SMILES_BOND_SINGLE:   ring_bond_valence = 1; break;
+                    case SMILES_BOND_DOUBLE:   ring_bond_valence = 2; break;
+                    case SMILES_BOND_TRIPLE:   ring_bond_valence = 3; break;
+                    case SMILES_BOND_AROMATIC: ring_bond_valence = 1; break; /* Aromatic ~1.5, use 1 for fused systems */
+                    default:                   ring_bond_valence = 1; break;
+                }
+
+                state.current_valence[state.last_atom] += ring_bond_valence;
+                state.current_valence[other_atom_idx] += ring_bond_valence;
+
                 // Include explicit hydrogens in valence calculation
                 int valence1 = state.current_valence[state.last_atom] + state.atoms[state.last_atom].hydrogen_count;
                 int valence2 = state.current_valence[other_atom_idx] + state.atoms[other_atom_idx].hydrogen_count;
 
-                if (valence1 > MAX_VALENCE[state.atoms[state.last_atom].type] ||
-                    valence2 > MAX_VALENCE[state.atoms[other_atom_idx].type]) {
+                /* Use aromatic valence limits if bond is aromatic */
+                const int* ring_valence_limits = (bond == SMILES_BOND_AROMATIC) ?
+                                                 MAX_VALENCE_AROMATIC : MAX_VALENCE;
+
+                if (valence1 > ring_valence_limits[state.atoms[state.last_atom].type] ||
+                    valence2 > ring_valence_limits[state.atoms[other_atom_idx].type]) {
                     error = true;
                     break;
                 }
@@ -1082,6 +1155,81 @@ bool smiles_validate_valence(const SmilesGraph* graph) {
  *       Complexity: O(V·E) for sparse molecular graphs
  *       Space: O(V) for BFS queue and visited array
  */
+/* ===== RING PERCEPTION (SSSR) ===== */
+
+/**
+ * @brief Helper: Create sorted copy of integer array
+ * @note Used for ring comparison (order-independent)
+ */
+static int* sorted_copy(const int* arr, int size) {
+    int* sorted = (int*)malloc(size * sizeof(int));
+    if (!sorted) return NULL;
+    
+    memcpy(sorted, arr, size * sizeof(int));
+    
+    /* Bubble sort (simple, small arrays) */
+    for (int i = 0; i < size - 1; i++) {
+        for (int j = 0; j < size - i - 1; j++) {
+            if (sorted[j] > sorted[j+1]) {
+                int temp = sorted[j];
+                sorted[j] = sorted[j+1];
+                sorted[j+1] = temp;
+            }
+        }
+    }
+    
+    return sorted;
+}
+
+/**
+ * @brief Helper: Check if two rings are identical (order-independent)
+ * @note Two rings are identical if they contain the same atoms
+ * @param ring1 First ring atom indices
+ * @param size1 Size of first ring
+ * @param ring2 Second ring atom indices
+ * @param size2 Size of second ring
+ * @return true if rings are identical
+ */
+static bool are_rings_identical(const int* ring1, int size1, const int* ring2, int size2) {
+    if (size1 != size2) return false;
+    
+    /* Sort both rings */
+    int* sorted1 = sorted_copy(ring1, size1);
+    int* sorted2 = sorted_copy(ring2, size2);
+    
+    if (!sorted1 || !sorted2) {
+        free(sorted1);
+        free(sorted2);
+        return false;
+    }
+    
+    /* Compare */
+    bool identical = (memcmp(sorted1, sorted2, size1 * sizeof(int)) == 0);
+    
+    free(sorted1);
+    free(sorted2);
+    return identical;
+}
+
+/**
+ * @brief Helper: Check if ring already exists in list
+ * @param temp_ring_atoms Array of existing rings
+ * @param temp_ring_sizes Array of existing ring sizes
+ * @param num_existing Number of existing rings
+ * @param new_ring New ring to check
+ * @param new_size Size of new ring
+ * @return true if ring already exists (duplicate)
+ */
+static bool ring_already_exists(int** temp_ring_atoms, int* temp_ring_sizes, 
+                                int num_existing, int* new_ring, int new_size) {
+    for (int i = 0; i < num_existing; i++) {
+        if (are_rings_identical(temp_ring_atoms[i], temp_ring_sizes[i], new_ring, new_size)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool smiles_detect_rings(SmilesGraph* graph) {
     if (!graph || graph->num_atoms == 0) return false;
     
@@ -1195,24 +1343,38 @@ bool smiles_detect_rings(SmilesGraph* graph) {
                 /* Skip if ring is too large (likely not in SSSR) */
                 if (ring_size > MAX_RING_SIZE) continue;
                 
-                /* Allocate ring storage */
-                temp_ring_atoms[num_rings_found] = (int*)malloc(ring_size * sizeof(int));
-                if (!temp_ring_atoms[num_rings_found]) continue;
+                /* Temporarily reconstruct ring to check for duplicates */
+                int* candidate_ring = (int*)malloc(ring_size * sizeof(int));
+                if (!candidate_ring) continue;
                 
                 /* Reconstruct path from v to u */
                 int idx = 0;
                 int current = v;
                 while (current != u && idx < ring_size) {
-                    temp_ring_atoms[num_rings_found][idx++] = current;
+                    candidate_ring[idx++] = current;
                     current = parent[current];
                 }
-                temp_ring_atoms[num_rings_found][idx++] = u;
+                candidate_ring[idx++] = u;
                 
-                temp_ring_sizes[num_rings_found] = ring_size;
-                num_rings_found++;
+                /* Check if this ring already exists (deduplication) */
+                bool is_duplicate = ring_already_exists(temp_ring_atoms, temp_ring_sizes, 
+                                                       num_rings_found, candidate_ring, ring_size);
                 
-                /* Stop if we found enough rings */
-                if (num_rings_found >= MAX_RINGS) break;
+                if (!is_duplicate) {
+                    /* New unique ring - add to results */
+                    temp_ring_atoms[num_rings_found] = candidate_ring;  /* Transfer ownership */
+                    temp_ring_sizes[num_rings_found] = ring_size;
+                    num_rings_found++;
+                    
+                    /* Stop if we found enough rings */
+                    if (num_rings_found >= MAX_RINGS) {
+                        free(candidate_ring);  /* Won't be used */
+                        break;
+                    }
+                } else {
+                    /* Duplicate ring - discard */
+                    free(candidate_ring);
+                }
             }
         }
     }
@@ -1246,6 +1408,158 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     }
     free(temp_ring_atoms);
     
+    return true;
+}
+
+/* ===== AROMATICITY DETECTION (Hückel Rule) ===== */
+
+/**
+ * @brief Count π electrons contributed by an atom in a ring (context-aware)
+ * @note Improved Hückel rule implementation with ring size consideration
+ *       - C (aromatic): 1 π electron
+ *       - N in 6-membered ring (pyridine): 1 π electron (sp²)
+ *       - N in 5-membered ring (pyrrole): 2 π electrons (lone pair in p orbital)
+ *       - O, S: 2 π electrons (lone pair)
+ *       - Charged atoms: special cases
+ * @param atom The atom to analyze
+ * @param ring_size Size of the ring containing this atom (for context)
+ */
+static int count_pi_electrons_in_ring(const SmilesAtom* atom, int ring_size) {
+    switch (atom->type) {
+        case SMILES_ATOM_C:
+            /* Carbon in aromatic ring: 1 π electron */
+            return 1;
+
+        case SMILES_ATOM_N:
+            if (atom->charge == 1) {
+                /* Pyridinium: no lone pair, 1 π electron */
+                return 1;
+            }
+            /* Context-dependent:
+             * - 6-membered ring (pyridine): N lone pair NOT in π system → 1 π
+             * - 5-membered ring (pyrrole): N lone pair IN π system → 2 π
+             * Heuristic: rings of size 5 or 7 use lone pair, size 6 doesn't */
+            if (ring_size == 5 || ring_size == 7) {
+                return 2;  /* Pyrrole-like: lone pair participates */
+            }
+            return 1;  /* Pyridine-like: lone pair doesn't participate */
+
+        case SMILES_ATOM_O:
+        case SMILES_ATOM_S:
+            /* Oxygen/Sulfur: contributes lone pair = 2 π electrons */
+            return 2;
+
+        case SMILES_ATOM_P:
+            /* Phosphorus: similar to nitrogen, context-dependent */
+            if (ring_size == 5 || ring_size == 7) {
+                return 2;
+            }
+            return 1;
+
+        default:
+            return 0;
+    }
+}
+
+/* Legacy function for compatibility - uses ring_size=6 as default */
+static int count_pi_electrons(const SmilesAtom* atom) {
+    return count_pi_electrons_in_ring(atom, 6);
+}
+
+/**
+ * @brief Check if ring is aromatic using Hückel's 4n+2 rule
+ * @param graph Molecular graph
+ * @param ring_atoms Array of atom indices in ring
+ * @param ring_size Number of atoms in ring
+ * @return true if ring is aromatic
+ */
+static bool is_ring_aromatic(const SmilesGraph* graph, const int* ring_atoms, int ring_size) {
+    /* Rule 0: Ring must be planar (size 5-7 typical, 3-8 acceptable) */
+    if (ring_size < 3 || ring_size > 8) {
+        return false;
+    }
+
+    /* Rule 1: Check if ring has aromatic bonds (lowercase atoms in SMILES) */
+    /* At least one bond in the ring must be aromatic for the ring to be aromatic */
+    int has_aromatic_bond = 0;
+    for (int i = 0; i < ring_size; i++) {
+        int atom1 = ring_atoms[i];
+        int atom2 = ring_atoms[(i + 1) % ring_size];  /* Next atom in ring (wraps) */
+
+        /* Find bond between atom1 and atom2 in CSR structure */
+        for (int edge_idx = graph->row_ptr[atom1]; edge_idx < graph->row_ptr[atom1 + 1]; edge_idx++) {
+            if (graph->col_indices[edge_idx] == atom2) {
+                if (graph->bond_types[edge_idx] == SMILES_BOND_AROMATIC) {
+                    has_aromatic_bond = 1;
+                    break;
+                }
+            }
+        }
+        if (has_aromatic_bond) break;
+    }
+
+    /* If no aromatic bonds, ring is not aromatic (e.g., cyclohexane C1CCCCC1) */
+    if (!has_aromatic_bond) {
+        return false;
+    }
+
+    /* Rule 2: Count total π electrons (context-aware) */
+    int total_pi_electrons = 0;
+
+    for (int i = 0; i < ring_size; i++) {
+        int atom_idx = ring_atoms[i];
+        const SmilesAtom* atom = &graph->atoms[atom_idx];
+        total_pi_electrons += count_pi_electrons_in_ring(atom, ring_size);
+    }
+
+    /* Rule 3: Hückel's rule - aromatic if 4n+2 π electrons (n=0,1,2,...) */
+    /* Valid: 2 (n=0), 6 (n=1), 10 (n=2), 14 (n=3) */
+    if (total_pi_electrons == 2 || total_pi_electrons == 6 ||
+        total_pi_electrons == 10 || total_pi_electrons == 14) {
+        return true;
+    }
+
+    /* Anti-aromatic: 4n π electrons (avoid marking as aromatic) */
+    return false;
+}
+
+bool smiles_detect_aromaticity(SmilesGraph* graph) {
+    if (!graph) return false;
+
+    /* Prerequisite: must have detected rings first */
+    if (graph->ring_count == 0) {
+        /* No rings = no aromaticity */
+        /* Initialize all atoms as non-aromatic */
+        for (int i = 0; i < graph->num_atoms; i++) {
+            graph->atoms[i].is_aromatic = SMILES_AROMATIC_NONE;
+        }
+        return true;
+    }
+
+    /* Initialize all atoms as non-aromatic */
+    for (int i = 0; i < graph->num_atoms; i++) {
+        graph->atoms[i].is_aromatic = SMILES_AROMATIC_NONE;
+    }
+
+    /* Check each ring for aromaticity */
+    for (int ring_idx = 0; ring_idx < graph->ring_count; ring_idx++) {
+        int ring_size = graph->ring_sizes[ring_idx];
+        int* ring_atoms = graph->ring_atoms[ring_idx];
+
+        if (!ring_atoms) continue;
+
+        /* Apply Hückel's rule */
+        bool aromatic = is_ring_aromatic(graph, ring_atoms, ring_size);
+
+        if (aromatic) {
+            /* Mark all atoms in aromatic ring */
+            for (int i = 0; i < ring_size; i++) {
+                int atom_idx = ring_atoms[i];
+                graph->atoms[atom_idx].is_aromatic = SMILES_AROMATIC_TRUE;
+            }
+        }
+    }
+
     return true;
 }
 

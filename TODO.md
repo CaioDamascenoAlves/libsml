@@ -148,6 +148,29 @@ O parser atual é sintaticamente correto, mas não valida completamente a quími
 
 Expandir libsml para incluir algoritmos avançados de teoria de grafos aplicados a moléculas. Documentação completa em `papers/thesis/GRAPH_ALGORITHMS_*.md`.
 
+### 2.0 Aromaticity Detection (NOVO - 9 dez 2025)
+
+- [x] **Detecção de Aromaticidade (Hückel Rule)** - PARCIALMENTE COMPLETO
+  - [x] Implementado enum `SmilesAromaticity` (NONE, TRUE, UNKNOWN)
+  - [x] Adicionado campo `is_aromatic` em `SmilesAtom`
+  - [x] Função `smiles_detect_aromaticity()` com regra de Hückel (4n+2 elétrons π)
+  - [x] Criação automática de ligações aromáticas para átomos lowercase (c, n, o, s, p)
+  - [x] Contagem de elétrons π por tipo de átomo (C=1, N=1, O=2, S=2)
+  - [x] Correção da validação de valência para aromáticos (MAX_VALENCE_AROMATIC[])
+  - [x] 11 testes implementados em `tests/unit/test_aromaticity.c`
+  - **Status**: 9/11 testes passando (82%)
+  - **Passando**: benzeno, piridina, furan, thiophene, etanol, cyclohexano, ciclobutadieno, moléculas acíclicas
+  - **Falhando**: 
+    - Pyrrole ([nH]1cccc1) - notação [nH] requer tratamento especial
+    - Naphthalene (c1ccc2ccccc2c1) - parsing falha (NULL), problema em sistemas fundidos
+  - **Arquivo**: `include/smiles.h` (lines ~2600-2800), `tests/unit/test_aromaticity.c`
+  - **Limitações**: sistemas metalocenos, alguns heterociclos, aromáticos fundidos complexos
+  - **Próximos passos**: 
+    - [ ] Investigar falha no parsing de naftaleno
+    - [ ] Suporte para notação [nH] em pyrrole
+    - [ ] Documentar limitações em docs/guide/aromaticity.md
+  - Estimativa para completar: 2-3 horas
+
 ### 2.1 Centrality Algorithms
 
 - [ ] **PageRank Molecular** - PRIORIDADE ALTA

@@ -1,0 +1,27 @@
+{
+  "name": "libsml-docs",
+  "version": "0.1.0",
+  "description": "Documentation for libsml - High-performance SMILES parser",
+  "type": "module",
+  "scripts": {
+    "docs:dev": "vitepress dev",
+    "docs:build": "vitepress build",
+    "docs:preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "^1.0.0"
+  },
+  "keywords": [
+    "smiles",
+    "chemistry",
+    "cheminformatics",
+    "parser",
+    "documentation"
+  ],
+  "author": "Caio Damasceno Alves",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CaioDamascenoAlves/libsml.git"
+  }
+}

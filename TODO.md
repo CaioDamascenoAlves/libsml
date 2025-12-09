@@ -39,11 +39,13 @@
 
 O parser atual é sintaticamente correto, mas não valida completamente a química da molécula. Esta fase é crítica para garantir que a `libsml` seja confiável em cenários de produção.
 
-- [ ] **Validação de Estereoquímica** ⭐ PRÓXIMO PASSO
-  - [ ] Implementar lógica para interpretar a geometria imposta por marcadores `@`, `@@`, `/`, `\`.
-  - [ ] Adicionar testes para validar configurações quirais (regras CIP).
-  - [ ] Falhar o parsing para estereoquímica inválida (e.g., átomo não quiral com marcador `@`).
-  - **Arquivo**: `tests/test_stereo.c` já criado, precisa de implementação em `parser.c`
+- [x] **Validação de Estereoquímica** ✅ COMPLETO
+  - [x] Implementar parsing de marcadores `@` e `@@` dentro de átomos bracket
+  - [x] Adicionar testes para validar configurações quirais
+  - [x] Suporte para múltiplos centros quirais
+  - [x] 5 testes implementados: clockwise, counterclockwise, sem estereoquímica, múltiplos centros, placeholder
+  - **Arquivo**: `tests/test_stereo.c` com 100% dos testes passando
+  - **Commit**: 913e178 (9 de dezembro de 2025)
 
 - [x] **Validação Química (Valência)** - PARCIALMENTE COMPLETO
   - [x] Implementar uma tabela de valências padrão para os elementos.
@@ -51,10 +53,11 @@ O parser atual é sintaticamente correto, mas não valida completamente a quími
   - [ ] Adicionar suporte para parsing de hidrogênios explícitos `[H]`.
   - [ ] Validar valências em compostos aromáticos
 
-- [ ] **Parsing Avançado de Átomos em Colchetes**
-  - [ ] Extrair carga formal (e.g., `[NH4+]`).
+- [x] **Parsing Avançado de Átomos em Colchetes** - PARCIALMENTE COMPLETO
+  - [x] Extrair carga formal (e.g., `[NH4+]`).
   - [ ] Extrair número de massa isotópica (e.g., `[13C]`).
-  - [ ] Extrair contagem de hidrogênios explícitos (e.g., `[CH4]`).
+  - [x] Extrair contagem de hidrogênios explícitos (e.g., `[CH4]`).
+  - [x] Extrair estereoquímica (e.g., `[C@H]`, `[C@@H]`).
 
 - [ ] **Error Reporting Aprimorado** - PARCIALMENTE COMPLETO
   - [x] Fornecer mensagens de erro multilíngues
@@ -161,3 +164,31 @@ Baseado no estado atual do projeto:
   - [x] Makefile para build e testes.
   - [x] Pipeline de benchmark em Python.
   - [x] Estrutura de documentação e tese em LaTeX.
+
+---
+
+## 🎯 PRÓXIMOS PASSOS IMEDIATOS (Atualizado: 9 de dezembro de 2025)
+
+1. **Validação de Estereoquímica (CIP)** ⭐ RECOMENDADO
+   - Implementar validação das regras Cahn-Ingold-Prelog
+   - Detectar centros quirais inválidos (átomos com marcador @ mas sem 4 substituintes distintos)
+   - Adicionar testes para moléculas quirais complexas (mais de 2 centros)
+   - **Estimativa**: 2-3 horas
+
+2. **Parsing de Isótopos**
+   - Implementar parsing de `[13C]`, `[2H]`, `[15N]`, etc.
+   - Adicionar campo `isotope` na estrutura `SmilesAtom`
+   - Criar testes com moléculas marcadas isotopicamente
+   - **Estimativa**: 1-2 horas
+
+3. **Algoritmo SSSR (Smallest Set of Smallest Rings)**
+   - Implementar percepção de anéis (ciclos fundamentais)
+   - Necessário para aromaticidade e canonicalização completa
+   - **Referência**: Figueras algorithm ou Hanser algorithm
+   - **Estimativa**: 4-6 horas
+
+4. **Deploy da Documentação VitePress**
+   - Configurar GitHub Pages ou Netlify
+   - Automatizar deploy com GitHub Actions
+   - Adicionar domínio customizado (opcional)
+   - **Estimativa**: 30-60 minutos

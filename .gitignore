@@ -11,6 +11,7 @@ test_stereo_runner
 tests/benchmark_*
 
 # Python
+venv/
 .venv/
 __pycache__/
 *.pyc
@@ -68,3 +69,6 @@ benchmarks/datasets/chembl/chembl_36_chemreps.txt
 benchmarks/datasets/chembl/chembl_36_chemreps.txt.gz
 benchmarks/datasets/chembl/chembl_smiles_only.txt
 benchmarks/datasets/chembl/chembl_medium_100k.csv
+
+# Docs
+docs/doxygen/

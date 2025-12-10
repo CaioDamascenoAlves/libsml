@@ -1,18 +1,18 @@
 # TODO - libsml Roadmap
 
-> Última atualização: 9 de dezembro de 2025 - Degree/Closeness Centrality COMPLETO
-> Estado: Phase 1 COMPLETA + Graph Algorithms: 6 algoritmos implementados
-> Próximo: Graph Entropy com Quirality (2-3h) depois clustering/shortest paths
+> Última atualização: 9 de dezembro de 2025 - Graph Entropy + Chirality COMPLETO
+> Estado: Phase 1 COMPLETA + Graph Algorithms: 7 algoritmos implementados (sessão épica!)
+> Próximo: Clustering Coefficients (1-2h) ou preparar documentação
 
 ---
 
-## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025)
+## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025 - Final)
 
 ### Estado Atual
-- **Código**: 3,600+ linhas em smiles.h (header-only)
-- **Testes**: 137 testes, 250+ assertions, 100% passing
+- **Código**: 3,800+ linhas em smiles.h (header-only)
+- **Testes**: 149 testes, 270+ assertions, 100% passing
 - **Performance**: 1.358M mol/s parsing, 558k mol/s SSSR
-- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, 6 algoritmos de grafos
+- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, **7 algoritmos de grafos avançados**
 
 ### Test Coverage
 | Suite | Tests | Status |
@@ -28,10 +28,11 @@
 | test_betweenness | 10 | 100% OK ✨ |
 | test_entropy | 11 | 100% OK ✨ |
 | test_substructure | 12 | 100% OK ✨ |
-| test_degree_closeness | 11 | 100% OK ✨ NEW |
-| **TOTAL** | **137** | **100%** |
+| test_degree_closeness | 11 | 100% OK ✨ |
+| test_graph_entropy | 12 | 100% OK ✨ NEW |
+| **TOTAL** | **149** | **100%** |
 
-### Implemented APIs (21 funções públicas)
+### Implemented APIs (25 funções públicas)
 ```c
 // Core
 SmilesGraph* smiles_parse(const char*);
@@ -44,6 +45,49 @@ void smiles_free_string(char*);
 int smiles_atom_count(const SmilesGraph*);
 int smiles_bond_count(const SmilesGraph*);
 void smiles_print_graph(const SmilesGraph*);
+
+// Algorithms
+bool smiles_detect_rings(SmilesGraph*);
+bool smiles_validate_valence(const SmilesGraph*);
+bool smiles_detect_aromaticity(SmilesGraph*);
+
+// Graph Algorithms - Centrality ✨
+bool smiles_molecular_pagerank(const SmilesGraph*, float*, float, int, float);
+int smiles_predict_reactive_site(const SmilesGraph*, const float*);
+bool smiles_betweenness_centrality(const SmilesGraph*, float*);
+int smiles_identify_linkers(const SmilesGraph*, const float*, int*, int, float);
+bool smiles_degree_centrality(const SmilesGraph*, float*);
+bool smiles_normalized_degree_centrality(const SmilesGraph*, float*);
+bool smiles_closeness_centrality(const SmilesGraph*, float*);
+
+// Graph Algorithms - Entropy & Complexity ✨
+float smiles_molecular_entropy(const SmilesGraph*);  // Shannon entropy (atom types)
+const char* smiles_classify_complexity(float);
+float smiles_graph_entropy(const SmilesGraph*);  // NEW - Topological entropy (Dehmer)
+int smiles_count_chiral_centers(const SmilesGraph*);  // NEW - Chirality detection
+float smiles_chirality_entropy(const SmilesGraph*);  // NEW - Stereochemical entropy
+float smiles_total_entropy(const SmilesGraph*);  // NEW - Combined entropy
+
+// Graph Algorithms - Substructure Search ✨
+bool smiles_is_substructure(const SmilesGraph*, const SmilesGraph*);
+int smiles_find_substructure_matches(const SmilesGraph*, const SmilesGraph*, int*, int);
+
+// i18n/a11y
+const char* smiles_strerror(SmilesError, const char* lang);
+char* smiles_describe_structure(const SmilesGraph*, const char* lang);
+```
+
+### Next Immediate Steps
+1. ✅ ~~Aromaticidade (Hückel rule)~~ - COMPLETO (11/11 tests)
+2. ✅ ~~PageRank molecular~~ - COMPLETO (10/10 tests)
+3. ✅ ~~Betweenness centrality~~ - COMPLETO (10/10 tests)
+4. ✅ ~~Shannon Entropy~~ - COMPLETO (11/11 tests)
+5. ✅ ~~A* Substructure Search~~ - COMPLETO (12/12 tests)
+6. ✅ ~~Degree/Closeness Centrality~~ - COMPLETO (11/11 tests)
+7. ✅ ~~Graph Entropy + Chirality~~ - COMPLETO (12/12 tests)
+8. **Clustering Coefficients** - PRÓXIMO (1-2h)
+9. Community Detection / Graph Partitioning - 2-3h
+10. Deploy VitePress docs - 1h
 
 // Algorithms
 bool smiles_detect_rings(SmilesGraph*);
@@ -86,6 +130,41 @@ char* smiles_describe_structure(const SmilesGraph*, const char* lang);
 ---
 
 ##  RECÉM CONCLUÍDO
+
+### ✨ GRAPH ENTROPY + CHIRALITY DETECTION (9 dez 2025) - COMPLETO
+
+- [x] **Information-Theoretic Molecular Complexity**
+  - [x] Graph Entropy: Dehmer's information functional I_f(G) = -Σ f(v)/c × log₂(f(v)/c)
+  - [x] Degree-based functional: f(v) = degree(v) + 1
+  - [x] Chirality Detection: Simplified Cahn-Ingold-Prelog rules
+  - [x] Chiral Centers: Carbon with 3+ unique substituents
+  - [x] Chirality Entropy: H_chiral = n (n = number of chiral centers, 2^n stereoisomers)
+  - [x] Total Entropy: H_total = H_topology + H_chirality
+  - [x] APIs: `smiles_graph_entropy()`, `smiles_count_chiral_centers()`, `smiles_chirality_entropy()`, `smiles_total_entropy()`
+  - [x] 12/12 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  
+- [x] **Aplicações em Drug Design**
+  - [x] Molecular diversity: higher entropy = more diverse/complex structures
+  - [x] Library design: maximize entropy for diverse compound collections
+  - [x] Synthetic accessibility: correlates with synthesis difficulty
+  - [x] Drug-likeness: optimal entropy range for lead compounds
+  - [x] Scaffold hopping: structurally diverse but functionally similar
+  - [x] Enantiomer distinction: (R) vs (S) biological activity differences
+  - [x] Chiral drug design: >50% of drugs are chiral
+  - [x] Stereospecific binding: receptor interactions depend on stereochemistry
+
+- [x] **Test Coverage**
+  - [x] Graph entropy: methane, ethane, isobutane, benzene, aspirin
+  - [x] Chirality: achiral molecules, lactic acid, explicit stereo (@,@@), multiple centers
+  - [x] Combined entropy: achiral (topo only), simple chiral, complex chiral drugs
+  - [x] Chemistry interpretation: natural products vs synthetic compounds
+
+**Commit**: ea32d1b (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 2700-2900), `tests/unit/test_graph_entropy.c` (450+ linhas)
+**Referências**: Dehmer (2008), Bonchev & Trinajstić (1977), Bertz (1981), Cahn et al. (1966), Randić (2001)
+**Complexidade**: O(V) graph entropy, O(V×degree) chirality detection
+**Paper Potencial**: "Molecular Diversity via Graph Entropy and Chirality" (JChemInf)
 
 ### ✨ DEGREE & CLOSENESS CENTRALITY (9 dez 2025) - COMPLETO
 

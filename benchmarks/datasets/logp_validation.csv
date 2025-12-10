@@ -1,0 +1,47 @@
+# LogP Validation Dataset
+# Source: Experimental values from DrugBank, PubChem, and literature
+# Format: SMILES,Name,Experimental_LogP,Reference
+
+# Simple hydrocarbons
+C,Methane,-0.77,PubChem
+CC,Ethane,1.81,PubChem
+CCC,Propane,2.36,PubChem
+CCCC,Butane,2.89,PubChem
+CCCCC,Pentane,3.39,PubChem
+
+# Alcohols
+CO,Methanol,-0.74,DrugBank
+CCO,Ethanol,-0.31,DrugBank
+CCCO,Propanol,0.25,DrugBank
+CCCCO,Butanol,0.88,DrugBank
+
+# Aromatics
+c1ccccc1,Benzene,2.13,PubChem
+Cc1ccccc1,Toluene,2.73,PubChem
+c1ccc(O)cc1,Phenol,1.46,DrugBank
+
+# Acids
+C(=O)O,Formic acid,-0.54,PubChem
+CC(=O)O,Acetic acid,-0.17,PubChem
+CCC(=O)O,Propanoic acid,0.33,PubChem
+
+# Ketones and aldehydes
+CC(=O)C,Acetone,-0.24,PubChem
+CCC=O,Propanal,0.59,PubChem
+
+# Drugs (simple)
+CC(=O)Oc1ccccc1C(=O)O,Aspirin,1.19,DrugBank
+CN1C=NC2=C1C(=O)N(C(=O)N2C)C,Caffeine,-0.07,DrugBank
+CC(C)Cc1ccc(cc1)C(C)C(=O)O,Ibuprofen,3.97,DrugBank
+
+# Amines
+CN,Methylamine,-0.57,PubChem
+CCN,Ethylamine,-0.13,PubChem
+
+# Ethers
+COC,Dimethyl ether,0.10,PubChem
+CCOC,Ethyl methyl ether,0.87,PubChem
+
+# Halogens
+CCCl,Chloroethane,1.43,PubChem
+CCBr,Bromoethane,1.61,PubChem

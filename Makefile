@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -144,6 +144,13 @@ test-cip:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_cip_stereochemistry $(TEST_DIR)/test_cip_stereochemistry.c -lm
 	@echo "=== Running CIP Stereochemistry Tests ==="
 	@$(TEST_BUILD)/test_cip_stereochemistry
+
+test-logp:
+	@echo "=== Building LogP Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_logp $(TEST_DIR)/test_logp.c -lm
+	@echo "=== Running LogP Tests ==="
+	@$(TEST_BUILD)/test_logp
 
 # ===== BENCHMARKS =====# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr bench-hybridization

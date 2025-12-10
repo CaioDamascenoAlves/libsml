@@ -1,0 +1,17 @@
+# Python dependencies for benchmarking
+# Install with: pip install -r requirements.txt
+
+# Core scientific computing
+numpy>=1.24.0
+pandas>=2.0.0
+scipy>=1.10.0
+
+# Cheminformatics
+rdkit>=2025.9.3
+
+# Plotting and visualization
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# Optional: faster computation
+numba>=0.57.0

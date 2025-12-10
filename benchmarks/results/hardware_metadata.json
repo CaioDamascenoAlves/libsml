@@ -1,0 +1,382 @@
+{
+  "timestamp": "2025-12-10T01:41:35.279018",
+  "cpu": {
+    "model": "AMD Ryzen 5 5500U with Radeon Graphics",
+    "architecture": "X86_64",
+    "cores_physical": 6,
+    "cores_logical": 12,
+    "frequency_mhz": {
+      "current": 2321.955583333333,
+      "min": 1113.0,
+      "max": 4056.0
+    },
+    "cache_l1": "N/A",
+    "cache_l2": 65536,
+    "cache_l3": 524288,
+    "vendor": "AuthenticAMD",
+    "flags": [
+      "3dnowprefetch",
+      "abm",
+      "adx",
+      "aes",
+      "aperfmperf",
+      "apic",
+      "arat",
+      "avic",
+      "avx",
+      "avx2",
+      "bmi1",
+      "bmi2",
+      "bpext",
+      "cat_l3",
+      "cdp_l3",
+      "clflush",
+      "clflushopt",
+      "clwb",
+      "clzero",
+      "cmov"
+    ]
+  },
+  "memory": {
+    "total_gb": 17.43,
+    "available_gb": 8.59,
+    "used_gb": 8.84,
+    "percent_used": 50.7,
+    "swap_total_gb": 8.0,
+    "swap_used_gb": 0.0
+  },
+  "disk": [
+    {
+      "device": "/dev/nvme0n1p2",
+      "mountpoint": "/",
+      "fstype": "ext4",
+      "total_gb": 232.64,
+      "used_gb": 61.73,
+      "free_gb": 159.02,
+      "percent_used": 28.0
+    },
+    {
+      "device": "/dev/loop1",
+      "mountpoint": "/snap/bare/5",
+      "fstype": "squashfs",
+      "total_gb": 0.0,
+      "used_gb": 0.0,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop0",
+      "mountpoint": "/snap/code/205",
+      "fstype": "squashfs",
+      "total_gb": 0.32,
+      "used_gb": 0.32,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop2",
+      "mountpoint": "/snap/core20/2599",
+      "fstype": "squashfs",
+      "total_gb": 0.06,
+      "used_gb": 0.06,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop3",
+      "mountpoint": "/snap/core20/2682",
+      "fstype": "squashfs",
+      "total_gb": 0.06,
+      "used_gb": 0.06,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop4",
+      "mountpoint": "/snap/core22/2111",
+      "fstype": "squashfs",
+      "total_gb": 0.07,
+      "used_gb": 0.07,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop5",
+      "mountpoint": "/snap/core22/2163",
+      "fstype": "squashfs",
+      "total_gb": 0.07,
+      "used_gb": 0.07,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop6",
+      "mountpoint": "/snap/core24/1151",
+      "fstype": "squashfs",
+      "total_gb": 0.07,
+      "used_gb": 0.07,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop7",
+      "mountpoint": "/snap/core24/1225",
+      "fstype": "squashfs",
+      "total_gb": 0.07,
+      "used_gb": 0.07,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop11",
+      "mountpoint": "/snap/firmware-updater/167",
+      "fstype": "squashfs",
+      "total_gb": 0.01,
+      "used_gb": 0.01,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop10",
+      "mountpoint": "/snap/firmware-updater/210",
+      "fstype": "squashfs",
+      "total_gb": 0.02,
+      "used_gb": 0.02,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop9",
+      "mountpoint": "/snap/firefox/7298",
+      "fstype": "squashfs",
+      "total_gb": 0.24,
+      "used_gb": 0.24,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop8",
+      "mountpoint": "/snap/firefox/6738",
+      "fstype": "squashfs",
+      "total_gb": 0.24,
+      "used_gb": 0.24,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop12",
+      "mountpoint": "/snap/gnome-3-38-2004/143",
+      "fstype": "squashfs",
+      "total_gb": 0.34,
+      "used_gb": 0.34,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop13",
+      "mountpoint": "/snap/gnome-42-2204/202",
+      "fstype": "squashfs",
+      "total_gb": 0.5,
+      "used_gb": 0.5,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop14",
+      "mountpoint": "/snap/gnome-42-2204/226",
+      "fstype": "squashfs",
+      "total_gb": 0.5,
+      "used_gb": 0.5,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop15",
+      "mountpoint": "/snap/gnome-46-2404/125",
+      "fstype": "squashfs",
+      "total_gb": 0.6,
+      "used_gb": 0.6,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop16",
+      "mountpoint": "/snap/gnome-46-2404/145",
+      "fstype": "squashfs",
+      "total_gb": 0.65,
+      "used_gb": 0.65,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop17",
+      "mountpoint": "/snap/gtk-common-themes/1535",
+      "fstype": "squashfs",
+      "total_gb": 0.09,
+      "used_gb": 0.09,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop18",
+      "mountpoint": "/snap/kubectl/3677",
+      "fstype": "squashfs",
+      "total_gb": 0.01,
+      "used_gb": 0.01,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop19",
+      "mountpoint": "/snap/kubectl/3689",
+      "fstype": "squashfs",
+      "total_gb": 0.01,
+      "used_gb": 0.01,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop20",
+      "mountpoint": "/snap/mesa-2404/1165",
+      "fstype": "squashfs",
+      "total_gb": 0.39,
+      "used_gb": 0.39,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop22",
+      "mountpoint": "/snap/snap-store/1248",
+      "fstype": "squashfs",
+      "total_gb": 0.01,
+      "used_gb": 0.01,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop21",
+      "mountpoint": "/snap/mesa-2404/912",
+      "fstype": "squashfs",
+      "total_gb": 0.28,
+      "used_gb": 0.28,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop23",
+      "mountpoint": "/snap/snap-store/1270",
+      "fstype": "squashfs",
+      "total_gb": 0.01,
+      "used_gb": 0.01,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop24",
+      "mountpoint": "/snap/snapd/25202",
+      "fstype": "squashfs",
+      "total_gb": 0.05,
+      "used_gb": 0.05,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop25",
+      "mountpoint": "/snap/snapd/25577",
+      "fstype": "squashfs",
+      "total_gb": 0.05,
+      "used_gb": 0.05,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop26",
+      "mountpoint": "/snap/snapd-desktop-integration/253",
+      "fstype": "squashfs",
+      "total_gb": 0.0,
+      "used_gb": 0.0,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop27",
+      "mountpoint": "/snap/snapd-desktop-integration/315",
+      "fstype": "squashfs",
+      "total_gb": 0.0,
+      "used_gb": 0.0,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop28",
+      "mountpoint": "/snap/spotify/89",
+      "fstype": "squashfs",
+      "total_gb": 0.19,
+      "used_gb": 0.19,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop30",
+      "mountpoint": "/snap/thunderbird/915",
+      "fstype": "squashfs",
+      "total_gb": 0.22,
+      "used_gb": 0.22,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/loop29",
+      "mountpoint": "/snap/thunderbird/796",
+      "fstype": "squashfs",
+      "total_gb": 0.22,
+      "used_gb": 0.22,
+      "free_gb": 0.0,
+      "percent_used": 100.0
+    },
+    {
+      "device": "/dev/nvme0n1p1",
+      "mountpoint": "/boot/efi",
+      "fstype": "vfat",
+      "total_gb": 1.05,
+      "used_gb": 0.01,
+      "free_gb": 1.04,
+      "percent_used": 0.6
+    },
+    {
+      "device": "/dev/sda3",
+      "mountpoint": "/media/caio/288E96DB8E96A13C",
+      "fstype": "ntfs3",
+      "total_gb": 237.72,
+      "used_gb": 188.51,
+      "free_gb": 49.22,
+      "percent_used": 79.3
+    }
+  ],
+  "storage_type": [
+    {
+      "device": "/dev/sda3",
+      "type": "SSD/NVMe"
+    }
+  ],
+  "gpu": [
+    {
+      "name": "00.0 Non-Volatile memory controller: Solid State Storage Technology Corporation CL1-3D256-Q11 NVMe SSD M.2 (rev 03)"
+    },
+    {
+      "name": "00.0 VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Lucienne (rev c2)"
+    }
+  ],
+  "os": {
+    "system": "Linux",
+    "release": "6.14.0-36-generic",
+    "version": "#36~24.04.1-Ubuntu SMP PREEMPT_DYNAMIC Wed Oct 15 15:45:17 UTC 2",
+    "distribution": "N/A",
+    "kernel": "6.14.0-36-generic",
+    "hostname": "caiodb",
+    "python_version": "3.12.3"
+  },
+  "compiler": {
+    "error": "[Errno 2] No such file or directory: 'clang'"
+  }
+}

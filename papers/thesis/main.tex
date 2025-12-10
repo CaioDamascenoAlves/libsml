@@ -442,6 +442,9 @@ A validação de valência implementa regras da teoria VSEPR (Valence Shell Elec
     \item \textbf{Cargas}: [NH4]+ (N com carga +1 pode ter 4 ligações), [O]- (O com carga -1 pode ter 1 ligação)
 \end{itemize}
 
+% Incluir capítulo de propriedades moleculares e predição ADME
+\include{chapters/molecular_properties}
+
 \chapter{Experimentos e Resultados}
 
 \section{Setup Experimental}
@@ -449,8 +452,8 @@ A validação de valência implementa regras da teoria VSEPR (Valence Shell Elec
 \subsection{Ambiente}
 
 \begin{itemize}
-    \item \textbf{Hardware}: AMD Ryzen 9 5900X, 32GB RAM
-    \item \textbf{OS}: Linux Ubuntu 24.04 LTS
+    \item \textbf{Hardware}: AMD Ryzen 5 5500U (6-core, 12-thread, Zen 2, 7nm), 20GB DDR4 RAM, 256GB NVMe SSD
+    \item \textbf{OS}: Linux Ubuntu 24.04 LTS (Kernel 6.14.0-36-generic)
     \item \textbf{Compilador}: GCC 13.3.0 com flags \texttt{-O3 -march=native}
 \end{itemize}
 
@@ -679,5 +682,10 @@ Direções futuras incluem:
 
 \bibliographystyle{plain}
 \bibliography{../bib/references}
+
+\appendix
+
+% Incluir catálogo completo de algoritmos implementados
+\include{chapters/algorithms_catalog}
 
 \end{document}

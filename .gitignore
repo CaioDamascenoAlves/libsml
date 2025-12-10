@@ -60,3 +60,11 @@ tests/debug/debug_*
 # Test executables
 tests/unit/test_*
 !tests/unit/*.c
+benchmarks/venv/
+
+# Large datasets (>100MB)
+benchmarks/datasets/chembl/chembl_druglike.csv
+benchmarks/datasets/chembl/chembl_36_chemreps.txt
+benchmarks/datasets/chembl/chembl_36_chemreps.txt.gz
+benchmarks/datasets/chembl/chembl_smiles_only.txt
+benchmarks/datasets/chembl/chembl_medium_100k.csv

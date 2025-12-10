@@ -1,0 +1,90 @@
+Using libsml binary: /home/caio/Área de trabalho/libsml-git/benchmarks/build/benchmark_stdin_batch
+================================================================================
+ChEMBL Benchmark OPTIMIZED: libsml vs RDKit 2025.9.3
+================================================================================
+
+Carregando datasets/chembl/chembl_small_10k.csv...
+✓ 10000 moléculas carregadas
+
+Iniciando processador libsml (modo persistente)...
+
+Processando moléculas (modo otimizado)...
+  723/10000 (7.2%) - 1445.2 mol/s - ETA: 6s        1469/10000 (14.7%) - Avg: 1468.0 mol/s - Instant: 1490.7 mol/s - ETA: 6s        2206/10000 (22.1%) - Avg: 1469.6 mol/s - Instant: 1473.0 mol/s - ETA: 5s        2944/10000 (29.4%) - Avg: 1470.9 mol/s - Instant: 1474.8 mol/s - ETA: 5s        3699/10000 (37.0%) - Avg: 1478.6 mol/s - Instant: 1509.1 mol/s - ETA: 4s        4467/10000 (44.7%) - Avg: 1487.9 mol/s - Instant: 1534.8 mol/s - ETA: 4s        5228/10000 (52.3%) - Avg: 1492.6 mol/s - Instant: 1520.6 mol/s - ETA: 3s        5978/10000 (59.8%) - Avg: 1493.4 mol/s - Instant: 1499.1 mol/s - ETA: 3s        6725/10000 (67.2%) - Avg: 1493.4 mol/s - Instant: 1493.5 mol/s - ETA: 2s        7484/10000 (74.8%) - Avg: 1495.8 mol/s - Instant: 1517.5 mol/s - ETA: 2s        8215/10000 (82.2%) - Avg: 1492.6 mol/s - Instant: 1460.4 mol/s - ETA: 1s        8953/10000 (89.5%) - Avg: 1491.1 mol/s - Instant: 1474.8 mol/s - ETA: 1s        9678/10000 (96.8%) - Avg: 1487.8 mol/s - Instant: 1448.1 mol/s - ETA: 0s      
+
+✓ Processamento concluído em 6.8s (1050.1 mol/s)
+  Sucessos: 7,092 moléculas
+  Falhas RDKit: 0
+  Falhas libsml: 2908
+  Taxa de sucesso: 70.9%
+
+✓ Resultados salvos: datasets/results/chembl_optimized_7092.csv
+
+================================================================================
+ANÁLISE ESTATÍSTICA
+================================================================================
+
+LogP:
+  n = 7,092
+  r = 0.7455
+  r² = 0.5558
+  RMSE = 2.8087
+  MAE = 2.2016
+  Linear fit: y = 0.967x + 2.247
+  p-value = 0.00e+00
+
+TPSA (Ų):
+  n = 7,092
+  r = 0.9724
+  r² = 0.9455
+  RMSE = 20.3172
+  MAE = 12.3126
+  Linear fit: y = 0.996x + 8.315
+  p-value = 0.00e+00
+
+Molecular Weight (Da):
+  n = 7,092
+  r = 0.9866
+  r² = 0.9734
+  RMSE = 33.1342
+  MAE = 20.3668
+  Linear fit: y = 0.987x + -0.239
+  p-value = 0.00e+00
+
+H-Bond Donors:
+  n = 7,092
+  r = 0.9129
+  r² = 0.8334
+  RMSE = 1.9478
+  MAE = 1.3199
+  Linear fit: y = 1.132x + 1.087
+  p-value = 0.00e+00
+
+H-Bond Acceptors:
+  n = 7,092
+  r = 0.9181
+  r² = 0.8429
+  RMSE = 2.4644
+  MAE = 1.2435
+  Linear fit: y = 1.261x + -0.400
+  p-value = 0.00e+00
+
+✓ Estatísticas salvas: datasets/results/chembl_optimized_stats_7092.json
+
+================================================================================
+BENCHMARK OPTIMIZED COMPLETO!
+================================================================================
+
+Resumo:
+  Total processado: 7,092 moléculas
+  Falhas RDKit: 0
+  Falhas libsml: 2908
+  Taxa de sucesso: 70.9%
+
+Resultados em: datasets/results
+
+================================================================================
+OTIMIZAÇÃO DE PERFORMANCE
+================================================================================
+Versão anterior (spawn por molécula): 32-50 mol/s (degrada)
+Versão otimizada (processo persistente): ~100-300 mol/s (estável)
+Ganho estimado: 3-10× mais rápido!

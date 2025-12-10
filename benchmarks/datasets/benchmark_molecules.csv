@@ -1,0 +1,49 @@
+# Molecular Properties Benchmark Dataset
+# Format: SMILES,Name,Category
+# Drugs
+CC(=O)Oc1ccccc1C(=O)O,Aspirin,Drug
+CC(C)Cc1ccc(cc1)C(C)C(=O)O,Ibuprofen,Drug
+CC(=O)Nc1ccc(O)cc1,Paracetamol,Drug
+CN1C=NC2=C1C(=O)N(C(=O)N2C)C,Caffeine,Drug
+CC(C)NCC(O)COc1ccccc1,Propranolol,Drug
+CC12CCC3C(C1CCC2O)CCC4=C3C=CC(=C4)O,Estradiol,Drug
+CN1CCC23C4C1CC5=C2C(=C(C=C5)O)OC3C(C=C4)O,Morphine,Drug
+# Aromatics
+c1ccccc1,Benzene,Aromatic
+Cc1ccccc1,Toluene,Aromatic
+c1ccc(O)cc1,Phenol,Aromatic
+c1ccc(N)cc1,Aniline,Aromatic
+c1ccc2ccccc2c1,Naphthalene,Aromatic
+# Aliphatics
+C,Methane,Alkane
+CC,Ethane,Alkane
+CCC,Propane,Alkane
+CCCC,Butane,Alkane
+CCCCC,Pentane,Alkane
+CCCCCC,Hexane,Alkane
+# Alcohols
+CO,Methanol,Alcohol
+CCO,Ethanol,Alcohol
+CCCO,Propanol,Alcohol
+CCCCO,Butanol,Alcohol
+OCC(O)CO,Glycerol,Alcohol
+# Acids
+C(=O)O,Formic_acid,Acid
+CC(=O)O,Acetic_acid,Acid
+CCC(=O)O,Propanoic_acid,Acid
+CCCC(=O)O,Butanoic_acid,Acid
+# Ketones
+CC(=O)C,Acetone,Ketone
+CCCC(=O)C,2-Pentanone,Ketone
+# Ethers
+COC,Dimethyl_ether,Ether
+CCOCC,Diethyl_ether,Ether
+# Amines
+CN,Methylamine,Amine
+CCN,Ethylamine,Amine
+CCNCC,Diethylamine,Amine
+# Halogenated
+CCCl,Chloroethane,Halogenated
+CCBr,Bromoethane,Halogenated
+Clc1ccccc1,Chlorobenzene,Halogenated
+Brc1ccccc1,Bromobenzene,Halogenated

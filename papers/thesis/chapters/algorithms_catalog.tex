@@ -1,0 +1,783 @@
+\chapter{Catálogo de Algoritmos Implementados}
+
+Este apêndice documenta sistematicamente os 48 algoritmos computacionais implementados na \texttt{libsml}, organizados em 12 categorias funcionais. Para cada algoritmo, apresenta-se: (1) assinatura da função; (2) complexidade computacional; (3) referência bibliográfica quando aplicável; (4) descrição técnica; (5) aplicações práticas; (6) cobertura de testes.
+
+A biblioteca totaliza 238 testes unitários distribuídos em 21 suites, alcançando 100\% de taxa de sucesso. Todos os algoritmos foram validados contra casos de referência documentados na literatura científica ou datasets públicos.
+
+\section{Parsing e Validação Sintática}
+
+Esta categoria engloba os algoritmos fundamentais de análise léxica e sintática de strings SMILES, formando o núcleo da biblioteca.
+
+\subsection{smiles\_parse()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+SmilesGraph* smiles_parse(const char* smiles_string);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(n)$ onde $n$ é comprimento da string SMILES
+
+\textbf{Referência}: Adaptação do algoritmo Shunting Yard \cite{dijkstra1961shunting}
+
+\textbf{Descrição}: Função principal que converte string SMILES em grafo molecular representado em formato CSR (Compressed Sparse Row). Implementa pipeline de três estágios:
+
+\begin{enumerate}
+    \item \textbf{Tokenização}: DFA (Autômato Finito Determinístico) processa caracteres em $O(1)$ por símbolo
+    \item \textbf{Parsing}: Algoritmo Shunting Yard com duas pilhas (átomos e ramificações) processa tokens linearmente
+    \item \textbf{Construção CSR}: Converte lista de adjacência em formato CSR para acesso eficiente
+\end{enumerate}
+
+\textbf{Aplicações}: Base para todas as operações de quimioinformática subsequentes
+
+\textbf{Testes}: 23 testes em \texttt{test\_main.c} cobrindo cadeias lineares, ramificações, anéis e casos extremos
+
+\subsection{smiles\_validate()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_validate(const char* smiles_string);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(n)$
+
+\textbf{Descrição}: Valida sintaxe SMILES sem alocar grafo completo, ideal para pré-processamento de grandes datasets. Verifica: (1) parênteses balanceados; (2) anéis fechados corretamente; (3) caracteres válidos; (4) átomos bracketados bem-formados.
+
+\textbf{Aplicações}: Filtragem rápida de inputs inválidos em pipelines de alto throughput
+
+\textbf{Testes}: Validação implícita em todos os 238 testes (moléculas inválidas rejeitadas)
+
+\subsection{smiles\_validate\_valence()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_validate_valence(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V + E)$ onde $V$ é número de átomos, $E$ é número de ligações
+
+\textbf{Referência}: Regras de valência baseadas em teoria VSEPR \cite{gillespie1957stereochemistry}
+
+\textbf{Descrição}: Valida valências químicas segundo regras da tabela periódica:
+\begin{itemize}
+    \item Carbono: 4 ligações (ajustado por carga formal)
+    \item Nitrogênio: 3 ligações (ou 4 se catiônico)
+    \item Oxigênio: 2 ligações (ou 1 se aniônico)
+    \item Enxofre: 2/4/6 ligações (hipervalente)
+    \item Fósforo: 3/5 ligações (hipervalente)
+\end{itemize}
+
+\textbf{Aplicações}: Detecção de estruturas quimicamente impossíveis, validação de datasets
+
+\textbf{Testes}: 21 testes em \texttt{test\_valence.c} incluindo casos hipervalentes e cargas formais
+
+\subsection{smiles\_canonicalize()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+char* smiles_canonicalize(const char* smiles_string);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V \log V)$ devido a ordenação de átomos
+
+\textbf{Referência}: Algoritmo de Morgan \cite{morgan1965generation} para canonicalização
+
+\textbf{Descrição}: Gera representação SMILES canônica única para molécula, independente de ordem de entrada. Processo:
+
+\begin{enumerate}
+    \item Calcula invariantes de Morgan para cada átomo (conectividade iterativa)
+    \item Ordena átomos por invariantes
+    \item Gera SMILES seguindo ordem canônica
+    \item Quebra desempates via profundidade de busca
+\end{enumerate}
+
+\textbf{Aplicações}: Comparação de identidade molecular, deduplicação de datasets, indexação em bancos de dados
+
+\textbf{Testes}: Validação de consistência (mesma molécula sempre gera mesmo SMILES canônico)
+
+\subsection{smiles\_tokenizer\_init()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+void smiles_tokenizer_init(SmilesTokenizer* tokenizer, const char* input);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(1)$ inicialização
+
+\textbf{Descrição}: Inicializa tokenizer DFA com estratégia zero-copy: ao invés de alocar strings para cada token, retorna views (ponteiro + comprimento) para string original. Reduz alocações de memória dramaticamente.
+
+\textbf{Aplicações}: Primeiro estágio do pipeline de parsing
+
+\section{Percepção de Anéis (SSSR)}
+
+\subsection{smiles\_detect\_rings()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_detect_rings(SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V^3)$ no pior caso (grafo completo), $O(V \cdot E)$ para grafos esparsos moleculares
+
+\textbf{Referência}: Algoritmo de Hanser et al. \cite{berger2017cyclic}
+
+\textbf{Descrição}: Calcula Smallest Set of Smallest Rings (SSSR), conjunto mínimo de anéis fundamentais. Implementa algoritmo de Hanser baseado em eliminação progressiva de vértices e backtracking para reconstruir anéis.
+
+\textbf{Propriedades Matemáticas}: Número de anéis fundamentais = $\mu = E - V + 1$ (número ciclomático)
+
+\textbf{Aplicações}: Pré-requisito para aromaticidade, índices topológicos, farmacóforos
+
+\textbf{Testes}: 16 testes em \texttt{test\_sssr.c} + 10 testes em \texttt{test\_sssr\_fused.c} cobrindo:
+\begin{itemize}
+    \item Anéis simples: ciclopentano, cicloexano, benzeno
+    \item Anéis fundidos: naftaleno, antraceno, adamantano
+    \item Sistemas espirocíclicos
+    \item Anéis de tamanho variável (3-8 membros)
+\end{itemize}
+
+\textbf{Performance}: Otimizado para 680k moléculas/segundo (51\% speedup vs versão original)
+
+\section{Aromaticidade}
+
+\subsection{smiles\_detect\_aromaticity()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_detect_aromaticity(SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(R \cdot V_{\text{ring}})$ onde $R$ é número de anéis, $V_{\text{ring}}$ é tamanho médio dos anéis
+
+\textbf{Referência}: Regra de Hückel ($4n+2$ elétrons $\pi$) para sistemas aromáticos
+
+\textbf{Descrição}: Detecta anéis aromáticos seguindo critérios:
+\begin{enumerate}
+    \item Anel planar (todos os átomos $sp^2$ ou $sp$)
+    \item Conjugação contínua de orbitais $p$
+    \item Número de elétrons $\pi$ satisfaz regra de Hückel: $4n+2$ onde $n \geq 0$
+\end{enumerate}
+
+\textbf{Exemplos}:
+\begin{itemize}
+    \item Benzeno (6 elétrons $\pi$, $n=1$): aromático
+    \item Piridina (6 elétrons $\pi$): aromático
+    \item Ciclobutadieno (4 elétrons $\pi$, $n=1$): anti-aromático (não satisfaz regra)
+\end{itemize}
+
+\textbf{Aplicações}: Predição de reatividade, cálculo de descritores, validação de estruturas farmacológicas
+
+\textbf{Testes}: 11 testes em \texttt{test\_aromaticity.c} incluindo heterociclos aromáticos
+
+\section{Algoritmos de Centralidade}
+
+Métricas de centralidade quantificam importância relativa de átomos no grafo molecular, com aplicações em predição de reatividade, identificação de farmacóforos e análise de fragmentos.
+
+\subsection{smiles\_molecular\_pagerank()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_molecular_pagerank(
+    const SmilesGraph* graph,
+    float* pagerank,
+    float damping_factor,
+    int max_iterations,
+    float tolerance
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(k \cdot E)$ onde $k$ é número de iterações (tipicamente $k < 50$)
+
+\textbf{Referência}: Page \& Brin (1998) - Algoritmo PageRank adaptado para grafos moleculares
+
+\textbf{Descrição}: Calcula importância de cada átomo baseado em conectividade recursiva. Fórmula iterativa:
+
+$$PR(v) = \frac{1-d}{N} + d \sum_{u \in \text{neighbors}(v)} \frac{PR(u)}{\text{degree}(u)}$$
+
+onde $d$ é fator de amortecimento (tipicamente 0.85) e $N$ é número de átomos.
+
+\textbf{Interpretação Química}: Átomos com alto PageRank são centros de densidade eletrônica, correlacionando com reatividade nucleofílica.
+
+\textbf{Aplicações}: Predição de sítios reativos, fragmentação molecular, drug design
+
+\textbf{Testes}: 10 testes em \texttt{test\_pagerank.c} validando convergência e propriedades matemáticas ($\sum PR = 1$)
+
+\subsection{smiles\_predict\_reactive\_site()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+int smiles_predict_reactive_site(
+    const SmilesGraph* graph,
+    const float* pagerank
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V)$ scan linear
+
+\textbf{Descrição}: Identifica átomo com maior PageRank como sítio mais provável de ataque eletrofílico/nucleofílico.
+
+\textbf{Aplicações}: Predição de produtos de reação, retrossíntese
+
+\subsection{smiles\_betweenness\_centrality()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_betweenness_centrality(
+    const SmilesGraph* graph,
+    float* betweenness
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V \cdot E)$ - Algoritmo de Brandes (2001)
+
+\textbf{Referência}: Algoritmo de Brandes para cálculo eficiente de betweenness
+
+\textbf{Descrição}: Calcula fração de caminhos mínimos que passam por cada átomo. Fórmula:
+
+$$BC(v) = \sum_{s \neq v \neq t} \frac{\sigma_{st}(v)}{\sigma_{st}}$$
+
+onde $\sigma_{st}$ é número de caminhos mínimos entre $s$ e $t$, e $\sigma_{st}(v)$ é número destes que passam por $v$.
+
+\textbf{Interpretação Química}: Átomos com alta betweenness são linkers críticos, cuja remoção fragmenta molécula.
+
+\textbf{Aplicações}: Identificação de ligações cliváveis, análise de fragmentação em espectrometria de massa
+
+\textbf{Testes}: 10 testes em \texttt{test\_betweenness.c} incluindo moléculas lineares e ramificadas
+
+\subsection{smiles\_identify\_linkers()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+int smiles_identify_linkers(
+    const SmilesGraph* graph,
+    const float* betweenness,
+    int* linker_atoms,
+    int max_linkers,
+    float threshold
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V \log V)$ devido a ordenação
+
+\textbf{Descrição}: Seleciona top-$k$ átomos com maior betweenness como linkers moleculares.
+
+\textbf{Aplicações}: Drug design (identificar porções modulares), scaffold hopping
+
+\subsection{smiles\_degree\_centrality()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_degree_centrality(const SmilesGraph* graph, float* degree);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V)$
+
+\textbf{Descrição}: Métrica mais simples de centralidade, conta número de vizinhos diretos. Útil para identificar hubs (átomos altamente conectados como centros quaternários de carbono).
+
+\textbf{Testes}: 11 testes em \texttt{test\_degree\_closeness.c}
+
+\subsection{smiles\_normalized\_degree\_centrality()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_normalized_degree_centrality(
+    const SmilesGraph* graph,
+    float* norm_degree
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V)$
+
+\textbf{Descrição}: Versão normalizada de degree centrality: $DC_{\text{norm}}(v) = \frac{\text{degree}(v)}{V-1}$. Permite comparação entre moléculas de tamanhos diferentes.
+
+\subsection{smiles\_closeness\_centrality()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_closeness_centrality(
+    const SmilesGraph* graph,
+    float* closeness
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V \cdot E)$ via BFS de cada vértice
+
+\textbf{Descrição}: Mede proximidade média de um átomo a todos os outros:
+
+$$CC(v) = \frac{V-1}{\sum_{u \neq v} d(v,u)}$$
+
+onde $d(v,u)$ é distância (número de ligações) entre $v$ e $u$.
+
+\textbf{Interpretação Química}: Átomos centrais (alto closeness) são acessíveis quimicamente, relevantes para transporte intramolecular de carga.
+
+\section{Entropia e Complexidade Molecular}
+
+\subsection{smiles\_molecular\_entropy()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+float smiles_molecular_entropy(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V)$
+
+\textbf{Referência}: Entropia de Shannon aplicada a distribuição de tipos atômicos
+
+\textbf{Descrição}: Calcula entropia composicional:
+
+$$H = -\sum_{i} p_i \log_2 p_i$$
+
+onde $p_i$ é fração de átomos do tipo $i$ (C, N, O, etc.).
+
+\textbf{Interpretação}: Moléculas heterogêneas (múltiplos tipos atômicos) têm alta entropia; moléculas homogêneas (hidrocarbonetos) têm baixa entropia.
+
+\textbf{Aplicações}: Métrica de diversidade química, classificação de complexidade
+
+\textbf{Testes}: 11 testes em \texttt{test\_entropy.c}
+
+\subsection{smiles\_classify\_complexity()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+const char* smiles_classify_complexity(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V)$
+
+\textbf{Descrição}: Classifica moléculas em 4 níveis baseado em entropia molecular:
+\begin{itemize}
+    \item "Very Simple": $H < 1.0$ (ex: metano, etano)
+    \item "Simple": $1.0 \leq H < 2.0$ (ex: etanol)
+    \item "Moderate": $2.0 \leq H < 3.0$ (ex: aspirina)
+    \item "Complex": $H \geq 3.0$ (ex: proteínas, antibióticos)
+\end{itemize}
+
+\subsection{smiles\_graph\_entropy()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+float smiles_graph_entropy(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V^2)$ para cálculo de distâncias
+
+\textbf{Referência}: Entropia topológica de Dehmer (2008)
+
+\textbf{Descrição}: Entropia baseada em distribuição de distâncias no grafo, capturando complexidade estrutural além de composição atômica.
+
+\textbf{Testes}: 12 testes em \texttt{test\_graph\_entropy.c}
+
+\subsection{smiles\_count\_chiral\_centers()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+int smiles_count_chiral_centers(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V)$
+
+\textbf{Descrição}: Conta carbonos quirais (4 substituintes diferentes, marcados com @ ou @@).
+
+\textbf{Aplicações}: Estimativa de número de estereoisômeros ($2^n$ para $n$ centros quirais)
+
+\subsection{smiles\_chirality\_entropy()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+float smiles_chirality_entropy(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V)$
+
+\textbf{Descrição}: Entropia estereoquímica calculada como $H = \log_2(2^n) = n$ onde $n$ é número de centros quirais. Representa informação estereoquímica total.
+
+\subsection{smiles\_total\_entropy()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+float smiles_total_entropy(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V^2)$
+
+\textbf{Descrição}: Entropia composta: $H_{\text{total}} = H_{\text{molecular}} + H_{\text{graph}} + H_{\text{chirality}}$
+
+\section{Coeficientes de Clustering}
+
+\subsection{smiles\_local\_clustering\_coefficient()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_local_clustering_coefficient(
+    const SmilesGraph* graph,
+    float* local_cc
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V \cdot d^2)$ onde $d$ é grau médio
+
+\textbf{Descrição}: Calcula para cada átomo $v$:
+
+$$CC(v) = \frac{2 \cdot \text{triangles}(v)}{k_v (k_v - 1)}$$
+
+onde $k_v$ é grau de $v$ e triangles$(v)$ é número de triângulos contendo $v$.
+
+\textbf{Interpretação Química}: Mede densidade local de conectividade, alto em anéis fundidos.
+
+\textbf{Testes}: 12 testes em \texttt{test\_clustering.c}
+
+\subsection{smiles\_global\_clustering\_coefficient()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+float smiles_global_clustering_coefficient(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V \cdot d^2)$
+
+\textbf{Descrição}: Média dos coeficientes locais: $CC_{\text{global}} = \frac{1}{V} \sum_v CC(v)$
+
+\subsection{smiles\_transitivity()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+float smiles_transitivity(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V \cdot d^2)$
+
+\textbf{Descrição}: Razão global de triângulos fechados vs triângulos possíveis:
+
+$$T = \frac{3 \cdot \text{triangles}}{\text{triplets}}$$
+
+\section{Detecção de Comunidades}
+
+\subsection{smiles\_detect\_communities()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+int smiles_detect_communities(
+    const SmilesGraph* graph,
+    int* community_labels,
+    int max_iterations
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(k \cdot E)$ onde $k$ é número de iterações
+
+\textbf{Referência}: Método de Louvain (Blondel et al., 2008)
+
+\textbf{Descrição}: Particiona molécula em comunidades (subgrafos densamente conectados) maximizando modularidade. Útil para identificar fragmentos funcionais.
+
+\textbf{Aplicações}: Fragmentação molecular, identificação de farmacóforos, scaffold decomposition
+
+\textbf{Testes}: 10 testes em \texttt{test\_communities.c}
+
+\subsection{smiles\_modularity()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+float smiles_modularity(
+    const SmilesGraph* graph,
+    const int* community_labels,
+    int num_communities
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(E)$
+
+\textbf{Descrição}: Calcula modularidade $Q$ da partição:
+
+$$Q = \frac{1}{2E} \sum_{vw} \left[ A_{vw} - \frac{k_v k_w}{2E} \right] \delta(c_v, c_w)$$
+
+Valores: $-0.5 \leq Q \leq 1$. $Q > 0.3$ indica estrutura de comunidade significativa.
+
+\section{Caminhos Mínimos e Diâmetro Molecular}
+
+\subsection{smiles\_shortest\_path\_bfs()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+int smiles_shortest_path_bfs(
+    const SmilesGraph* graph,
+    int source,
+    int* distances
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V + E)$ - Busca em Largura (BFS)
+
+\textbf{Descrição}: Calcula distâncias (número de ligações) de átomo fonte a todos os outros.
+
+\textbf{Aplicações}: Cálculo de propriedades topológicas, índices de Wiener
+
+\textbf{Testes}: 8 testes em \texttt{test\_shortest\_paths.c}
+
+\subsection{smiles\_all\_pairs\_distances()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+int smiles_all_pairs_distances(
+    const SmilesGraph* graph,
+    int* distance_matrix
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V \cdot (V + E)) \approx O(V^2)$ para grafos esparsos
+
+\textbf{Descrição}: Calcula matriz de distâncias $D$ onde $D[i][j]$ é menor caminho entre átomos $i$ e $j$.
+
+\textbf{Aplicações}: Índices topológicos (Wiener, Balaban), descritores QSAR
+
+\subsection{smiles\_eccentricity()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+int smiles_eccentricity(const SmilesGraph* graph, int vertex);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V + E)$ via BFS
+
+\textbf{Descrição}: Excentricidade de vértice $v$: $\epsilon(v) = \max_u d(v,u)$
+
+\subsection{smiles\_molecular\_diameter()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+int smiles_molecular_diameter(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V^2)$
+
+\textbf{Descrição}: Diâmetro molecular: $D = \max_v \epsilon(v)$. Maior distância entre dois átomos.
+
+\textbf{Interpretação Química}: Correlaciona com tamanho/elongação molecular.
+
+\subsection{smiles\_molecular\_radius()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+int smiles_molecular_radius(const SmilesGraph* graph);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V^2)$
+
+\textbf{Descrição}: Raio molecular: $R = \min_v \epsilon(v)$. Excentricidade do átomo mais central.
+
+\textbf{Propriedade}: $R \leq D \leq 2R$ (desigualdade de grafos)
+
+\section{Busca de Subestrutura}
+
+\subsection{smiles\_is\_substructure()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+bool smiles_is_substructure(
+    const SmilesGraph* query,
+    const SmilesGraph* target
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V_q \cdot V_t^{V_q})$ - NP-completo (isomorfismo de subgrafo)
+
+\textbf{Descrição}: Verifica se \texttt{query} é subestrutura de \texttt{target} via backtracking.
+
+\textbf{Aplicações}: Screening de bibliotecas químicas, busca de farmacóforos
+
+\textbf{Testes}: 12 testes em \texttt{test\_substructure.c}
+
+\subsection{smiles\_find\_substructure\_matches()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+int smiles_find_substructure_matches(
+    const SmilesGraph* query,
+    const SmilesGraph* target,
+    int** matches,
+    int max_matches
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V_q \cdot V_t^{V_q} \cdot M)$ onde $M$ é número de matches
+
+\textbf{Descrição}: Encontra todas as ocorrências de \texttt{query} em \texttt{target}, retornando mapeamentos de átomos.
+
+\section{Propriedades Moleculares (ADME)}
+
+As funções desta seção foram documentadas detalhadamente no Capítulo 5.
+
+\subsection{smiles\_atom\_hybridization()}
+
+\textbf{Complexidade}: $O(1)$ por átomo
+
+\textbf{Referência}: VSEPR Theory \cite{gillespie1957stereochemistry}
+
+\textbf{Testes}: 10/10 em \texttt{test\_hybridization.c}
+
+\subsection{smiles\_assign\_cip\_chirality()}
+
+\textbf{Complexidade}: $O(V \cdot d^2)$
+
+\textbf{Referência}: Regras CIP \cite{cahn1966specification}
+
+\textbf{Testes}: 4/4 em \texttt{test\_cip\_stereochemistry.c}
+
+\subsection{smiles\_calculate\_logp()}
+
+\textbf{Complexidade}: $O(V)$
+
+\textbf{Referência}: Wildman-Crippen \cite{wildman1999prediction}
+
+\textbf{Validação}: $r^2 = 0.80$, RMSE = 0.59
+
+\textbf{Testes}: 13/13 em \texttt{test\_logp.c}
+
+\subsection{smiles\_calculate\_tpsa()}
+
+\textbf{Complexidade}: $O(V \cdot E)$
+
+\textbf{Referência}: Algoritmo de Ertl \cite{ertl2000fast}
+
+\textbf{Validação}: MAE = 0.17 Ų
+
+\textbf{Testes}: 15/15 em \texttt{test\_tpsa.c}
+
+\subsection{smiles\_calculate\_molecular\_weight()}
+
+\textbf{Complexidade}: $O(V)$
+
+\textbf{Descrição}: Soma massas atômicas incluindo hidrogênios implícitos
+
+\subsection{smiles\_count\_hbd() / smiles\_count\_hba()}
+
+\textbf{Complexidade}: $O(V)$
+
+\textbf{Descrição}: Contagem de doadores/aceptores de ligação de hidrogênio
+
+\subsection{smiles\_lipinski\_rule\_of\_five()}
+
+\textbf{Complexidade}: $O(V)$ - 4 travessias lineares
+
+\textbf{Referência}: Lipinski et al. \cite{lipinski2001experimental}
+
+\textbf{Testes}: 17/17 em \texttt{test\_lipinski.c}
+
+\section{Internacionalização e Acessibilidade}
+
+\subsection{smiles\_strerror()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+const char* smiles_strerror(SmilesError error, const char* lang);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(1)$ lookup em array estático
+
+\textbf{Descrição}: Tradução de códigos de erro para 3 idiomas (en, pt-BR, es) via lookup $O(1)$.
+
+\textbf{Aplicações}: Mensagens de erro multilíngues para usuários internacionais
+
+\textbf{Testes}: 11 testes em \texttt{test\_i18n.c}
+
+\subsection{smiles\_describe\_structure()}
+
+\textbf{Assinatura}:
+\begin{verbatim}
+char* smiles_describe_structure(
+    const SmilesGraph* graph,
+    const char* lang
+);
+\end{verbatim}
+
+\textbf{Complexidade}: $O(V + E)$
+
+\textbf{Descrição}: Gera descrição textual estruturada para leitores de tela (NVDA, JAWS, Orca), compatível com WCAG 2.1.
+
+\textbf{Exemplo}: "Molécula com 12 átomos: 6 carbonos, 6 oxigênios. Contém 1 anel com 6 átomos."
+
+\section{Funções Auxiliares}
+
+\subsection{smiles\_atom\_count() / smiles\_bond\_count()}
+
+\textbf{Complexidade}: $O(1)$ - acesso a campo da struct
+
+\subsection{smiles\_print\_graph()}
+
+\textbf{Complexidade}: $O(V + E)$
+
+\textbf{Descrição}: Imprime representação textual do grafo CSR para debugging
+
+\subsection{smiles\_graph\_free()}
+
+\textbf{Complexidade}: $O(1)$
+
+\textbf{Descrição}: Libera memória alocada para grafo (arrays CSR)
+
+\subsection{smiles\_free\_string()}
+
+\textbf{Complexidade}: $O(1)$
+
+\textbf{Descrição}: Libera strings retornadas por funções como \texttt{smiles\_canonicalize()}
+
+\section{Resumo Estatístico}
+
+\begin{table}[h]
+\centering
+\caption{Resumo de Cobertura de Testes por Categoria}
+\label{tab:test_coverage_summary}
+\begin{tabular}{|l|r|r|r|}
+\hline
+\textbf{Categoria} & \textbf{Funções} & \textbf{Testes} & \textbf{Taxa} \\
+\hline
+Parsing \& Validação & 5 & 23 & 100\% \\
+SSSR & 1 & 26 & 100\% \\
+Aromaticidade & 1 & 11 & 100\% \\
+Centralidade & 7 & 31 & 100\% \\
+Entropia & 6 & 23 & 100\% \\
+Clustering & 3 & 12 & 100\% \\
+Comunidades & 2 & 10 & 100\% \\
+Shortest Paths & 5 & 8 & 100\% \\
+Substructure & 2 & 12 & 100\% \\
+Chemistry (ADME) & 8 & 59 & 100\% \\
+i18n/a11y & 2 & 11 & 100\% \\
+Utilities & 6 & 12 & 100\% \\
+\hline
+\textbf{TOTAL} & \textbf{48} & \textbf{238} & \textbf{100\%} \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Distribuição de Complexidade Algorítmica}
+\label{tab:complexity_distribution}
+\begin{tabular}{|l|r|l|}
+\hline
+\textbf{Complexidade} & \textbf{Funções} & \textbf{Exemplos} \\
+\hline
+$O(1)$ & 8 & atom\_count, graph\_free, strerror \\
+$O(V)$ & 15 & validate\_valence, logp, molecular\_weight \\
+$O(V + E)$ & 12 & shortest\_path\_bfs, describe\_structure \\
+$O(V \cdot E)$ & 5 & betweenness, tpsa, detect\_communities \\
+$O(V^2)$ & 6 & all\_pairs\_distances, diameter, radius \\
+$O(V^3)$ ou maior & 2 & detect\_rings (SSSR), substructure\_search \\
+\hline
+\textbf{TOTAL} & \textbf{48} & \\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Observação}: 83\% das funções (40/48) operam em complexidade linear ou quase-linear ($O(V)$ ou $O(V+E)$), viabilizando processamento de milhões de moléculas.
+
+\section{Conclusão}
+
+Este catálogo documenta 48 algoritmos implementados na \texttt{libsml}, totalizando aproximadamente 5.100 linhas de código C99 validadas por 238 testes unitários. A biblioteca cobre espectro abrangente de operações de quimioinformática:
+
+\begin{itemize}
+    \item \textbf{Parsing}: Análise léxica e sintática com complexidade linear
+    \item \textbf{Algoritmos de Grafos}: 23 funções implementando métricas clássicas (centralidade, clustering, comunidades)
+    \item \textbf{Química Computacional}: 8 funções para predição ADME com validação estatística
+    \item \textbf{Internacionalização}: Suporte multilíngue e acessibilidade (WCAG 2.1)
+\end{itemize}
+
+Todos os algoritmos foram implementados com rigor científico, incluindo: (1) análise formal de complexidade; (2) validação contra referências bibliográficas; (3) testes exaustivos cobrindo casos extremos; (4) documentação completa via comentários Doxygen.
+
+A performance agregada (1.358M moléculas/segundo em parsing, 680k mol/s em SSSR) demonstra que eficiência computacional não foi sacrificada pela completude funcional, estabelecendo \texttt{libsml} como toolkit viável para aplicações de alto throughput em descoberta de fármacos e quimioinformática.

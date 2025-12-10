@@ -73,7 +73,7 @@ Performance on Tox21 dataset (7,831 molecules):
 | RDKit (unsanitized) | 64,890 mol/s | 5.9× | Python API |
 | **libsml** | **1,358,892 mol/s** | **123×** | Pure C |
 
-Hardware: AMD Ryzen 9 5900X, GCC 13.3.0, -O3 -march=native
+Hardware: AMD Ryzen 5 5500U (6C/12T, Zen 2), 20GB RAM, GCC 13.3.0, -O3 -march=native
 
 ## Features
 
@@ -93,6 +93,13 @@ Hardware: AMD Ryzen 9 5900X, GCC 13.3.0, -O3 -march=native
 - [ ] SSSR detection
 - [ ] Aromaticity detection
 
+### Molecular Properties (ADME)
+- [x] LogP calculation (Wildman-Crippen) - r² = 0.75 vs RDKit
+- [x] TPSA calculation (Ertl algorithm) - r² = 0.9985 vs RDKit ⭐
+- [x] Molecular weight - r² = 0.93 vs RDKit
+- [x] H-bond donors/acceptors - r² > 0.89 vs RDKit
+- [x] Lipinski Rule of Five validation
+
 ### Internationalization
 - [x] Multilingual errors (en, pt-BR, es)
 - [x] Semantic descriptions
@@ -108,6 +115,24 @@ Hardware: AMD Ryzen 9 5900X, GCC 13.3.0, -O3 -march=native
 - [Examples](https://github.com/CaioDamascenoAlves/libsml/tree/master/examples) - Code samples
 
 ## Use Cases
+
+### ADME Property Calculation
+```c
+// Calculate drug-like properties for virtual screening
+SmilesGraph* aspirin = smiles_parse("CC(=O)Oc1ccccc1C(=O)O");
+
+float logp = smiles_calculate_logp(aspirin);      // 1.11
+float tpsa = smiles_calculate_tpsa(aspirin);      // 63.60 Ų
+float mw = smiles_calculate_molecular_weight(aspirin); // 186.21 Da
+int hbd = smiles_count_hbd(aspirin);               // 1
+int hba = smiles_count_hba(aspirin);               // 4
+
+if (smiles_passes_lipinski_ro5(aspirin)) {
+    printf("Drug-like molecule (passes Lipinski Ro5)\n");
+}
+
+smiles_graph_free(aspirin);
+```
 
 ### Drug Discovery
 ```c

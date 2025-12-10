@@ -10,9 +10,10 @@ Performance comparison of libsml against industry-standard tools.
 
 ### Hardware
 
-- **CPU**: AMD Ryzen 9 5900X (12-core, 24-thread)
-- **RAM**: 32 GB DDR4-3600
-- **OS**: Ubuntu 24.04 LTS
+- **CPU**: AMD Ryzen 5 5500U (6-core, 12-thread, Zen 2 7nm, 2.1-4.0GHz boost)
+- **RAM**: 20 GB DDR4 (dual-channel, 17.43GB usable)
+- **Storage**: 256GB NVMe SSD (PCIe 3.0 x4, ~2000MB/s read)
+- **OS**: Ubuntu 24.04 LTS (Kernel 6.14.0-36-generic)
 - **Compiler**: GCC 13.3.0
 
 ### Compilation Flags

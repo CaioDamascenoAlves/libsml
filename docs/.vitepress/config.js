@@ -43,6 +43,7 @@ export default {
             text: 'API Reference',
             items: [
               { text: 'Core Functions', link: '/api/reference#core-functions' },
+              { text: 'Molecular Properties', link: '/api/properties' },
               { text: 'Error Handling', link: '/api/reference#error-handling' },
               { text: 'Accessibility', link: '/api/reference#accessibility' },
               { text: 'Data Structures', link: '/api/reference#data-structures' }
@@ -116,6 +117,7 @@ export default {
             text: 'Referência da API',
             items: [
               { text: 'Funções Principais', link: '/pt-BR/api/reference#core-functions' },
+              { text: 'Propriedades Moleculares', link: '/pt-BR/api/properties' },
               { text: 'Tratamento de Erros', link: '/pt-BR/api/reference#error-handling' },
               { text: 'Acessibilidade', link: '/pt-BR/api/reference#accessibility' },
               { text: 'Estruturas de Dados', link: '/pt-BR/api/reference#data-structures' }
@@ -197,6 +199,7 @@ export default {
             text: 'Referencia de API',
             items: [
               { text: 'Funciones Principales', link: '/es/api/reference#core-functions' },
+              { text: 'Propiedades Moleculares', link: '/es/api/properties' },
               { text: 'Manejo de Errores', link: '/es/api/reference#error-handling' },
               { text: 'Accesibilidad', link: '/es/api/reference#accessibility' },
               { text: 'Estructuras de Datos', link: '/es/api/reference#data-structures' }

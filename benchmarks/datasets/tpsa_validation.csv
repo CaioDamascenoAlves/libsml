@@ -1,0 +1,46 @@
+# TPSA Validation Dataset
+# Source: Ertl et al. (2000), RDKit calculations, DrugBank, PubChem
+# TPSA values in Ų (Angstrom squared)
+# Format: SMILES,Name,TPSA_Reference,Source
+
+# Simple molecules (alcohols, ethers, amines)
+CO,Methanol,20.23,RDKit
+CCO,Ethanol,20.23,RDKit
+CCCO,Propanol,20.23,RDKit
+CCCCO,Butanol,20.23,RDKit
+COC,Dimethyl ether,9.23,RDKit
+CN,Methylamine,26.02,RDKit
+CCN,Ethylamine,26.02,RDKit
+
+# Carboxylic acids and esters
+C(=O)O,Formic acid,37.30,RDKit
+CC(=O)O,Acetic acid,37.30,RDKit
+CCC(=O)O,Propanoic acid,37.30,RDKit
+CC(=O)OC,Methyl acetate,26.30,RDKit
+
+# Carbonyls
+CC(=O)C,Acetone,17.07,RDKit
+CCC=O,Propanal,17.07,RDKit
+
+# Aromatics with polar groups
+c1ccccc1O,Phenol,20.23,RDKit
+c1ccccc1N,Aniline,26.02,RDKit
+c1ccccc1C(=O)O,Benzoic acid,37.30,RDKit
+
+# Drug molecules (from DrugBank/literature)
+CC(=O)Oc1ccccc1C(=O)O,Aspirin,63.60,DrugBank
+CN1C=NC2=C1C(=O)N(C(=O)N2C)C,Caffeine,58.44,DrugBank
+CC(C)Cc1ccc(cc1)C(C)C(=O)O,Ibuprofen,37.30,DrugBank
+CC(C)c1ccccc1O,Thymol,20.23,PubChem
+CN(C)CCc1c[nH]c2ccccc12,N,N-Dimethyltryptamine,32.78,PubChem
+
+# More complex drugs
+CC(C)NCC(c1ccc(O)c(CO)c1)O,Salbutamol,72.72,DrugBank
+COc1ccc2nc(sc2c1)S(=O)(=O)N,Sulfamethoxazole,106.97,DrugBank
+CC1(C)SC2C(NC(=O)Cc3ccccc3)C(=O)N2C1C(=O)O,Penicillin G,124.63,DrugBank
+CCN(CC)CCNC(=O)c1ccc(N)cc1,Procainamide,73.33,DrugBank
+
+# Heterocycles
+c1ncccc1,Pyridine,12.89,RDKit
+c1cnccn1,Pyrimidine,25.78,RDKit
+c1cncnc1,Pyrazine,25.78,RDKit

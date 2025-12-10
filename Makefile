@@ -152,6 +152,13 @@ test-logp:
 	@echo "=== Running LogP Tests ==="
 	@$(TEST_BUILD)/test_logp
 
+test-tpsa:
+	@echo "=== Building TPSA Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_tpsa $(TEST_DIR)/test_tpsa.c -lm
+	@echo "=== Running TPSA Tests ==="
+	@$(TEST_BUILD)/test_tpsa
+
 # ===== BENCHMARKS =====# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr bench-hybridization
 

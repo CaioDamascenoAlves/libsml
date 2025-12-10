@@ -313,6 +313,24 @@ SmilesCIPChirality smiles_get_cip_chirality(
  */
 float smiles_calculate_logp(const SmilesGraph* graph);
 
+/**
+ * @brief Calculate Topological Polar Surface Area (TPSA) using Ertl algorithm
+ * @param graph Molecular graph structure
+ * @return TPSA value in Ų (Angstrom squared)
+ * @note Predicts:
+ *       - Oral bioavailability (TPSA < 140 Ų)
+ *       - Blood-brain barrier penetration (TPSA < 90 Ų)
+ *       - Drug-likeness assessment
+ * @algorithm Sum of fragment-based contributions from polar atoms (O, N, S)
+ * @complexity O(V) - iterate through atoms and count polar contributions
+ * @reference Ertl, P., Rohde, B., Selzer, P. (2000). Fast Calculation of 
+ *            Molecular Polar Surface Area as a Sum of Fragment-Based 
+ *            Contributions and Its Application to the Prediction of Drug 
+ *            Transport Properties. J. Med. Chem., 43(20), 3714-3717.
+ * @application ADME prediction, drug design, lead optimization
+ */
+float smiles_calculate_tpsa(const SmilesGraph* graph);
+
 /* Graph Algorithms - Centrality Measures */
 /**
  * @brief Compute molecular PageRank to predict electron density distribution
@@ -4638,6 +4656,174 @@ float smiles_calculate_logp(const SmilesGraph* graph) {
     );
     
     return logp;
+}
+
+/**
+ * @brief Calculate TPSA (Topological Polar Surface Area) using Ertl algorithm
+ * 
+ * Implementation of Ertl et al. (2000) fragment-based TPSA calculation.
+ * Sums contributions from polar atoms (O, N, S) based on their hybridization
+ * and hydrogen bond donor/acceptor capability.
+ * 
+ * Contribution rules (Ertl algorithm):
+ * - Oxygen:
+ *   * -OH (alcohol, phenol): 20.23 Ų
+ *   * C=O (carbonyl): 17.07 Ų  
+ *   * -O- (ether): 9.23 Ų
+ *   * -O- (carboxyl): 26.30 Ų (half of total 37.30 Ų for COOH)
+ * - Nitrogen:
+ *   * -NH2 (primary amine): 26.02 Ų
+ *   * -NH- (secondary amine): 12.03 Ų
+ *   * =N- (imine, aromatic): 12.89 Ų
+ *   * -N< (tertiary, aromatic): 3.24 Ų
+ * - Sulfur:
+ *   * =S (thiocarbonyl): 32.09 Ų
+ *   * -S- (thioether): 25.30 Ų
+ * 
+ * @note This is a simplified implementation. Full Ertl algorithm uses
+ *       SMARTS pattern matching for precise fragment identification.
+ * 
+ * @complexity O(V·E) where V=atoms, E=avg_degree
+ * @reference Ertl, P., et al. (2000) J. Med. Chem., 43(20), 3714-3717
+ */
+float smiles_calculate_tpsa(const SmilesGraph* graph) {
+    if (!graph || graph->num_atoms == 0) return 0.0f;
+    
+    float tpsa = 0.0f;
+    
+    /* Iterate through all atoms */
+    for (int i = 0; i < graph->num_atoms; i++) {
+        SmilesAtom* atom = &graph->atoms[i];
+        
+        /* Get element symbol */
+        char element;
+        switch (atom->type) {
+            case SMILES_ATOM_C: element = 'C'; break;
+            case SMILES_ATOM_N: element = 'N'; break;
+            case SMILES_ATOM_O: element = 'O'; break;
+            case SMILES_ATOM_S: element = 'S'; break;
+            case SMILES_ATOM_P: element = 'P'; break;
+            default: element = '?'; break;
+        }
+        
+        /* Only consider polar atoms: O, N, S */
+        if (element != 'O' && element != 'N' && element != 'S') {
+            continue;
+        }
+        
+        /* Count number of neighbors and bond types using CSR format */
+        int degree = 0;
+        int double_bonds = 0;
+        int triple_bonds = 0;
+        
+        /* CSR: neighbors are from row_ptr[i] to row_ptr[i+1]-1 */
+        int start = graph->row_ptr[i];
+        int end = graph->row_ptr[i + 1];
+        degree = end - start;
+        
+        for (int j = start; j < end; j++) {
+            SmilesBondType bond_type = graph->bond_types[j];
+            
+            if (bond_type == SMILES_BOND_DOUBLE) {
+                double_bonds++;
+            } else if (bond_type == SMILES_BOND_TRIPLE) {
+                triple_bonds++;
+            }
+        }
+        
+        /* Calculate implicit hydrogens based on valence rules */
+        int implicit_h = 0;
+        if (element == 'O') {
+            /* Oxygen: normal valence 2 */
+            int valence_used = degree + double_bonds + 2 * triple_bonds;
+            implicit_h = 2 - valence_used;
+        } else if (element == 'N') {
+            /* Nitrogen: normal valence 3 (or 5 for charged) */
+            int valence_used = degree + double_bonds + 2 * triple_bonds;
+            implicit_h = 3 - valence_used;
+        } else if (element == 'S') {
+            /* Sulfur: normal valence 2 (or 4, 6 for hypervalent) */
+            int valence_used = degree + double_bonds + 2 * triple_bonds;
+            implicit_h = 2 - valence_used;
+        }
+        if (implicit_h < 0) implicit_h = 0;
+        
+        /* Apply Ertl fragment contributions */
+        
+        if (element == 'O') {
+            if (implicit_h >= 1) {
+                /* -OH (alcohol, phenol): 20.23 Ų */
+                tpsa += 20.23f;
+            } else if (double_bonds >= 1) {
+                /* C=O (carbonyl): 17.07 Ų */
+                tpsa += 17.07f;
+            } else if (degree == 2 && double_bonds == 0) {
+                /* Check if part of carboxyl group: O=C-O-H */
+                bool is_carboxyl_oxygen = false;
+                for (int j = start; j < end; j++) {
+                    int neighbor_idx = graph->col_indices[j];
+                    SmilesAtom* neighbor = &graph->atoms[neighbor_idx];
+                    
+                    if (neighbor->type == SMILES_ATOM_C) {
+                        /* Check if this carbon has a C=O double bond */
+                        int c_start = graph->row_ptr[neighbor_idx];
+                        int c_end = graph->row_ptr[neighbor_idx + 1];
+                        for (int k = c_start; k < c_end; k++) {
+                            if (graph->bond_types[k] == SMILES_BOND_DOUBLE) {
+                                int double_neighbor_idx = graph->col_indices[k];
+                                if (graph->atoms[double_neighbor_idx].type == SMILES_ATOM_O) {
+                                    is_carboxyl_oxygen = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (is_carboxyl_oxygen) break;
+                }
+                
+                if (is_carboxyl_oxygen) {
+                    /* Carboxyl -O-: 26.30 Ų */
+                    tpsa += 26.30f;
+                } else {
+                    /* -O- (ether): 9.23 Ų */
+                    tpsa += 9.23f;
+                }
+            } else if (degree == 1) {
+                /* Terminal oxygen (rare, but handle) */
+                tpsa += 17.07f;
+            }
+        } else if (element == 'N') {
+            if (implicit_h >= 2) {
+                /* -NH2 (primary amine): 26.02 Ų */
+                tpsa += 26.02f;
+            } else if (implicit_h == 1 && double_bonds == 0) {
+                /* -NH- (secondary amine): 12.03 Ų */
+                tpsa += 12.03f;
+            } else if (double_bonds >= 1 || atom->is_aromatic == SMILES_AROMATIC) {
+                /* =N- or aromatic N: 12.89 Ų */
+                tpsa += 12.89f;
+            } else if (degree == 3 && implicit_h == 0) {
+                /* -N< (tertiary amine): 3.24 Ų */
+                tpsa += 3.24f;
+            } else if (degree == 2 && implicit_h == 0) {
+                /* =N- (imine): 12.89 Ų */
+                tpsa += 12.89f;
+            } else {
+                /* Default nitrogen contribution */
+                tpsa += 12.89f;
+            }
+        } else if (element == 'S') {
+            if (double_bonds >= 1) {
+                /* =S (thiocarbonyl): 32.09 Ų */
+                tpsa += 32.09f;
+            } else {
+                /* -S- (thioether): 25.30 Ų */
+                tpsa += 25.30f;
+            }
+        }
+    }
+    
+    return tpsa;
 }
 
 #endif /* SMILES_IMPLEMENTATION */

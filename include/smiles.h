@@ -4758,8 +4758,11 @@ float smiles_calculate_tpsa(const SmilesGraph* graph) {
                 /* C=O (carbonyl): 17.07 Ų */
                 tpsa += 17.07f;
             } else if (degree == 2 && double_bonds == 0) {
-                /* Check if part of carboxyl group: O=C-O-H */
-                bool is_carboxyl_oxygen = false;
+                /* Distinguish between carboxyl (-COOH) and ester (-COO-) */
+                /* Key: carboxyl has H on this O, ester does not */
+                bool has_carbonyl_neighbor = false;
+                
+                /* Check if connected to C=O group */
                 for (int j = start; j < end; j++) {
                     int neighbor_idx = graph->col_indices[j];
                     SmilesAtom* neighbor = &graph->atoms[neighbor_idx];
@@ -4772,20 +4775,23 @@ float smiles_calculate_tpsa(const SmilesGraph* graph) {
                             if (graph->bond_types[k] == SMILES_BOND_DOUBLE) {
                                 int double_neighbor_idx = graph->col_indices[k];
                                 if (graph->atoms[double_neighbor_idx].type == SMILES_ATOM_O) {
-                                    is_carboxyl_oxygen = true;
+                                    has_carbonyl_neighbor = true;
                                     break;
                                 }
                             }
                         }
                     }
-                    if (is_carboxyl_oxygen) break;
+                    if (has_carbonyl_neighbor) break;
                 }
                 
-                if (is_carboxyl_oxygen) {
-                    /* Carboxyl -O-: 26.30 Ų */
+                if (has_carbonyl_neighbor && implicit_h >= 1) {
+                    /* Carboxylic acid -COOH: 26.30 Ų for -O-H part */
                     tpsa += 26.30f;
+                } else if (has_carbonyl_neighbor && implicit_h == 0) {
+                    /* Ester -COO-: 9.23 Ų (ether-like) */
+                    tpsa += 9.23f;
                 } else {
-                    /* -O- (ether): 9.23 Ų */
+                    /* Regular ether -O-: 9.23 Ų */
                     tpsa += 9.23f;
                 }
             } else if (degree == 1) {

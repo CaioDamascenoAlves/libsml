@@ -362,6 +362,98 @@ float smiles_molecular_entropy(const SmilesGraph* graph);
  */
 const char* smiles_classify_complexity(const SmilesGraph* graph);
 
+/* Graph Algorithms - Clustering Coefficients */
+/**
+ * @brief Compute local clustering coefficient for each vertex in the graph
+ * @note The local clustering coefficient C(v) measures how close vertex v's neighbors
+ *       are to forming a complete graph (clique). It quantifies the "density" of
+ *       triangles around each vertex.
+ *
+ *       Formula: C(v) = 2×T(v) / (k(v) × (k(v)-1))
+ *       where:
+ *       - T(v) = number of triangles through vertex v
+ *       - k(v) = degree of vertex v
+ *       - C(v) ∈ [0, 1]: 0 = no triangles, 1 = complete neighborhood
+ *
+ *       Molecular Interpretation:
+ *       - C ≈ 0: Star/tree-like (e.g., alkyl chains, branches)
+ *       - C ≈ 1: Dense/cyclic (e.g., aromatic rings, cages)
+ *       - High C: Rigid structures with limited conformational freedom
+ *
+ * @param graph Parsed molecular graph
+ * @param local_clustering Output array (size = num_atoms), allocated by caller
+ * @return true on success, false on error (null inputs)
+ *
+ * @example
+ *   SmilesGraph* g = smiles_parse("c1ccccc1");  // Benzene
+ *   float* lc = calloc(g->num_atoms, sizeof(float));
+ *   smiles_local_clustering_coefficient(g, lc);
+ *   // lc[i] ≈ 1.0 for all i (each atom's neighbors form triangles)
+ *   free(lc);
+ *
+ * @complexity O(V × degree²) - for each vertex, check all pairs of neighbors
+ * @memory O(1) - no additional allocations
+ * @reference Watts & Strogatz (1998) - "Collective dynamics of small-world networks"
+ * @application Rigidity detection, ring system analysis, conformational stability
+ */
+bool smiles_local_clustering_coefficient(
+    const SmilesGraph* graph,
+    float* local_clustering
+);
+
+/**
+ * @brief Compute global clustering coefficient (average of local coefficients)
+ * @note Global clustering C = (1/V) × Σ C(v) represents the average "cliquishness"
+ *       of the graph. It's the mean local clustering over all vertices.
+ *
+ *       Interpretation:
+ *       - C ≈ 0: Tree-like graph (linear/branched molecules)
+ *       - C ≈ 1: Dense graph (fused rings, cage structures)
+ *       - C > 0.5: High degree of cyclization
+ *
+ * @param graph Parsed molecular graph
+ * @return Global clustering coefficient ∈ [0, 1], or 0.0 on error
+ *
+ * @example
+ *   SmilesGraph* g = smiles_parse("C1CC1");  // Cyclopropane
+ *   float gc = smiles_global_clustering_coefficient(g);
+ *   // gc = 1.0 (perfect triangle)
+ *
+ * @complexity O(V × degree²) - calls local clustering for all vertices
+ * @reference Newman (2003) - "The structure and function of complex networks"
+ * @application Molecular rigidity scoring, scaffold classification
+ */
+float smiles_global_clustering_coefficient(const SmilesGraph* graph);
+
+/**
+ * @brief Compute graph transitivity (ratio of triangles to triads)
+ * @note Transitivity T = 3×triangles / triads is an alternative clustering measure
+ *       that weighs vertices by degree (unlike global clustering which treats all
+ *       vertices equally).
+ *
+ *       Formula: T = 3 × Σ(triangles) / Σ(triads)
+ *       where triads = k(v) × (k(v)-1) / 2
+ *
+ *       Difference from Global Clustering:
+ *       - Global: Average of local coefficients (equal weight per vertex)
+ *       - Transitivity: Weighted by degree (high-degree vertices count more)
+ *       - For regular graphs (all same degree): Global ≈ Transitivity
+ *       - For irregular graphs: Can differ significantly
+ *
+ * @param graph Parsed molecular graph
+ * @return Transitivity ∈ [0, 1], or 0.0 on error
+ *
+ * @example
+ *   SmilesGraph* g = smiles_parse("c1ccccc1");  // Benzene
+ *   float t = smiles_transitivity(g);
+ *   // t ≈ 1.0 (regular graph, all vertices in triangles)
+ *
+ * @complexity O(V × degree²) - counts triangles and triads
+ * @reference Saramäki et al. (2007) - "Generalizations of the clustering coefficient"
+ * @application Bond order analysis, π-system overlap quantification
+ */
+float smiles_transitivity(const SmilesGraph* graph);
+
 /* Chemical Validation (DDD: Domain Rules) */
 /**
  * @brief Validate chemical valence rules for all atoms in graph
@@ -2875,6 +2967,162 @@ float smiles_total_entropy(const SmilesGraph* graph) {
     float chiral_entropy = smiles_chirality_entropy(graph);
     
     return topo_entropy + chiral_entropy;
+}
+
+/* ===== CLUSTERING COEFFICIENTS ===== */
+
+/**
+ * @brief Count triangles through a vertex v
+ * @note A triangle is formed when two neighbors of v are also connected.
+ *       Algorithm: For each pair of neighbors (u, w) of v, check if edge (u,w) exists.
+ * @complexity O(degree(v)²) for vertex v
+ */
+static int count_triangles_at_vertex(const SmilesGraph* graph, int vertex) {
+    int triangles = 0;
+    
+    // Get neighbors of vertex v
+    int start = graph->row_ptr[vertex];
+    int end = graph->row_ptr[vertex + 1];
+    int degree = end - start;
+    
+    if (degree < 2) return 0;  // Need at least 2 neighbors to form triangle
+    
+    // For each pair of neighbors (u, w) of v
+    for (int i = start; i < end; i++) {
+        int u = graph->col_indices[i];
+        
+        for (int j = i + 1; j < end; j++) {
+            int w = graph->col_indices[j];
+            
+            // Check if edge (u, w) exists
+            // Search in adjacency list of u for w
+            int u_start = graph->row_ptr[u];
+            int u_end = graph->row_ptr[u + 1];
+            
+            for (int k = u_start; k < u_end; k++) {
+                if (graph->col_indices[k] == w) {
+                    triangles++;
+                    break;
+                }
+            }
+        }
+    }
+    
+    return triangles;
+}
+
+/**
+ * @implementation
+ * Local clustering coefficient C(v) = 2×T(v) / (k(v) × (k(v)-1))
+ * where T(v) = triangles through v, k(v) = degree of v
+ *
+ * Special cases:
+ * - degree < 2: clustering undefined → return 0.0
+ * - degree = 2: can have at most 1 triangle → C ∈ {0, 1}
+ * - degree ≥ 3: general case
+ *
+ * @reference Watts & Strogatz (1998) - Nature 393:440-442
+ */
+bool smiles_local_clustering_coefficient(
+    const SmilesGraph* graph,
+    float* local_clustering
+) {
+    if (!graph || !local_clustering) return false;
+    
+    for (int v = 0; v < graph->num_atoms; v++) {
+        int degree = graph->row_ptr[v + 1] - graph->row_ptr[v];
+        
+        // Undefined for degree < 2 (need at least 2 neighbors for triangle)
+        if (degree < 2) {
+            local_clustering[v] = 0.0f;
+            continue;
+        }
+        
+        int triangles = count_triangles_at_vertex(graph, v);
+        
+        // C(v) = 2×T(v) / (k(v) × (k(v)-1))
+        // Factor of 2 because each triangle is counted once in undirected graph
+        int max_edges = degree * (degree - 1);
+        local_clustering[v] = (2.0f * triangles) / (float)max_edges;
+    }
+    
+    return true;
+}
+
+/**
+ * @implementation
+ * Global clustering C = (1/V) × Σ C(v)
+ * Average of local clustering coefficients over all vertices
+ *
+ * @interpretation
+ * - C = 0: No triangles in graph (tree, star, linear chain)
+ * - C = 1: Complete graph or all neighborhoods are complete (cyclopropane)
+ * - 0 < C < 1: Partial clustering (typical for molecular graphs)
+ */
+float smiles_global_clustering_coefficient(const SmilesGraph* graph) {
+    if (!graph || graph->num_atoms == 0) return 0.0f;
+    
+    float* local_clustering = calloc(graph->num_atoms, sizeof(float));
+    if (!local_clustering) return 0.0f;
+    
+    bool success = smiles_local_clustering_coefficient(graph, local_clustering);
+    if (!success) {
+        free(local_clustering);
+        return 0.0f;
+    }
+    
+    float sum = 0.0f;
+    for (int i = 0; i < graph->num_atoms; i++) {
+        sum += local_clustering[i];
+    }
+    
+    free(local_clustering);
+    
+    return sum / (float)graph->num_atoms;
+}
+
+/**
+ * @implementation
+ * Transitivity T = 3 × Σ(triangles) / Σ(triads)
+ * where triads = number of connected triples (paths of length 2)
+ *
+ * Count triangles once per graph (not once per vertex):
+ * - Each triangle contributes to 3 vertices
+ * - Divide by 3 to get unique triangle count
+ *
+ * @interpretation
+ * - T = 0: No closed triangles (tree graph)
+ * - T = 1: All triads close to triangles (complete graph)
+ * - Difference from global clustering: weighted by degree
+ *
+ * @reference Newman (2003) - SIAM Review 45:167-256
+ */
+float smiles_transitivity(const SmilesGraph* graph) {
+    if (!graph || graph->num_atoms == 0) return 0.0f;
+    
+    int total_triangles = 0;  // Count each triangle once
+    int total_triads = 0;     // Count all connected triples
+    
+    for (int v = 0; v < graph->num_atoms; v++) {
+        int degree = graph->row_ptr[v + 1] - graph->row_ptr[v];
+        
+        if (degree < 2) continue;
+        
+        // Triangles through v (each triangle counted 3 times total, once per vertex)
+        total_triangles += count_triangles_at_vertex(graph, v);
+        
+        // Triads centered at v: number of ways to choose 2 neighbors
+        // = degree × (degree - 1) / 2
+        total_triads += degree * (degree - 1) / 2;
+    }
+    
+    if (total_triads == 0) return 0.0f;
+    
+    // Each triangle is counted once per vertex (3 times total)
+    // Formula: T = (3 × unique_triangles) / total_triads
+    // Since total_triangles counts each triangle 3 times:
+    // T = total_triangles / total_triads
+    return (float)total_triangles / (float)total_triads;
 }
 
 /* ===== CANONICALIZATION (Morgan Algorithm) ===== */

@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -109,6 +109,13 @@ test-graph-entropy:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_graph_entropy $(TEST_DIR)/test_graph_entropy.c -lm
 	@echo "=== Running Graph Entropy Tests ==="
 	@$(TEST_BUILD)/test_graph_entropy
+
+test-clustering:
+	@echo "=== Building Clustering Coefficient Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_clustering $(TEST_DIR)/test_clustering.c -lm
+	@echo "=== Running Clustering Tests ==="
+	@$(TEST_BUILD)/test_clustering
 
 # ===== BENCHMARKS =====# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr

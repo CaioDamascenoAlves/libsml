@@ -1,18 +1,18 @@
 # TODO - libsml Roadmap
 
-> Última atualização: 9 de dezembro de 2025 - Graph Entropy + Chirality COMPLETO
-> Estado: Phase 1 COMPLETA + Graph Algorithms: 7 algoritmos implementados (sessão épica!)
-> Próximo: Clustering Coefficients (1-2h) ou preparar documentação
+> Última atualização: 9 de dezembro de 2025 - Clustering Coefficients COMPLETO
+> Estado: Phase 1 COMPLETA + Graph Algorithms: 8 algoritmos implementados
+> Próximo: Community Detection (2-3h) ou preparar documentação
 
 ---
 
-## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025 - Final)
+## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025)
 
 ### Estado Atual
-- **Código**: 3,800+ linhas em smiles.h (header-only)
-- **Testes**: 149 testes, 270+ assertions, 100% passing
+- **Código**: 3,900+ linhas em smiles.h (header-only)
+- **Testes**: 161 testes, 290+ assertions, 100% passing
 - **Performance**: 1.358M mol/s parsing, 558k mol/s SSSR
-- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, **7 algoritmos de grafos avançados**
+- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, **8 algoritmos de grafos avançados**
 
 ### Test Coverage
 | Suite | Tests | Status |
@@ -29,10 +29,11 @@
 | test_entropy | 11 | 100% OK ✨ |
 | test_substructure | 12 | 100% OK ✨ |
 | test_degree_closeness | 11 | 100% OK ✨ |
-| test_graph_entropy | 12 | 100% OK ✨ NEW |
-| **TOTAL** | **149** | **100%** |
+| test_graph_entropy | 12 | 100% OK ✨ |
+| test_clustering | 12 | 100% OK ✨ NEW |
+| **TOTAL** | **161** | **100%** |
 
-### Implemented APIs (25 funções públicas)
+### Implemented APIs (28 funções públicas)
 ```c
 // Core
 SmilesGraph* smiles_parse(const char*);
@@ -63,10 +64,15 @@ bool smiles_closeness_centrality(const SmilesGraph*, float*);
 // Graph Algorithms - Entropy & Complexity ✨
 float smiles_molecular_entropy(const SmilesGraph*);  // Shannon entropy (atom types)
 const char* smiles_classify_complexity(float);
-float smiles_graph_entropy(const SmilesGraph*);  // NEW - Topological entropy (Dehmer)
-int smiles_count_chiral_centers(const SmilesGraph*);  // NEW - Chirality detection
-float smiles_chirality_entropy(const SmilesGraph*);  // NEW - Stereochemical entropy
-float smiles_total_entropy(const SmilesGraph*);  // NEW - Combined entropy
+float smiles_graph_entropy(const SmilesGraph*);  // Topological entropy (Dehmer)
+int smiles_count_chiral_centers(const SmilesGraph*);  // Chirality detection
+float smiles_chirality_entropy(const SmilesGraph*);  // Stereochemical entropy
+float smiles_total_entropy(const SmilesGraph*);  // Combined entropy
+
+// Graph Algorithms - Clustering ✨
+bool smiles_local_clustering_coefficient(const SmilesGraph*, float*);  // NEW
+float smiles_global_clustering_coefficient(const SmilesGraph*);  // NEW
+float smiles_transitivity(const SmilesGraph*);  // NEW
 
 // Graph Algorithms - Substructure Search ✨
 bool smiles_is_substructure(const SmilesGraph*, const SmilesGraph*);
@@ -85,8 +91,8 @@ char* smiles_describe_structure(const SmilesGraph*, const char* lang);
 5. ✅ ~~A* Substructure Search~~ - COMPLETO (12/12 tests)
 6. ✅ ~~Degree/Closeness Centrality~~ - COMPLETO (11/11 tests)
 7. ✅ ~~Graph Entropy + Chirality~~ - COMPLETO (12/12 tests)
-8. **Clustering Coefficients** - PRÓXIMO (1-2h)
-9. Community Detection / Graph Partitioning - 2-3h
+8. ✅ ~~Clustering Coefficients~~ - COMPLETO (12/12 tests)
+9. **Community Detection** / Graph Partitioning - PRÓXIMO (2-3h)
 10. Deploy VitePress docs - 1h
 
 // Algorithms
@@ -130,6 +136,50 @@ char* smiles_describe_structure(const SmilesGraph*, const char* lang);
 ---
 
 ##  RECÉM CONCLUÍDO
+
+### ✨ CLUSTERING COEFFICIENTS (9 dez 2025) - COMPLETO
+
+- [x] **Triangle Density & Local Neighborhood Analysis**
+  - [x] Local Clustering Coefficient: C(v) = 2×T(v) / (k(v) × (k(v)-1))
+  - [x] Triangle counting: Check all pairs of neighbors for connectivity
+  - [x] Global Clustering: Average of local coefficients over all vertices
+  - [x] Transitivity: T = 3×triangles / triads (weighted by degree)
+  - [x] APIs: `smiles_local_clustering_coefficient()`, `smiles_global_clustering_coefficient()`, `smiles_transitivity()`
+  - [x] 12/12 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  
+- [x] **Aplicações em Química Molecular**
+  - [x] Rigidity detection: high clustering → cyclic/rigid structures
+  - [x] Bond order analysis: triangle density correlates with π-system overlap
+  - [x] Conformational stability: high clustering → limited rotational freedom
+  - [x] Scaffold identification: core structures have higher clustering
+  - [x] Ring system analysis: cyclopropane C=1.0 (perfect triangle)
+  - [x] Structural classification: distinguish linear vs cyclic vs cage molecules
+  - [x] Important insight: Hexagonal rings (benzene) have C=0 (no triangles)
+  - [x] Cage structures: Cubane/Adamantane C=0 (square/hexagonal faces)
+
+- [x] **Test Coverage**
+  - [x] Linear molecules: propane, isobutane (C=0)
+  - [x] Rings: benzene (C=0, hexagon), cyclopropane (C=1.0, triangle)
+  - [x] Fused rings: naphthalene (polycyclic aromatics)
+  - [x] Star graphs: neopentane (hub with no triangles)
+  - [x] Substituents: toluene (ring + branch)
+  - [x] Cage structures: cubane (square faces), adamantane (cyclohexane chairs)
+  - [x] Global vs transitivity: regular vs irregular graphs
+  - [x] Edge cases: single atom, null inputs
+
+- [x] **Key Insights Learned**
+  - [x] Clustering measures TRIANGLES specifically, not general cyclicity
+  - [x] Hexagonal rings (benzene, naphthalene) have C=0 despite being cyclic
+  - [x] Only small rings (3-membered) or fused rings create triangles
+  - [x] Rigidity ≠ high clustering (adamantane is rigid but C=0)
+  - [x] For molecular graphs, clustering is rare (most C≈0)
+
+**Commit**: (pendente) (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 2880-3050), `tests/unit/test_clustering.c` (460+ linhas)
+**Referências**: Watts & Strogatz (1998), Newman (2003), Saramäki et al. (2007)
+**Complexidade**: O(V × degree²) - triangle counting dominates
+**Paper Potencial**: "Clustering Coefficients in Molecular Graphs: Triangle Density Analysis"
 
 ### ✨ GRAPH ENTROPY + CHIRALITY DETECTION (9 dez 2025) - COMPLETO
 

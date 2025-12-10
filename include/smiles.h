@@ -1681,7 +1681,7 @@ typedef struct {
 } SmilesRingCollector;
 
 /*
- * Recursive DFS function to find fundamental cycles
+ * Recursive DFS function to find fundamental cycles (hot path - inline candidate)
  * @param u Current vertex
  * @param parent_vertex Parent in DFS tree (-1 for root)
  * @param parent_arr Array of parents for all vertices
@@ -1689,26 +1689,26 @@ typedef struct {
  * @param g Molecular graph
  * @param rings Ring collector structure
  */
-static void smiles_dfs_find_cycles(int u, int parent_vertex, int* parent_arr, bool* visited_arr,
+static inline void smiles_dfs_find_cycles(int u, int parent_vertex, int* parent_arr, bool* visited_arr,
                                     const SmilesGraph* g, SmilesRingCollector* rings) {
     const int MAX_RING_SIZE = 32;
     visited_arr[u] = true;
     
-    int edge_start = g->row_ptr[u];
-    int edge_end = g->row_ptr[u + 1];
+    /* Cache row bounds (reduce memory access) */
+    const int edge_end = g->row_ptr[u + 1];
     
-    for (int e = edge_start; e < edge_end; e++) {
-        int v = g->col_indices[e];
+    for (int e = g->row_ptr[u]; e < edge_end; e++) {
+        const int v = g->col_indices[e];
         
-        if (!visited_arr[v]) {
+        if (__builtin_expect(!visited_arr[v], 1)) {  /* Likely: tree edge */
             /* Tree edge: continue DFS */
             parent_arr[v] = u;
             smiles_dfs_find_cycles(v, u, parent_arr, visited_arr, g, rings);
         }
-        else if (v != parent_vertex && rings->count < rings->max_rings) {
+        else if (__builtin_expect(v != parent_vertex, 0) && rings->count < rings->max_rings) {
             /*
              * BACK EDGE: (u,v) where v is visited but not parent
-             * This creates a fundamental cycle
+             * This creates a fundamental cycle (unlikely branch)
              */
             
             /* Reconstruct cycle */
@@ -1720,30 +1720,32 @@ static void smiles_dfs_find_cycles(int u, int parent_vertex, int* parent_arr, bo
             while (current != v && cycle_len < MAX_RING_SIZE) {
                 cycle[cycle_len++] = current;
                 current = parent_arr[current];
-                if (current == -1) break;
+                if (__builtin_expect(current == -1, 0)) break;
             }
             
-            if (current == v) {
+            if (__builtin_expect(current == v, 1)) {
                 cycle[cycle_len++] = v;
                 
                 /* Normalize cycle: rotate to start from minimum vertex */
                 int min_idx = 0;
+                int min_val = cycle[0];
                 for (int i = 1; i < cycle_len; i++) {
-                    if (cycle[i] < cycle[min_idx]) {
+                    if (cycle[i] < min_val) {
+                        min_val = cycle[i];
                         min_idx = i;
                     }
                 }
                 
                 /* Check for duplicate using normalized first vertex (fast filter) */
                 bool is_dup = false;
-                int min_vertex = cycle[min_idx];
-                for (int i = 0; i < rings->count; i++) {
-                    if (rings->sizes[i] == cycle_len && rings->rings[i][0] == min_vertex) {
+                const int ring_count = rings->count;
+                for (int i = 0; i < ring_count; i++) {
+                    if (rings->sizes[i] == cycle_len && rings->rings[i][0] == min_val) {
                         /* Same size and starts with same min vertex - likely duplicate */
                         /* Full check: compare all vertices */
                         int match = 1;  /* First vertex already matches */
                         for (int j = 1; j < cycle_len; j++) {
-                            int normalized_pos = (min_idx + j) % cycle_len;
+                            const int normalized_pos = (min_idx + j) % cycle_len;
                             if (cycle[normalized_pos] != rings->rings[i][j]) {
                                 match = 0;
                                 break;
@@ -1756,20 +1758,22 @@ static void smiles_dfs_find_cycles(int u, int parent_vertex, int* parent_arr, bo
                     }
                 }
                 
-                if (!is_dup) {
+                if (__builtin_expect(!is_dup, 1)) {
                     /* Allocate from memory pool (fast, no malloc overhead) */
                     SmilesRingPool* pool = rings->pool;
-                    if (pool && pool->used + cycle_len <= pool->buffer_size) {
+                    if (__builtin_expect(pool && pool->used + cycle_len <= pool->buffer_size, 1)) {
                         /* Allocate from pool */
-                        rings->rings[rings->count] = pool->buffer + pool->used;
+                        int* ring_ptr = pool->buffer + pool->used;
+                        rings->rings[rings->count] = ring_ptr;
                         pool->used += cycle_len;
                         
-                        /* Store normalized ring */
+                        /* Store normalized ring (unrolled for small rings) */
+                        const int count = rings->count;
                         for (int i = 0; i < cycle_len; i++) {
-                            rings->rings[rings->count][i] = cycle[(min_idx + i) % cycle_len];
+                            ring_ptr[i] = cycle[(min_idx + i) % cycle_len];
                         }
-                        rings->sizes[rings->count] = cycle_len;
-                        rings->count++;
+                        rings->sizes[count] = cycle_len;
+                        rings->count = count + 1;
                     }
                 }
             }

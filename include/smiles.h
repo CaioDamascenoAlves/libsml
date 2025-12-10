@@ -1713,21 +1713,30 @@ static void smiles_dfs_find_cycles(int u, int parent_vertex, int* parent_arr, bo
             if (current == v) {
                 cycle[cycle_len++] = v;
                 
-                /* Check for duplicate */
+                /* Normalize cycle: rotate to start from minimum vertex */
+                int min_idx = 0;
+                for (int i = 1; i < cycle_len; i++) {
+                    if (cycle[i] < cycle[min_idx]) {
+                        min_idx = i;
+                    }
+                }
+                
+                /* Check for duplicate using normalized first vertex (fast filter) */
                 bool is_dup = false;
+                int min_vertex = cycle[min_idx];
                 for (int i = 0; i < rings->count; i++) {
-                    if (rings->sizes[i] == cycle_len) {
-                        /* Check if same vertices */
-                        int match_count = 0;
-                        for (int j = 0; j < cycle_len; j++) {
-                            for (int k = 0; k < cycle_len; k++) {
-                                if (cycle[j] == rings->rings[i][k]) {
-                                    match_count++;
-                                    break;
-                                }
+                    if (rings->sizes[i] == cycle_len && rings->rings[i][0] == min_vertex) {
+                        /* Same size and starts with same min vertex - likely duplicate */
+                        /* Full check: compare all vertices */
+                        int match = 1;  /* First vertex already matches */
+                        for (int j = 1; j < cycle_len; j++) {
+                            int normalized_pos = (min_idx + j) % cycle_len;
+                            if (cycle[normalized_pos] != rings->rings[i][j]) {
+                                match = 0;
+                                break;
                             }
                         }
-                        if (match_count == cycle_len) {
+                        if (match) {
                             is_dup = true;
                             break;
                         }
@@ -1735,9 +1744,12 @@ static void smiles_dfs_find_cycles(int u, int parent_vertex, int* parent_arr, bo
                 }
                 
                 if (!is_dup) {
+                    /* Store normalized ring */
                     rings->rings[rings->count] = (int*)malloc(cycle_len * sizeof(int));
                     if (rings->rings[rings->count]) {
-                        memcpy(rings->rings[rings->count], cycle, cycle_len * sizeof(int));
+                        for (int i = 0; i < cycle_len; i++) {
+                            rings->rings[rings->count][i] = cycle[(min_idx + i) % cycle_len];
+                        }
                         rings->sizes[rings->count] = cycle_len;
                         rings->count++;
                     }

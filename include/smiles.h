@@ -117,6 +117,15 @@ typedef enum {
     SMILES_AROMATIC_UNKNOWN = 2    /* Aromatic detection failed or inconclusive */
 } SmilesAromaticity;
 
+/* Atomic Hybridization States (VSEPR Theory) */
+typedef enum {
+    SMILES_SP3,        /* Tetrahedral (109.5°) - 4 σ bonds, 0 π bonds */
+    SMILES_SP2,        /* Trigonal planar (120°) - 3 σ bonds, 1 π bond */
+    SMILES_SP,         /* Linear (180°) - 2 σ bonds, 2 π bonds */
+    SMILES_AROMATIC,   /* Aromatic sp2 (delocalized π system) */
+    SMILES_UNKNOWN     /* Cannot determine hybridization */
+} SmilesHybridization;
+
 typedef struct {
     SmilesAtomType type;
     int charge;
@@ -205,6 +214,34 @@ bool smiles_detect_rings(SmilesGraph* graph);
  * @reference Hückel (1931) - Molecular orbital theory
  */
 bool smiles_detect_aromaticity(SmilesGraph* graph);
+
+/* Molecular Properties - Hybridization */
+/**
+ * @brief Determine atomic hybridization state based on VSEPR theory
+ * @note Hybridization determined by counting σ and π bonds:
+ *       - sp3: 4 σ bonds, 0 π bonds (e.g., CH4, alkanes)
+ *       - sp2: 3 σ bonds, 1 π bond (e.g., C=C, C=O)
+ *       - sp:  2 σ bonds, 2 π bonds (e.g., C≡C, C≡N)
+ *       - aromatic: sp2 in aromatic ring (e.g., benzene)
+ *
+ * @param graph Parsed molecular graph (requires ring detection for aromatic)
+ * @param atom_index Index of atom to analyze
+ * @return Hybridization state (SP3, SP2, SP, AROMATIC, or UNKNOWN)
+ *
+ * @example
+ *   SmilesGraph* g = smiles_parse("C=C");  // Ethene
+ *   SmilesHybridization hyb = smiles_atom_hybridization(g, 0);
+ *   // hyb == SMILES_SP2
+ *
+ * @complexity O(degree(v)) - typically O(1) for molecules
+ * @reference Pauling (1931) - "The Nature of the Chemical Bond"
+ * @reference Gillespie (1957) - VSEPR theory
+ * @application pKa prediction, reactivity, NMR chemical shift correlation
+ */
+SmilesHybridization smiles_atom_hybridization(
+    const SmilesGraph* graph,
+    int atom_index
+);
 
 /* Graph Algorithms - Centrality Measures */
 /**
@@ -4260,6 +4297,72 @@ char* smiles_describe_structure(const SmilesGraph* graph, const char* lang) {
     }
     
     return description;
+}
+
+/**
+ * @brief Determine atomic hybridization state using VSEPR theory
+ * 
+ * Algorithm:
+ * 1. Count σ bonds (all bonds contribute 1 σ bond)
+ * 2. Count π bonds (double = 1π, triple = 2π)
+ * 3. Apply hybridization rules:
+ *    - 4 σ bonds, 0 π bonds → sp3 (tetrahedral)
+ *    - 3 σ bonds, 1 π bond  → sp2 (trigonal planar)
+ *    - 2 σ bonds, 2 π bonds → sp (linear)
+ * 4. Check aromaticity for aromatic sp2
+ */
+SmilesHybridization smiles_atom_hybridization(
+    const SmilesGraph* graph,
+    int atom_index
+) {
+    if (!graph || atom_index < 0 || atom_index >= graph->num_atoms) {
+        return SMILES_UNKNOWN;
+    }
+    
+    /* Check if atom is aromatic (requires ring detection first) */
+    if (graph->atoms[atom_index].is_aromatic == SMILES_AROMATIC_TRUE) {
+        return SMILES_AROMATIC;
+    }
+    
+    /* Count σ and π bonds */
+    int sigma_bonds = 0;
+    int pi_bonds = 0;
+    
+    int start = graph->row_ptr[atom_index];
+    int end = graph->row_ptr[atom_index + 1];
+    
+    for (int i = start; i < end; i++) {
+        SmilesBondType bond = graph->bond_types[i];
+        
+        /* Every bond contributes 1 σ bond */
+        sigma_bonds++;
+        
+        /* Count π bonds */
+        switch (bond) {
+            case SMILES_BOND_SINGLE:
+            case SMILES_BOND_AROMATIC:
+                /* No π bonds */
+                break;
+            case SMILES_BOND_DOUBLE:
+                pi_bonds += 1;  /* 1 π bond */
+                break;
+            case SMILES_BOND_TRIPLE:
+                pi_bonds += 2;  /* 2 π bonds */
+                break;
+        }
+    }
+    
+    /* Apply hybridization rules */
+    if (pi_bonds == 0) {
+        return SMILES_SP3;  /* 4 σ bonds, 0 π bonds */
+    } else if (pi_bonds == 1) {
+        return SMILES_SP2;  /* 3 σ bonds, 1 π bond */
+    } else if (pi_bonds == 2) {
+        return SMILES_SP;   /* 2 σ bonds, 2 π bonds */
+    }
+    
+    /* Unknown case (shouldn't happen in valid SMILES) */
+    return SMILES_UNKNOWN;
 }
 
 #endif /* SMILES_IMPLEMENTATION */

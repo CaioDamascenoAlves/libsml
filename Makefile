@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -130,6 +130,13 @@ test-shortest-paths:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_shortest_paths $(TEST_DIR)/test_shortest_paths.c -lm
 	@echo "=== Running Shortest Paths Tests ==="
 	@$(TEST_BUILD)/test_shortest_paths
+
+test-hybridization:
+	@echo "=== Building Hybridization Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_hybridization $(TEST_DIR)/test_hybridization.c -lm
+	@echo "=== Running Hybridization Tests ==="
+	@$(TEST_BUILD)/test_hybridization
 
 # ===== BENCHMARKS =====# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr

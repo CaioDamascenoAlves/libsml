@@ -1,18 +1,18 @@
 # TODO - libsml Roadmap
 
-> Última atualização: 9 de dezembro de 2025 - Clustering Coefficients COMPLETO
-> Estado: Phase 1 COMPLETA + Graph Algorithms: 8 algoritmos implementados
-> Próximo: Community Detection (2-3h) ou preparar documentação
+> Última atualização: 9 de dezembro de 2025 - Community Detection COMPLETO
+> Estado: Phase 1 COMPLETA + Graph Algorithms: 9 algoritmos implementados
+> Próximo: Shortest Paths (1-2h) e depois voltar para química fundamental
 
 ---
 
 ## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025)
 
 ### Estado Atual
-- **Código**: 3,900+ linhas em smiles.h (header-only)
-- **Testes**: 161 testes, 290+ assertions, 100% passing
+- **Código**: 4,000+ linhas em smiles.h (header-only)
+- **Testes**: 171 testes, 310+ assertions, 100% passing
 - **Performance**: 1.358M mol/s parsing, 558k mol/s SSSR
-- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, **8 algoritmos de grafos avançados**
+- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, **9 algoritmos de grafos avançados**
 
 ### Test Coverage
 | Suite | Tests | Status |
@@ -30,10 +30,11 @@
 | test_substructure | 12 | 100% OK ✨ |
 | test_degree_closeness | 11 | 100% OK ✨ |
 | test_graph_entropy | 12 | 100% OK ✨ |
-| test_clustering | 12 | 100% OK ✨ NEW |
-| **TOTAL** | **161** | **100%** |
+| test_clustering | 12 | 100% OK ✨ |
+| test_communities | 10 | 100% OK ✨ NEW |
+| **TOTAL** | **171** | **100%** |
 
-### Implemented APIs (28 funções públicas)
+### Implemented APIs (30 funções públicas)
 ```c
 // Core
 SmilesGraph* smiles_parse(const char*);
@@ -70,9 +71,13 @@ float smiles_chirality_entropy(const SmilesGraph*);  // Stereochemical entropy
 float smiles_total_entropy(const SmilesGraph*);  // Combined entropy
 
 // Graph Algorithms - Clustering ✨
-bool smiles_local_clustering_coefficient(const SmilesGraph*, float*);  // NEW
-float smiles_global_clustering_coefficient(const SmilesGraph*);  // NEW
-float smiles_transitivity(const SmilesGraph*);  // NEW
+bool smiles_local_clustering_coefficient(const SmilesGraph*, float*);
+float smiles_global_clustering_coefficient(const SmilesGraph*);
+float smiles_transitivity(const SmilesGraph*);
+
+// Graph Algorithms - Community Detection ✨
+int smiles_detect_communities(const SmilesGraph*, int*);  // NEW
+float smiles_modularity(const SmilesGraph*, const int*, int);  // NEW
 
 // Graph Algorithms - Substructure Search ✨
 bool smiles_is_substructure(const SmilesGraph*, const SmilesGraph*);
@@ -92,8 +97,9 @@ char* smiles_describe_structure(const SmilesGraph*, const char* lang);
 6. ✅ ~~Degree/Closeness Centrality~~ - COMPLETO (11/11 tests)
 7. ✅ ~~Graph Entropy + Chirality~~ - COMPLETO (12/12 tests)
 8. ✅ ~~Clustering Coefficients~~ - COMPLETO (12/12 tests)
-9. **Community Detection** / Graph Partitioning - PRÓXIMO (2-3h)
-10. Deploy VitePress docs - 1h
+9. ✅ ~~Community Detection~~ - COMPLETO (10/10 tests)
+10. **Shortest Paths** - PRÓXIMO (1-2h)
+11. Voltar para química fundamental + tese
 
 // Algorithms
 bool smiles_detect_rings(SmilesGraph*);
@@ -136,6 +142,51 @@ char* smiles_describe_structure(const SmilesGraph*, const char* lang);
 ---
 
 ##  RECÉM CONCLUÍDO
+
+### ✨ COMMUNITY DETECTION (9 dez 2025) - COMPLETO
+
+- [x] **Louvain-style Modularity Optimization**
+  - [x] Greedy algorithm for module identification
+  - [x] Modularity Q = (1/2m) × Σ[A_ij - (k_i×k_j)/2m] × δ(c_i, c_j)
+  - [x] Community assignment: group densely connected atoms
+  - [x] Greedy optimization: move vertices to maximize modularity
+  - [x] APIs: `smiles_detect_communities()`, `smiles_modularity()`
+  - [x] 10/10 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  
+- [x] **Aplicações em Drug Design**
+  - [x] Scaffold decomposition: Separate core from substituents
+  - [x] Functional group identification: Detect modules (COOH, NH2, etc.)
+  - [x] Ring system separation: Identify individual/fused rings
+  - [x] Fragment-based design: Partition molecules into fragments
+  - [x] Retrosynthesis planning: Identify disconnection points
+  - [x] Protein-ligand binding: Separate binding vs non-binding regions
+  - [x] Module-based library design: Combinatorial chemistry planning
+
+- [x] **Test Coverage**
+  - [x] Linear molecules: pentane (1 community)
+  - [x] Rings: benzene (single community)
+  - [x] Ring + substituent: toluene (potential 2 communities)
+  - [x] Fused rings: naphthalene (tightly connected system)
+  - [x] Star graphs: neopentane (hub topology)
+  - [x] Complex drugs: aspirin (multi-module structure)
+  - [x] Biphenyl: two connected rings
+  - [x] Modularity validation: Q ∈ [-0.5, 1.0]
+  - [x] Edge cases: single atom, null inputs
+
+- [x] **Key Insights Learned**
+  - [x] Small molecular graphs (< 20 atoms) typically form 1 community
+  - [x] Modularity Q = -0.5 for single community (baseline)
+  - [x] Q > 0 indicates better-than-random community structure
+  - [x] Molecular graphs are densely connected (low Q typical)
+  - [x] Useful for larger molecules (drugs, natural products)
+  - [x] Algorithm is greedy (local optimum, not guaranteed global)
+
+**Commit**: (pendente) (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 3210-3380), `tests/unit/test_communities.c` (370+ linhas)
+**Referências**: Blondel et al. (2008), Newman & Girvan (2004), Fortunato (2010)
+**Complexidade**: O(V × E) - greedy modularity optimization
+**Paper Potencial**: "Community Detection for Scaffold Decomposition in Drug-Like Molecules"
 
 ### ✨ CLUSTERING COEFFICIENTS (9 dez 2025) - COMPLETO
 

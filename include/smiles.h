@@ -454,6 +454,86 @@ float smiles_global_clustering_coefficient(const SmilesGraph* graph);
  */
 float smiles_transitivity(const SmilesGraph* graph);
 
+/* Graph Algorithms - Community Detection */
+/**
+ * @brief Detect communities (modules) in molecular graph using greedy modularity optimization
+ * @note Implements a simplified Louvain-style algorithm for finding densely connected
+ *       subgraphs (modules/communities). Useful for:
+ *       - Scaffold decomposition: Separate core from substituents
+ *       - Functional group identification: Detect modules like COOH, NH2, etc.
+ *       - Ring system separation: Identify individual or fused ring systems
+ *       - Fragment-based design: Partition molecule into fragments
+ *
+ *       Algorithm Overview:
+ *       1. Initialize each atom in its own community
+ *       2. Greedy phase: Move atoms to neighboring communities to maximize modularity
+ *       3. Repeat until no improvement
+ *       4. Return community assignments
+ *
+ *       Modularity Q ∈ [-0.5, 1.0]:
+ *       - Q ≈ 0: Random partition (no structure)
+ *       - Q > 0.3: Significant community structure
+ *       - Q > 0.7: Strong community structure (rare in molecular graphs)
+ *
+ * @param graph Parsed molecular graph
+ * @param communities Output array (size = num_atoms), allocated by caller
+ *                    communities[i] = community ID for atom i
+ * @return Number of communities detected (> 0), or 0 on error
+ *
+ * @example
+ *   SmilesGraph* g = smiles_parse("Cc1ccccc1");  // Toluene
+ *   int* communities = calloc(g->num_atoms, sizeof(int));
+ *   int num_communities = smiles_detect_communities(g, communities);
+ *   // May detect 2 communities: aromatic ring vs methyl substituent
+ *   free(communities);
+ *
+ * @complexity O(V × E) - greedy modularity optimization
+ * @memory O(V) for community tracking
+ * @reference Blondel et al. (2008) - "Fast unfolding of communities in large networks"
+ * @application Scaffold decomposition, retrosynthesis planning, module-based design
+ */
+int smiles_detect_communities(
+    const SmilesGraph* graph,
+    int* communities
+);
+
+/**
+ * @brief Calculate modularity Q for a given community partition
+ * @note Modularity measures the quality of a community partition:
+ *       Q = (1/2m) × Σ[A_ij - (k_i × k_j)/2m] × δ(c_i, c_j)
+ *       where:
+ *       - m = total edges
+ *       - A_ij = adjacency matrix (1 if edge exists, 0 otherwise)
+ *       - k_i = degree of vertex i
+ *       - δ(c_i, c_j) = 1 if i,j in same community, 0 otherwise
+ *
+ *       Interpretation:
+ *       - Q = 0: Partition is no better than random
+ *       - Q > 0: More intra-community edges than expected by chance
+ *       - Q < 0: Worse than random (rare, indicates bad partition)
+ *       - Q > 0.3: Significant structure
+ *       - Q > 0.7: Strong structure (uncommon in molecular graphs)
+ *
+ * @param graph Parsed molecular graph
+ * @param communities Community assignment array (size = num_atoms)
+ * @param num_communities Number of distinct communities
+ * @return Modularity Q ∈ [-0.5, 1.0], or 0.0 on error
+ *
+ * @example
+ *   int communities[] = {0, 0, 0, 1, 1};  // 2 communities
+ *   float Q = smiles_modularity(graph, communities, 2);
+ *   // Q > 0 indicates good partition
+ *
+ * @complexity O(E) - iterate over all edges once
+ * @reference Newman & Girvan (2004) - "Finding and evaluating community structure"
+ * @application Validate community detection quality, compare different partitions
+ */
+float smiles_modularity(
+    const SmilesGraph* graph,
+    const int* communities,
+    int num_communities
+);
+
 /* Chemical Validation (DDD: Domain Rules) */
 /**
  * @brief Validate chemical valence rules for all atoms in graph
@@ -3123,6 +3203,183 @@ float smiles_transitivity(const SmilesGraph* graph) {
     // Since total_triangles counts each triangle 3 times:
     // T = total_triangles / total_triads
     return (float)total_triangles / (float)total_triads;
+}
+
+/* ===== COMMUNITY DETECTION (Louvain-style Modularity Optimization) ===== */
+
+/**
+ * @brief Calculate modularity Q for a given partition
+ * @implementation
+ * Modularity formula: Q = (1/2m) × Σ[A_ij - (k_i × k_j)/2m] × δ(c_i, c_j)
+ * 
+ * Simplified for undirected unweighted graphs:
+ * Q = Σ_c [ (e_c / 2m) - (Σ k_i / 2m)² ]
+ * where e_c = edges within community c
+ *
+ * @reference Newman & Girvan (2004) Phys. Rev. E 69:026113
+ */
+float smiles_modularity(
+    const SmilesGraph* graph,
+    const int* communities,
+    int num_communities
+) {
+    if (!graph || !communities || num_communities == 0) return 0.0f;
+    
+    int total_edges = graph->num_edges / 2;  // Undirected graph (each edge counted twice)
+    if (total_edges == 0) return 0.0f;
+    
+    float two_m = (float)(2 * total_edges);
+    
+    // Calculate e_c (edges within each community) and a_c (sum of degrees in community)
+    float* e_c = calloc(num_communities, sizeof(float));  // Edges within community
+    float* a_c = calloc(num_communities, sizeof(float));  // Sum of degrees
+    
+    if (!e_c || !a_c) {
+        free(e_c);
+        free(a_c);
+        return 0.0f;
+    }
+    
+    // Count degrees per community
+    for (int v = 0; v < graph->num_atoms; v++) {
+        int comm_v = communities[v];
+        if (comm_v < 0 || comm_v >= num_communities) continue;
+        
+        int degree = graph->row_ptr[v + 1] - graph->row_ptr[v];
+        a_c[comm_v] += degree;
+    }
+    
+    // Count edges within communities
+    for (int v = 0; v < graph->num_atoms; v++) {
+        int comm_v = communities[v];
+        if (comm_v < 0 || comm_v >= num_communities) continue;
+        
+        // Check each neighbor
+        for (int j = graph->row_ptr[v]; j < graph->row_ptr[v + 1]; j++) {
+            int u = graph->col_indices[j];
+            int comm_u = communities[u];
+            
+            // If same community, count edge (divide by 2 to avoid double counting)
+            if (comm_v == comm_u) {
+                e_c[comm_v] += 0.5f;
+            }
+        }
+    }
+    
+    // Calculate modularity Q = Σ [ e_c/2m - (a_c/2m)² ]
+    float Q = 0.0f;
+    for (int c = 0; c < num_communities; c++) {
+        float e_fraction = e_c[c] / two_m;
+        float a_fraction = a_c[c] / two_m;
+        Q += e_fraction - (a_fraction * a_fraction);
+    }
+    
+    free(e_c);
+    free(a_c);
+    
+    return Q;
+}
+
+/**
+ * @brief Simplified greedy modularity optimization for community detection
+ * @implementation
+ * Greedy algorithm (simplified Louvain):
+ * 1. Initialize: each vertex in its own community
+ * 2. For each vertex v:
+ *    - Try moving v to each neighbor's community
+ *    - Choose move that maximizes modularity gain
+ * 3. Repeat until no improvement
+ * 
+ * For molecular graphs (typically small, < 100 atoms), this simple
+ * greedy approach is sufficient. For larger graphs, full Louvain
+ * with hierarchy would be needed.
+ *
+ * @reference Blondel et al. (2008) J. Stat. Mech. P10008
+ */
+int smiles_detect_communities(
+    const SmilesGraph* graph,
+    int* communities
+) {
+    if (!graph || !communities) return 0;
+    if (graph->num_atoms == 0) return 0;
+    
+    // Initialize: each atom in its own community
+    for (int i = 0; i < graph->num_atoms; i++) {
+        communities[i] = i;
+    }
+    
+    // For single atom, return 1 community
+    if (graph->num_atoms == 1) return 1;
+    
+    // Greedy optimization: try to improve modularity by moving vertices
+    bool improved = true;
+    int iterations = 0;
+    const int MAX_ITERATIONS = 100;  // Prevent infinite loops
+    
+    while (improved && iterations < MAX_ITERATIONS) {
+        improved = false;
+        iterations++;
+        
+        for (int v = 0; v < graph->num_atoms; v++) {
+            int current_comm = communities[v];
+            int best_comm = current_comm;
+            float best_gain = 0.0f;
+            
+            // Try moving v to each neighbor's community
+            for (int j = graph->row_ptr[v]; j < graph->row_ptr[v + 1]; j++) {
+                int neighbor = graph->col_indices[j];
+                int neighbor_comm = communities[neighbor];
+                
+                if (neighbor_comm == current_comm) continue;
+                
+                // Calculate modularity gain for this move
+                // Simplified: just count how many neighbors are in target community
+                int count_in_target = 0;
+                int count_in_current = 0;
+                
+                for (int k = graph->row_ptr[v]; k < graph->row_ptr[v + 1]; k++) {
+                    int n = graph->col_indices[k];
+                    if (communities[n] == neighbor_comm) count_in_target++;
+                    if (communities[n] == current_comm) count_in_current++;
+                }
+                
+                // Gain = edges to target community - edges staying in current
+                float gain = (float)(count_in_target - count_in_current);
+                
+                if (gain > best_gain) {
+                    best_gain = gain;
+                    best_comm = neighbor_comm;
+                }
+            }
+            
+            // Move to best community if improvement found
+            if (best_comm != current_comm && best_gain > 0.0f) {
+                communities[v] = best_comm;
+                improved = true;
+            }
+        }
+    }
+    
+    // Renumber communities to be contiguous [0, num_communities-1]
+    int* comm_map = calloc(graph->num_atoms, sizeof(int));
+    if (!comm_map) return 0;
+    
+    for (int i = 0; i < graph->num_atoms; i++) {
+        comm_map[i] = -1;
+    }
+    
+    int num_communities = 0;
+    for (int v = 0; v < graph->num_atoms; v++) {
+        int comm = communities[v];
+        if (comm_map[comm] == -1) {
+            comm_map[comm] = num_communities++;
+        }
+        communities[v] = comm_map[comm];
+    }
+    
+    free(comm_map);
+    
+    return num_communities;
 }
 
 /* ===== CANONICALIZATION (Morgan Algorithm) ===== */

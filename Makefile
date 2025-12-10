@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -116,6 +116,13 @@ test-clustering:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_clustering $(TEST_DIR)/test_clustering.c -lm
 	@echo "=== Running Clustering Tests ==="
 	@$(TEST_BUILD)/test_clustering
+
+test-communities:
+	@echo "=== Building Community Detection Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_communities $(TEST_DIR)/test_communities.c -lm
+	@echo "=== Running Community Detection Tests ==="
+	@$(TEST_BUILD)/test_communities
 
 # ===== BENCHMARKS =====# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr

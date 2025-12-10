@@ -21,6 +21,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <limits.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -533,6 +534,100 @@ float smiles_modularity(
     const int* communities,
     int num_communities
 );
+
+/* Shortest Paths (DDD: Graph Theory) */
+/**
+ * @brief Compute shortest paths from a source vertex using BFS
+ * @details Uses breadth-first search to find shortest paths in unweighted molecular graphs.
+ *          Time complexity: O(V + E)
+ * 
+ * Applications in chemistry:
+ * - Bond distance calculations
+ * - Fragment proximity analysis
+ * - Molecular shape descriptors
+ * - Path-based fingerprints
+ * 
+ * @param graph Molecular graph
+ * @param source Source vertex index
+ * @param distances Output array of size graph->num_atoms for distances from source
+ * @return 0 on success, -1 if invalid parameters
+ * 
+ * @reference Cormen et al. "Introduction to Algorithms" (2009) - BFS algorithm
+ */
+int smiles_shortest_path_bfs(
+    const SmilesGraph* graph,
+    int source,
+    int* distances
+);
+
+/**
+ * @brief Compute all-pairs shortest path distances
+ * @details Runs BFS from each vertex to compute the full distance matrix.
+ *          Time complexity: O(V² + V×E) = O(V²) for molecular graphs
+ * 
+ * Applications:
+ * - Distance matrices for QSAR/QSPR
+ * - Topological indices (Wiener index, etc.)
+ * - Molecular similarity calculations
+ * 
+ * @param graph Molecular graph
+ * @param distances Output V×V distance matrix (row-major order)
+ * @return 0 on success, -1 if invalid parameters
+ * 
+ * @reference Floyd, R.W. "Algorithm 97: Shortest Path" (1962)
+ */
+int smiles_all_pairs_distances(
+    const SmilesGraph* graph,
+    int* distances
+);
+
+/**
+ * @brief Calculate molecular diameter (graph eccentricity)
+ * @details Diameter = maximum shortest path distance in the graph.
+ *          Represents the longest possible bond-distance path in the molecule.
+ *          Time complexity: O(V²)
+ * 
+ * Molecular interpretation:
+ * - Linear chains: diameter ≈ chain length
+ * - Rings: diameter = ⌈ring_size / 2⌉
+ * - Branched: smaller diameter (more compact)
+ * 
+ * @param graph Molecular graph
+ * @return Molecular diameter (bonds), -1 on error
+ * 
+ * @reference Buckley, F. & Harary, F. "Distance in Graphs" (1990)
+ */
+int smiles_molecular_diameter(const SmilesGraph* graph);
+
+/**
+ * @brief Calculate molecular radius (minimum eccentricity)
+ * @details Radius = minimum of all vertex eccentricities.
+ *          Identifies the most central region of the molecule.
+ *          Time complexity: O(V²)
+ * 
+ * Applications:
+ * - Center identification for docking
+ * - Scaffold detection
+ * - Shape compactness measure
+ * 
+ * @param graph Molecular graph
+ * @return Molecular radius (bonds), -1 on error
+ */
+int smiles_molecular_radius(const SmilesGraph* graph);
+
+/**
+ * @brief Calculate eccentricity of a specific vertex
+ * @details Eccentricity = maximum distance from the vertex to any other vertex.
+ *          Time complexity: O(V + E)
+ * 
+ * Central atoms have low eccentricity.
+ * Peripheral atoms have high eccentricity.
+ * 
+ * @param graph Molecular graph
+ * @param vertex Vertex index to compute eccentricity for
+ * @return Eccentricity value, -1 on error
+ */
+int smiles_eccentricity(const SmilesGraph* graph, int vertex);
 
 /* Chemical Validation (DDD: Domain Rules) */
 /**
@@ -3380,6 +3475,211 @@ int smiles_detect_communities(
     free(comm_map);
     
     return num_communities;
+}
+
+/* ===== SHORTEST PATHS (Breadth-First Search) ===== */
+
+/**
+ * @brief Compute shortest paths from source vertex using BFS
+ * @implementation
+ * Classic BFS algorithm for unweighted graphs:
+ * 1. Initialize all distances to -1 (infinity)
+ * 2. Set source distance to 0, add to queue
+ * 3. While queue not empty:
+ *    - Dequeue vertex u
+ *    - For each neighbor v of u:
+ *      - If v unvisited: distance[v] = distance[u] + 1
+ *      - Enqueue v
+ * 
+ * Time complexity: O(V + E)
+ * Space complexity: O(V) for queue and distances
+ *
+ * @reference Cormen et al. "Introduction to Algorithms" 3rd ed. (2009)
+ */
+int smiles_shortest_path_bfs(
+    const SmilesGraph* graph,
+    int source,
+    int* distances
+) {
+    if (!graph || !distances) return -1;
+    if (source < 0 || source >= graph->num_atoms) return -1;
+    
+    int n = graph->num_atoms;
+    
+    // Initialize all distances to -1 (unvisited/infinity)
+    for (int i = 0; i < n; i++) {
+        distances[i] = -1;
+    }
+    
+    // BFS queue (simple circular buffer)
+    int* queue = (int*)malloc(n * sizeof(int));
+    if (!queue) return -1;
+    
+    int front = 0, back = 0;
+    
+    // Start from source
+    distances[source] = 0;
+    queue[back++] = source;
+    
+    // BFS traversal
+    while (front < back) {
+        int u = queue[front++];
+        
+        // Explore neighbors
+        for (int i = graph->row_ptr[u]; i < graph->row_ptr[u + 1]; i++) {
+            int v = graph->col_indices[i];
+            
+            if (distances[v] == -1) {  // Unvisited
+                distances[v] = distances[u] + 1;
+                queue[back++] = v;
+            }
+        }
+    }
+    
+    free(queue);
+    return 0;
+}
+
+/**
+ * @brief Compute all-pairs shortest path distances
+ * @implementation
+ * Runs BFS from each vertex to build complete distance matrix.
+ * For molecular graphs (typically small), this is more efficient
+ * than Floyd-Warshall which has O(V³) complexity.
+ * 
+ * Time complexity: O(V × (V + E)) = O(V²) for sparse molecular graphs
+ * Space complexity: O(V²) for distance matrix + O(V) for BFS
+ *
+ * @reference Floyd, R.W. "Algorithm 97: Shortest Path" Comm. ACM (1962)
+ */
+int smiles_all_pairs_distances(
+    const SmilesGraph* graph,
+    int* distances
+) {
+    if (!graph || !distances) return -1;
+    
+    int n = graph->num_atoms;
+    
+    // Run BFS from each vertex
+    for (int source = 0; source < n; source++) {
+        // Compute distances from this source
+        int* row = distances + (source * n);
+        
+        if (smiles_shortest_path_bfs(graph, source, row) != 0) {
+            return -1;
+        }
+    }
+    
+    return 0;
+}
+
+/**
+ * @brief Calculate eccentricity of a vertex
+ * @implementation
+ * Eccentricity(v) = max distance from v to any other vertex
+ * 
+ * Represents how "peripheral" a vertex is:
+ * - Central atoms: low eccentricity
+ * - Peripheral atoms: high eccentricity
+ * 
+ * Time complexity: O(V + E)
+ *
+ * @reference Buckley & Harary "Distance in Graphs" (1990)
+ */
+int smiles_eccentricity(const SmilesGraph* graph, int vertex) {
+    if (!graph) return -1;
+    if (vertex < 0 || vertex >= graph->num_atoms) return -1;
+    
+    int n = graph->num_atoms;
+    int* distances = (int*)malloc(n * sizeof(int));
+    if (!distances) return -1;
+    
+    // Compute distances from vertex
+    if (smiles_shortest_path_bfs(graph, vertex, distances) != 0) {
+        free(distances);
+        return -1;
+    }
+    
+    // Find maximum distance (eccentricity)
+    int ecc = 0;
+    for (int i = 0; i < n; i++) {
+        if (distances[i] > ecc) {
+            ecc = distances[i];
+        }
+    }
+    
+    free(distances);
+    return ecc;
+}
+
+/**
+ * @brief Calculate molecular diameter (maximum eccentricity)
+ * @implementation
+ * Diameter = max over all vertices of eccentricity(v)
+ *          = max over all pairs (u,v) of distance(u,v)
+ * 
+ * Molecular interpretation:
+ * - Linear chains: diameter ≈ N-1 (chain length)
+ * - Regular rings: diameter = ⌈N/2⌉
+ * - Branched: smaller diameter (more compact structure)
+ * 
+ * Time complexity: O(V²) - compute all eccentricities
+ *
+ * @reference Harary, F. "Graph Theory" (1969) - Definition 4.1
+ */
+int smiles_molecular_diameter(const SmilesGraph* graph) {
+    if (!graph) return -1;
+    if (graph->num_atoms == 0) return -1;
+    if (graph->num_atoms == 1) return 0;
+    
+    int n = graph->num_atoms;
+    int diameter = 0;
+    
+    // Compute eccentricity for each vertex, track maximum
+    for (int v = 0; v < n; v++) {
+        int ecc = smiles_eccentricity(graph, v);
+        if (ecc > diameter) {
+            diameter = ecc;
+        }
+    }
+    
+    return diameter;
+}
+
+/**
+ * @brief Calculate molecular radius (minimum eccentricity)
+ * @implementation
+ * Radius = min over all vertices of eccentricity(v)
+ * 
+ * Identifies the most "central" region of the molecule.
+ * Vertices with eccentricity == radius are called "central vertices".
+ * 
+ * Applications:
+ * - Center identification for docking
+ * - Scaffold detection (central scaffold has low eccentricity)
+ * - Shape compactness (radius/diameter ratio)
+ * 
+ * Time complexity: O(V²)
+ *
+ * Property: radius ≤ diameter ≤ 2×radius (graph theory theorem)
+ */
+int smiles_molecular_radius(const SmilesGraph* graph) {
+    if (!graph) return -1;
+    if (graph->num_atoms == 0) return -1;
+    if (graph->num_atoms == 1) return 0;
+    
+    int n = graph->num_atoms;
+    int radius = INT_MAX;
+    
+    // Compute eccentricity for each vertex, track minimum
+    for (int v = 0; v < n; v++) {
+        int ecc = smiles_eccentricity(graph, v);
+        if (ecc < radius) {
+            radius = ecc;
+        }
+    }
+    
+    return (radius == INT_MAX) ? -1 : radius;
 }
 
 /* ===== CANONICALIZATION (Morgan Algorithm) ===== */

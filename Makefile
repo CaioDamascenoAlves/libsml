@@ -24,47 +24,47 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths
 
 test-main:
 	@echo "=== Building Main Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_main $(TEST_DIR)/test_main.c
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_main $(TEST_DIR)/test_main.c -lm
 	@echo "=== Running Main Tests ==="
 	@$(TEST_BUILD)/test_main
 
 test-stereo:
 	@echo "=== Building Stereochemistry Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_stereo $(TEST_DIR)/test_stereo.c
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_stereo $(TEST_DIR)/test_stereo.c -lm
 	@echo "=== Running Stereochemistry Tests ==="
 	@$(TEST_BUILD)/test_stereo
 
 test-i18n:
 	@echo "=== Building I18n & A11y Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_i18n $(TEST_DIR)/test_i18n.c
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_i18n $(TEST_DIR)/test_i18n.c -lm
 	@echo "=== Running I18n & A11y Tests ==="
 	@$(TEST_BUILD)/test_i18n
 
 test-valence:
 	@echo "=== Building Valence Validation Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_valence $(TEST_DIR)/test_valence.c
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_valence $(TEST_DIR)/test_valence.c -lm
 	@echo "=== Running Valence Validation Tests ==="
 	@$(TEST_BUILD)/test_valence
 
 test-isotopes:
 	@echo "=== Building Isotope Parsing Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_isotopes $(TEST_DIR)/test_isotopes.c
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_isotopes $(TEST_DIR)/test_isotopes.c -lm
 	@echo "=== Running Isotope Parsing Tests ==="
 	@$(TEST_BUILD)/test_isotopes
 
 test-sssr:
 	@echo "=== Building SSSR (Ring Perception) Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_sssr $(TEST_DIR)/test_sssr.c
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_sssr $(TEST_DIR)/test_sssr.c -lm
 	@echo "=== Running SSSR Tests ==="
 	@$(TEST_BUILD)/test_sssr
 
@@ -123,6 +123,13 @@ test-communities:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_communities $(TEST_DIR)/test_communities.c -lm
 	@echo "=== Running Community Detection Tests ==="
 	@$(TEST_BUILD)/test_communities
+
+test-shortest-paths:
+	@echo "=== Building Shortest Paths Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_shortest_paths $(TEST_DIR)/test_shortest_paths.c -lm
+	@echo "=== Running Shortest Paths Tests ==="
+	@$(TEST_BUILD)/test_shortest_paths
 
 # ===== BENCHMARKS =====# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr

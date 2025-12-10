@@ -1,18 +1,70 @@
 # TODO - libsml Roadmap
 
-> Última atualização: 9 de dezembro de 2025 - Community Detection COMPLETO
-> Estado: Phase 1 COMPLETA + Graph Algorithms: 9 algoritmos implementados
-> Próximo: Shortest Paths (1-2h) e depois voltar para química fundamental
+> Última atualização: 9 de dezembro de 2025 - Shortest Paths COMPLETO
+> Estado: Phase 1 COMPLETA + Graph Algorithms: 10 algoritmos implementados
+> Próximo: Voltar para **Commit**: (pendente) (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 3210-3380), `tests/unit/test_communities.c` (370+ linhas)
+**Referências**: Blondel et al. (2008), Newman & Girvan (2004), Fortunato (2010)
+**Complexidade**: O(V × E) - greedy modularity optimization
+**Paper Potencial**: "Community Detection for Scaffold Decomposition in Drug-Like Molecules"
+
+### ✨ SHORTEST PATHS (9 dez 2025) - COMPLETO
+
+- [x] **BFS-Based Distance Calculations**
+  - [x] Single-source shortest paths: BFS from a vertex to all others
+  - [x] All-pairs shortest paths: Distance matrix computation
+  - [x] Molecular diameter: Maximum eccentricity (longest path)
+  - [x] Molecular radius: Minimum eccentricity (most central atom)
+  - [x] Vertex eccentricity: Maximum distance from a vertex
+  - [x] APIs: `smiles_shortest_path_bfs()`, `smiles_all_pairs_distances()`, `smiles_molecular_diameter()`, `smiles_molecular_radius()`, `smiles_eccentricity()`
+  - [x] 8/8 testes passando (100% coverage)
+  - [x] Zero memory leaks (AddressSanitizer clean)
+  
+- [x] **Aplicações em Drug Design**
+  - [x] Bond distance calculations: Path length between atoms
+  - [x] Fragment proximity analysis: Distance-based fragment linking
+  - [x] Molecular shape descriptors: Diameter & radius characterize compactness
+  - [x] Binding site analysis: Distance from active site to pharmacophore
+  - [x] Topological indices: Wiener index (sum of all distances)
+  - [x] QSAR/QSPR modeling: Distance matrices as molecular features
+  - [x] Center identification: Find central atoms for docking
+  - [x] Path-based fingerprints: Encode substructures by path length
+
+- [x] **Test Coverage**
+  - [x] Linear chains: pentane distances [0,1,2,3,4]
+  - [x] Rings: benzene diameter = 3 bonds (hexagon)
+  - [x] Star graphs: neopentane (diameter=2, center ecc=1)
+  - [x] Fused rings: naphthalene (diameter=5, elongated structure)
+  - [x] All-pairs: matrix symmetry d(i,j)=d(j,i), diagonal d(i,i)=0
+  - [x] Radius: pentane radius=2 (minimum eccentricity)
+  - [x] Edge cases: single atom (trivial distances), null inputs
+
+- [x] **Key Insights Learned**
+  - [x] Linear chains: diameter ≈ N-1 (full chain length)
+  - [x] Regular rings: diameter = ⌈ring_size/2⌉ (benzene: 3 bonds)
+  - [x] Branched molecules: smaller diameter (more compact)
+  - [x] Star topology: diameter=2, center has eccentricity=1
+  - [x] Fused rings: elongated → higher diameter vs single rings
+  - [x] Radius ≤ Diameter ≤ 2×Radius (graph theory property)
+  - [x] BFS for unweighted graphs: O(V+E) single-source, O(V²) all-pairs
+
+**Commit**: (pendente) (9 de dezembro de 2025)
+**Arquivo**: `include/smiles.h` (linhas 3480-3680), `tests/unit/test_shortest_paths.c` (250+ linhas)
+**Referências**: Cormen et al. (2009), Dijkstra (1959), Floyd (1962), Buckley & Harary (1990)
+**Complexidade**: O(V+E) BFS, O(V²+V×E) all-pairs ≈ O(V²) for sparse molecular graphs
+**Paper Potencial**: "Molecular Distance Metrics: Shortest Paths for QSAR/QSPR Modeling"
+
+### ✨ CLUSTERING COEFFICIENTS (9 dez 2025) - COMPLETO fundamental e enriquecer tese
 
 ---
 
 ## SUMÁRIO DO PROJETO (Auditoria: 9 dez 2025)
 
 ### Estado Atual
-- **Código**: 4,000+ linhas em smiles.h (header-only)
-- **Testes**: 171 testes, 310+ assertions, 100% passing
+- **Código**: 4,200+ linhas em smiles.h (header-only)
+- **Testes**: 179 testes, 320+ assertions, 100% passing
 - **Performance**: 1.358M mol/s parsing, 558k mol/s SSSR
-- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, **9 algoritmos de grafos avançados**
+- **Features**: Parsing completo, SSSR, valência, isótopos, estereoquímica, i18n, **10 algoritmos de grafos avançados**
 
 ### Test Coverage
 | Suite | Tests | Status |
@@ -31,10 +83,11 @@
 | test_degree_closeness | 11 | 100% OK ✨ |
 | test_graph_entropy | 12 | 100% OK ✨ |
 | test_clustering | 12 | 100% OK ✨ |
-| test_communities | 10 | 100% OK ✨ NEW |
-| **TOTAL** | **171** | **100%** |
+| test_communities | 10 | 100% OK ✨ |
+| test_shortest_paths | 8 | 100% OK ✨ NEW |
+| **TOTAL** | **179** | **100%** |
 
-### Implemented APIs (30 funções públicas)
+### Implemented APIs (35 funções públicas)
 ```c
 // Core
 SmilesGraph* smiles_parse(const char*);
@@ -76,8 +129,15 @@ float smiles_global_clustering_coefficient(const SmilesGraph*);
 float smiles_transitivity(const SmilesGraph*);
 
 // Graph Algorithms - Community Detection ✨
-int smiles_detect_communities(const SmilesGraph*, int*);  // NEW
-float smiles_modularity(const SmilesGraph*, const int*, int);  // NEW
+int smiles_detect_communities(const SmilesGraph*, int*);
+float smiles_modularity(const SmilesGraph*, const int*, int);
+
+// Graph Algorithms - Shortest Paths ✨
+int smiles_shortest_path_bfs(const SmilesGraph*, int, int*);  // NEW
+int smiles_all_pairs_distances(const SmilesGraph*, int*);  // NEW
+int smiles_molecular_diameter(const SmilesGraph*);  // NEW
+int smiles_molecular_radius(const SmilesGraph*);  // NEW
+int smiles_eccentricity(const SmilesGraph*, int);  // NEW
 
 // Graph Algorithms - Substructure Search ✨
 bool smiles_is_substructure(const SmilesGraph*, const SmilesGraph*);
@@ -98,6 +158,7 @@ char* smiles_describe_structure(const SmilesGraph*, const char* lang);
 7. ✅ ~~Graph Entropy + Chirality~~ - COMPLETO (12/12 tests)
 8. ✅ ~~Clustering Coefficients~~ - COMPLETO (12/12 tests)
 9. ✅ ~~Community Detection~~ - COMPLETO (10/10 tests)
+10. ✅ ~~Shortest Paths~~ - COMPLETO (8/8 tests)
 10. **Shortest Paths** - PRÓXIMO (1-2h)
 11. Voltar para química fundamental + tese
 

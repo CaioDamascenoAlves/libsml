@@ -139,7 +139,7 @@ test-hybridization:
 	@$(TEST_BUILD)/test_hybridization
 
 # ===== BENCHMARKS =====# ===== BENCHMARKS =====
-bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr
+bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr bench-hybridization
 
 bench-tox21:
 	@echo "=== Building Tox21 Benchmark ==="
@@ -182,6 +182,13 @@ bench-sssr:
 	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_sssr tests/benchmarks/benchmark_sssr.c -lm
 	@echo "=== Running SSSR Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_sssr
+
+bench-hybridization:
+	@echo "=== Building Hybridization Benchmark ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_hybridization $(BENCH_DIR)/benchmark_hybridization.c -lm
+	@echo "=== Running Hybridization Benchmark ==="
+	@$(BENCH_BUILD)/benchmark_hybridization
 
 bench-all-python:
 	@echo "=== Running Unified Python Benchmark Pipeline ==="

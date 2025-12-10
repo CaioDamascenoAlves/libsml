@@ -140,6 +140,7 @@ typedef struct {
     int ring_count;           // Number of rings found (cyclomatic number)
     int* ring_sizes;          // Size of each ring (e.g., 6 for benzene)
     int** ring_atoms;         // Atom indices for each ring
+    void* ring_pool;          // Memory pool for ring storage (internal)
     
     // Error tracking (for i18n)
     SmilesError last_error;
@@ -1028,6 +1029,7 @@ static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges) {
     graph->ring_count = 0;
     graph->ring_sizes = NULL;
     graph->ring_atoms = NULL;
+    graph->ring_pool = NULL;
 
     return graph;
 }
@@ -1277,8 +1279,9 @@ void smiles_graph_free(SmilesGraph* graph) {
     /* Free ring data if allocated */
     if (graph->ring_sizes) free(graph->ring_sizes);
     if (graph->ring_atoms) {
-        for (int i = 0; i < graph->ring_count; i++) {
-            if (graph->ring_atoms[i]) free(graph->ring_atoms[i]);
+        /* Free pool (all rings in one block) */
+        if (graph->ring_pool) {
+            free(graph->ring_pool);
         }
         free(graph->ring_atoms);
     }
@@ -1658,6 +1661,15 @@ static bool ring_already_exists(int** temp_ring_atoms, int* temp_ring_sizes,
 /* ===== SSSR (Ring Perception) - DFS Helper ===== */
 
 /*
+ * Memory pool for ring allocation (eliminates malloc overhead)
+ */
+typedef struct {
+    int* buffer;           /* Pre-allocated memory pool */
+    int buffer_size;       /* Total size in integers */
+    int used;              /* Currently used size */
+} SmilesRingPool;
+
+/*
  * Ring collector structure for DFS cycle detection
  */
 typedef struct {
@@ -1665,6 +1677,7 @@ typedef struct {
     int* sizes;
     int count;
     int max_rings;
+    SmilesRingPool* pool;  /* Memory pool for ring storage */
 } SmilesRingCollector;
 
 /*
@@ -1744,9 +1757,14 @@ static void smiles_dfs_find_cycles(int u, int parent_vertex, int* parent_arr, bo
                 }
                 
                 if (!is_dup) {
-                    /* Store normalized ring */
-                    rings->rings[rings->count] = (int*)malloc(cycle_len * sizeof(int));
-                    if (rings->rings[rings->count]) {
+                    /* Allocate from memory pool (fast, no malloc overhead) */
+                    SmilesRingPool* pool = rings->pool;
+                    if (pool && pool->used + cycle_len <= pool->buffer_size) {
+                        /* Allocate from pool */
+                        rings->rings[rings->count] = pool->buffer + pool->used;
+                        pool->used += cycle_len;
+                        
+                        /* Store normalized ring */
                         for (int i = 0; i < cycle_len; i++) {
                             rings->rings[rings->count][i] = cycle[(min_idx + i) % cycle_len];
                         }
@@ -1816,13 +1834,20 @@ bool smiles_detect_rings(SmilesGraph* graph) {
         return false;
     }
     
+    /* Memory pool for ring storage (eliminates per-ring malloc) */
+    int pool_size = MAX_RINGS * MAX_RING_SIZE;
+    int* ring_pool_buffer = (int*)malloc(pool_size * sizeof(int));
+    SmilesRingPool ring_pool = {ring_pool_buffer, pool_size, 0};
+    
     /* Temporary ring storage */
     int** temp_rings = (int**)calloc(MAX_RINGS, sizeof(int*));
     int* temp_sizes = (int*)calloc(MAX_RINGS, sizeof(int));
-    if (!temp_rings || !temp_sizes) {
+    
+    if (!ring_pool_buffer || !temp_rings || !temp_sizes) {
         free(parent);
         free(visited);
         free(stack);
+        free(ring_pool_buffer);
         free(temp_rings);
         free(temp_sizes);
         return false;
@@ -1837,7 +1862,7 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     }
     
     /* DFS state helper structures */
-    SmilesRingCollector collector = {temp_rings, temp_sizes, 0, MAX_RINGS};
+    SmilesRingCollector collector = {temp_rings, temp_sizes, 0, MAX_RINGS, &ring_pool};
     
     /*
      * Start DFS from each unvisited vertex (handles disconnected graphs)
@@ -1858,6 +1883,7 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     
     /* Copy results to graph */
     graph->ring_count = num_rings;
+    graph->ring_pool = ring_pool_buffer;  /* Save pool for later cleanup */
     
     if (num_rings > 0) {
         graph->ring_sizes = (int*)malloc(num_rings * sizeof(int));
@@ -1867,17 +1893,15 @@ bool smiles_detect_rings(SmilesGraph* graph) {
             for (int i = 0; i < num_rings; i++) {
                 graph->ring_sizes[i] = temp_sizes[i];
                 graph->ring_atoms[i] = temp_rings[i];
-                temp_rings[i] = NULL;  /* Transfer ownership */
+                /* Rings point to pool memory - no individual frees needed */
             }
         }
     }
     
-    /* Cleanup temporary storage */
+    /* Cleanup temporary storage (keep pool - transferred to graph) */
     free(temp_sizes);
-    for (int i = 0; i < MAX_RINGS; i++) {
-        if (temp_rings[i]) free(temp_rings[i]);
-    }
     free(temp_rings);
+    /* Note: ring_pool_buffer ownership transferred to graph->ring_pool */
     
     return true;
 }

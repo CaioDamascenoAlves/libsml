@@ -172,7 +172,7 @@ bench-memory:
 bench-sssr:
 	@echo "=== Building SSSR (Ring Perception) Benchmark ==="
 	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_sssr tests/benchmarks/benchmark_sssr.c
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_sssr tests/benchmarks/benchmark_sssr.c -lm
 	@echo "=== Running SSSR Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_sssr
 

@@ -2691,6 +2691,192 @@ bool smiles_closeness_centrality(const SmilesGraph* graph, float* closeness) {
     return true;
 }
 
+/* ===== GRAPH ENTROPY & CHIRALITY DETECTION ===== */
+
+/**
+ * @brief Compute graph entropy (topological information content)
+ * 
+ * Implements Dehmer's information functional approach:
+ * I_f(G) = -Σ f(v_i)/c × log₂(f(v_i)/c)
+ * 
+ * Uses degree-based information functional: f(v) = degree(v) + 1
+ * 
+ * @param graph Molecular graph
+ * @return Graph entropy value (higher = more complex/diverse structure)
+ * 
+ * @complexity O(V)
+ * 
+ * @applications
+ * - Molecular diversity: higher entropy = more diverse structures
+ * - Library design: maximize entropy for compound collections
+ * - Synthetic accessibility: correlates with synthesis difficulty
+ * - Drug-likeness: optimal entropy range for leads
+ * 
+ * @references
+ * - Dehmer, M. (2008) "Information processing in complex networks"
+ * - Bonchev, D. & Trinajstić, N. (1977) "Information theory, distance matrix"
+ * - Bertz, S. H. (1981) "The first general index of molecular complexity"
+ */
+float smiles_graph_entropy(const SmilesGraph* graph) {
+    if (!graph || graph->num_atoms == 0) return 0.0f;
+    
+    int n = graph->num_atoms;
+    
+    /* Compute information functional values (degree + 1) */
+    int* f_values = (int*)malloc(n * sizeof(int));
+    int sum_f = 0;
+    
+    for (int i = 0; i < n; i++) {
+        int degree = graph->row_ptr[i + 1] - graph->row_ptr[i];
+        f_values[i] = degree + 1;  /* +1 to avoid log(0) */
+        sum_f += f_values[i];
+    }
+    
+    /* Compute entropy: -Σ (f_i/c) × log₂(f_i/c) */
+    float entropy = 0.0f;
+    float c = (float)sum_f;
+    
+    for (int i = 0; i < n; i++) {
+        if (f_values[i] > 0) {
+            float p = (float)f_values[i] / c;
+            entropy -= p * logf(p) / logf(2.0f);
+        }
+    }
+    
+    free(f_values);
+    
+    return entropy;
+}
+
+/**
+ * @brief Count chiral centers (stereocenters) in a molecule
+ * 
+ * A chiral center is a tetrahedral carbon (sp³) with 4 different substituents.
+ * This function counts atoms with explicit stereochemistry annotations (@, @@)
+ * and atoms that could potentially be chiral (4 different neighbors).
+ * 
+ * @param graph Molecular graph
+ * @return Number of chiral centers detected
+ * 
+ * @complexity O(V × degree)
+ * 
+ * @applications
+ * - Enantiomer distinction: (R) vs (S) biological activity
+ * - Chiral drug design: >50% of drugs are chiral
+ * - Stereospecific binding: receptor interactions
+ * 
+ * @references
+ * - Cahn, R. S. et al. (1966) "Specification of molecular chirality"
+ * - Prelog, V. & Helmchen, G. (1982) "Basic principles of the CIP-system"
+ */
+int smiles_count_chiral_centers(const SmilesGraph* graph) {
+    if (!graph) return 0;
+    
+    int chiral_count = 0;
+    
+    for (int i = 0; i < graph->num_atoms; i++) {
+        /* Check for explicit stereochemistry annotation */
+        if (graph->atoms[i].stereochemistry == SMILES_STEREO_TETRA_CW ||
+            graph->atoms[i].stereochemistry == SMILES_STEREO_TETRA_CCW) {
+            chiral_count++;
+            continue;
+        }
+        
+        /* Check for potential chiral center:
+         * - Carbon atom
+         * - 3 or 4 bonds (tetrahedral, degree 3 = implicit H)
+         * - At least 3 different substituent types (simplified check)
+         */
+        if (graph->atoms[i].type == SMILES_ATOM_C) {
+            int degree = graph->row_ptr[i + 1] - graph->row_ptr[i];
+            
+            /* Need at least 3 bonds to be chiral (3 explicit + 1 implicit H) */
+            if (degree >= 3) {
+                /* Count unique neighbor atom types */
+                bool seen_types[6] = {false};  /* Track C, N, O, S, P, UNKNOWN */
+                int unique_count = 0;
+                
+                for (int j = graph->row_ptr[i]; j < graph->row_ptr[i + 1]; j++) {
+                    int neighbor = graph->col_indices[j];
+                    SmilesAtomType type = graph->atoms[neighbor].type;
+                    
+                    if (!seen_types[type]) {
+                        seen_types[type] = true;
+                        unique_count++;
+                    }
+                }
+                
+                /* Chiral if has 3+ unique substituents (or 3 unique + implicit H) */
+                if (unique_count >= 3 || (degree == 3 && unique_count >= 2)) {
+                    chiral_count++;
+                }
+            }
+        }
+    }
+    
+    return chiral_count;
+}
+
+/**
+ * @brief Compute chirality entropy
+ * 
+ * Chirality entropy quantifies stereochemical complexity.
+ * Formula: H_chiral = log₂(2^n) = n where n = number of chiral centers
+ * 
+ * Each chiral center can exist in 2 configurations (R/S), so n centers
+ * give 2^n possible stereoisomers.
+ * 
+ * @param graph Molecular graph
+ * @return Chirality entropy (bits of stereochemical information)
+ * 
+ * @complexity O(V × degree)
+ * 
+ * @example
+ * - Achiral molecule (benzene): H_chiral = 0
+ * - 1 chiral center (lactic acid): H_chiral = 1
+ * - 2 chiral centers: H_chiral = 2 (4 stereoisomers)
+ * - n chiral centers: H_chiral = n (2^n stereoisomers)
+ */
+float smiles_chirality_entropy(const SmilesGraph* graph) {
+    if (!graph) return 0.0f;
+    
+    int num_chiral = smiles_count_chiral_centers(graph);
+    
+    /* Each chiral center adds 1 bit of information (2 possible states) */
+    return (float)num_chiral;
+}
+
+/**
+ * @brief Compute total entropy (topology + chirality)
+ * 
+ * Combines topological complexity with stereochemical complexity.
+ * 
+ * H_total = H_topology + H_chirality
+ * 
+ * @param graph Molecular graph
+ * @return Total molecular entropy
+ * 
+ * @applications
+ * - Molecular diversity assessment
+ * - Drug-like property prediction
+ * - Compound library design
+ * - Synthetic accessibility estimation
+ * 
+ * @interpretation
+ * - High H_total: complex and chiral (e.g., natural products)
+ * - Low H_total: simple and achiral (e.g., ethanol)
+ * - High H_topo, low H_chiral: complex but achiral (e.g., buckminsterfullerene)
+ * - Low H_topo, high H_chiral: simple but chiral (e.g., lactic acid)
+ */
+float smiles_total_entropy(const SmilesGraph* graph) {
+    if (!graph) return 0.0f;
+    
+    float topo_entropy = smiles_graph_entropy(graph);
+    float chiral_entropy = smiles_chirality_entropy(graph);
+    
+    return topo_entropy + chiral_entropy;
+}
+
 /* ===== CANONICALIZATION (Morgan Algorithm) ===== */
 
 static const char* atom_type_to_symbol(SmilesAtomType type) {

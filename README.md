@@ -23,19 +23,25 @@ Uma biblioteca C99 de alta performance para parsing SMILES e análise avançada 
 - **Isotopes**: Suporte a [13C], [2H], [15N], [18O]
 - **Valence Validation**: 21 testes funcionais, suporte a hipervalentes
 
-### Molecular Properties (ADME)
-- **LogP (Lipophilicity)**: Método Wildman-Crippen, r² = 0.75 vs RDKit
-- **TPSA (Polar Surface Area)**: Algoritmo de Ertl, **r² = 0.9985 vs RDKit** ⭐
-- **Molecular Weight**: Massas atômicas NIST, r² = 0.93 vs RDKit
-- **H-Bond Donors/Acceptors**: r² > 0.89 vs RDKit
-- **Lipinski Rule of Five**: Validação automática de drug-likeness
-- **Validação Científica**: 38 moléculas testadas, metodologia Riniker & Landrum (2013)
+### Molecular Properties (ADME) - 5 Chemistry Sprints Completos
+- **Hibridização Atômica (sp³,sp²,sp)**: VSEPR Theory, 10/10 testes
+- **Estereoquímica CIP (R/S)**: Cahn-Ingold-Prelog rules, 4/4 testes
+- **LogP (Lipophilicity)**: Wildman-Crippen com regressão scipy (r²=0.80), 13/13 testes
+- **TPSA (Polar Surface Area)**: Ertl algorithm, **r²=0.9455** ChEMBL (7k moléculas), 15/15 testes
+- **Lipinski Rule of Five**: Drug-likeness automática (MW, LogP, HBD, HBA), 17/17 testes
+- **Validação em Larga Escala**: 7,092 moléculas ChEMBL 36 (r²>0.94 para TPSA/MW)
 
-### Graph Algorithms (Planned)
+### Graph Algorithms (10 Implementados)
 - **PageRank Molecular**: Predição de densidade eletrônica e reatividade
 - **Betweenness Centrality**: Identificação de linkers em fármacos
-- **A* Substructure Search**: Busca otimizada de padrões moleculares
-- **Shannon Entropy**: Métricas de complexidade molecular
+- **Degree & Closeness Centrality**: Átomos centrais e periféricos
+- **Clustering Coefficients**: Transitividade e coesão local
+- **Community Detection (Louvain)**: Fragmentação molecular em módulos
+- **Shortest Paths (BFS)**: Diâmetro molecular e distâncias
+- **Shannon Entropy**: Diversidade de tipos atômicos
+- **Graph Entropy (Dehmer)**: Complexidade topológica
+- **Substructure Search**: Busca de padrões moleculares (BFS/DFS)
+- **Aromaticity Detection**: Regra de Hückel (4n+2 elétrons π)
 
 ### Internationalization & Accessibility
 - **Multilíngue**: Mensagens de erro em Inglês, Português e Espanhol
@@ -100,19 +106,20 @@ Esta performance é alcançada através de um design focado em `zero-copy`, `dat
 - 16 códigos de erro estruturados
 - API multilíngue `smiles_strerror()` e `smiles_describe_structure()`
 
-### Performance e Qualidade
-- 68+ testes unitários (100% passing)
-- **ChEMBL 36 validation**: 7,092 moléculas processadas com sucesso
-  - Processing: **1,050 mol/s** (~378k molecules/hour)
-  - TPSA: r²=0.95 vs RDKit (excelente)
-  - MW: r²=0.97 vs RDKit (excelente)
-- **Small-scale validation**: 38 moléculas curadas (r²=0.9985 para TPSA)
-- Benchmarks no dataset Tox21 (7.831 moléculas)
-- Zero memory leaks (validado com valgrind)
-- Header-only, zero dependências
-- Arena allocation para eficiência de memória
-- **Resultados publicáveis** (metodologia Riniker & Landrum 2013)
-- **Hardware**: AMD Ryzen 5 5500U, 20GB RAM, Ubuntu 24.04
+### Qualidade e Validação Científica
+- **238 testes unitários** (21 suites, 100% passing)
+- **ChEMBL 36 validation** (n=7,092 moléculas drug-like):
+  - **TPSA**: r²=0.9455, RMSE=20.32 Ų, MAE=12.31 Ų
+  - **MW**: r²=0.9734, RMSE=33.13 Da, MAE=20.37 Da
+  - **HBA/HBD**: r²>0.83 (validação de Lipinski)
+  - **Processing**: 1,050 mol/s (~378k molecules/hour)
+- **Parsing Performance** (Tox21, n=7,831):
+  - **123× mais rápido** que RDKit (com sanitização)
+  - **21× mais rápido** que RDKit (parsing puro)
+- **SSSR Performance**: 680k mol/s (+51% após otimizações DFS)
+- **Zero memory leaks** (valgrind clean)
+- **Resultados publication-grade** (metodologia Riniker & Landrum 2013)
+- **Documentação abrangente**: Tese de mestrado (106 páginas LaTeX)
 
 ## Quickstart
 
@@ -246,18 +253,18 @@ python3 tools/benchmarks/benchmark.py
 ## Roadmap
 
 ### Phase 1: Core Features (COMPLETE ✓)
-- Parsing SMILES with branches, rings, stereochemistry
-- CSR graph structure with data-oriented design
-- Canonicalization (Morgan algorithm)
-- Internationalization (en, pt-BR, es)
-- Accessibility (screen reader support)
-- Ring perception (SSSR) with BFS
-- Isotope parsing
-- Valence validation
-- **ADME Properties (LogP, TPSA, MW, HBD, HBA, Lipinski Ro5)**
-- **Small-scale validation** (n=38): r² up to 0.9985 vs. RDKit ⭐
-- **Large-scale validation** (n=7,092 ChEMBL): r²=0.95 (TPSA), 0.97 (MW) ⭐
-- **Performance**: 1,050 mol/s on laptop hardware
+- ✅ Parsing SMILES with branches, rings, stereochemistry
+- ✅ CSR graph structure with data-oriented design
+- ✅ Canonicalization (Morgan algorithm)
+- ✅ Internationalization (en, pt-BR, es)
+- ✅ Accessibility (screen reader support)
+- ✅ Ring perception (SSSR) with BFS (680k mol/s)
+- ✅ Isotope parsing and valence validation
+- ✅ **5 Chemistry Sprints** (Hibridização, CIP, LogP, TPSA, Lipinski) - 59/59 testes
+- ✅ **10 Graph Algorithms** (PageRank, Betweenness, Clustering, Louvain, etc.)
+- ✅ **ChEMBL Validation** (n=7,092): r²=0.95 (TPSA), r²=0.97 (MW) ⭐
+- ✅ **238 testes unitários** (21 suites, 100% passing)
+- ✅ **Performance**: 1,050 mol/s (properties), 1.358M mol/s (parsing)
 
 ### Phase 2: Large-Scale Validation & Optimization (IN PROGRESS)
 - [x] ChEMBL 10k validation (70.9% success rate, publication-ready results)
@@ -267,24 +274,21 @@ python3 tools/benchmarks/benchmark.py
 - [ ] Python bindings (ctypes/CFFI) for direct API access
 - [ ] Parallel processing (OpenMP) for multi-core utilization
 
-### Phase 3: Graph Algorithms (PLANNED)
-- **PageRank Molecular**: Electron density prediction, aromatic reactivity
-- **Betweenness Centrality**: Linker identification in drug molecules
-- **A* Substructure Search**: Fast pattern matching
-- **Shannon Entropy**: Molecular complexity metric
-- Complete unit tests and documentation
-
 ### Phase 3: Advanced Features (PLANNED)
-- Aromaticity detection (Huckel rule)
-- Robust canonicalization with stereochemistry
-- Python bindings (ctypes/CFFI)
-- WebAssembly compilation
-- Continuous benchmarking pipeline
+- [ ] Veber Rules (rotatable bonds + TPSA)
+- [ ] QED Score (Quantitative Estimate of Drug-likeness)
+- [ ] SA Score (Synthetic Accessibility)
+- [ ] PAINS Filters (Pan-Assay Interference)
+- [ ] SMARTS pattern matching completo (Ullmann algorithm)
+- [ ] Python bindings (Pybind11/CFFI)
+- [ ] SIMD vectorization (AVX2) para LogP/TPSA
+- [ ] WebAssembly compilation
+- [ ] Rare elements (Se, As, Te, Ge, Hg, Sb)
 
 ### Phase 4: Research & Papers (FUTURE)
-- "Molecular PageRank for NMR Prediction" (JCIM)
-- "Graph Centrality Metrics for Drug Design" (JMedChem)
-- "libsml: A Graph Algorithm Toolkit" (J. Cheminformatics)
+- [ ] "libsml: High-Performance SMILES with Drug-Likeness Prediction" (J. Cheminformatics)
+- [ ] "Graph Algorithms for Molecular Topology" (J. Chem. Inf. Model.)
+- [ ] Benchmark paper vs RDKit/Open Babel (performance + accuracy)
 
 Para roadmap detalhado, veja [TODO.md](TODO.md).
 

@@ -1,4 +1,4 @@
-# Sprint 1: Halogen Implementation - COMPLETE ✓
+# Sprint 1: Halogen Implementation - COMPLETE OK
 
 **Data:** 2025-12-10
 **Duração:** ~2 horas
@@ -102,26 +102,26 @@ case SMILES_ATOM_I: return "I";
 ### Cobertura de Testes - 12/12 Passing (100%)
 
 **Fluorine (3 testes):**
-- ✓ `[F]` - Átomo isolado (bracket notation)
-- ✓ `c1ccccc1F` - Fluorobenzeno
-- ✓ `C(F)(F)F` - Trifluorometil (CF₃) - grupo protetor comum
+- OK `[F]` - Átomo isolado (bracket notation)
+- OK `c1ccccc1F` - Fluorobenzeno
+- OK `C(F)(F)F` - Trifluorometil (CF₃) - grupo protetor comum
 
 **Chlorine (2 testes):**
-- ✓ `[Cl]` - Átomo isolado
-- ✓ `ClCCCCCCl` - 1,5-dicloropentano
+- OK `[Cl]` - Átomo isolado
+- OK `ClCCCCCCl` - 1,5-dicloropentano
 
 **Bromine (2 testes):**
-- ✓ `[Br]` - Átomo isolado
-- ✓ `c1ccccc1Br` - Bromobenzeno
+- OK `[Br]` - Átomo isolado
+- OK `c1ccccc1Br` - Bromobenzeno
 
 **Iodine (2 testes):**
-- ✓ `[I]` - Átomo isolado
-- ✓ `c1ccccc1I` - Iodobenzeno
+- OK `[I]` - Átomo isolado
+- OK `c1ccccc1I` - Iodobenzeno
 
 **Mixed Halogens (3 testes):**
-- ✓ `FC(Cl)(Br)I` - Todos os 4 halogênios
-- ✓ `BrCCCBr` + `FCCCCl` - ChEMBL examples
-- ✓ Validação de valências
+- OK `FC(Cl)(Br)I` - Todos os 4 halogênios
+- OK `BrCCCBr` + `FCCCCl` - ChEMBL examples
+- OK Validação de valências
 
 ---
 
@@ -131,17 +131,17 @@ case SMILES_ATOM_I: return "I";
 
 | SMILES | Descrição | Status |
 |--------|-----------|--------|
-| `c1ccccc1F` | Fluorobenzeno | ✓ 7 átomos (1 F) |
-| `c1ccccc1Cl` | Clorobenzeno | ✓ 7 átomos (1 Cl) |
-| `c1ccccc1Br` | Bromobenzeno | ✓ 7 átomos (1 Br) |
-| `c1ccccc1I` | Iodobenzeno | ✓ 7 átomos (1 I) |
-| `FC(F)(F)C` | 1,1,1-Trifluoroetano | ✓ 5 átomos (3 F) |
-| `ClCCCl` | 1,2-Dicloroetano | ✓ 4 átomos (2 Cl) |
-| `BrCCBr` | 1,2-Dibromoetano | ✓ 4 átomos (2 Br) |
-| `FCCCCCF` | 1,6-Difluorohexano | ✓ 7 átomos (2 F) |
-| `c1ccccc1Cc1ccccc1F` | Bifenila fluorinada | ✓ 14 átomos (1 F) |
-| `c1ccccc1CCl` | Cloreto de benzila | ✓ 8 átomos (1 Cl) |
-| `FC(F)F` | Trifluorometano | ✓ 4 átomos (3 F) |
+| `c1ccccc1F` | Fluorobenzeno | OK 7 átomos (1 F) |
+| `c1ccccc1Cl` | Clorobenzeno | OK 7 átomos (1 Cl) |
+| `c1ccccc1Br` | Bromobenzeno | OK 7 átomos (1 Br) |
+| `c1ccccc1I` | Iodobenzeno | OK 7 átomos (1 I) |
+| `FC(F)(F)C` | 1,1,1-Trifluoroetano | OK 5 átomos (3 F) |
+| `ClCCCl` | 1,2-Dicloroetano | OK 4 átomos (2 Cl) |
+| `BrCCBr` | 1,2-Dibromoetano | OK 4 átomos (2 Br) |
+| `FCCCCCF` | 1,6-Difluorohexano | OK 7 átomos (2 F) |
+| `c1ccccc1Cc1ccccc1F` | Bifenila fluorinada | OK 14 átomos (1 F) |
+| `c1ccccc1CCl` | Cloreto de benzila | OK 8 átomos (1 Cl) |
+| `FC(F)F` | Trifluorometano | OK 4 átomos (3 F) |
 
 **Taxa de sucesso: 100% (11/11)**
 
@@ -153,12 +153,12 @@ case SMILES_ATOM_I: return "I";
 **Problema:** SMILES com halogênios dentro de parênteses falham na validação.
 
 **Exemplos que falham:**
-- `c1cc(Cl)ccc1` - cloro em branch ❌
-- `c1cccccCl1` - cloro dentro do anel ❌
+- `c1cc(Cl)ccc1` - cloro em branch FAIL
+- `c1cccccCl1` - cloro dentro do anel FAIL
 
 **Exemplos que funcionam:**
-- `c1ccccc1Cl` - cloro APÓS o anel ✓
-- `ClCCCCCl` - cadeias lineares ✓
+- `c1ccccc1Cl` - cloro APÓS o anel OK
+- `ClCCCCCl` - cadeias lineares OK
 
 **Root cause:** Validação de valência incorreta quando halogênio está em branch.
 
@@ -252,11 +252,11 @@ case SMILES_ATOM_I: return "I";
 ## Conclusão
 
 **Sprint 1 foi um SUCESSO COMPLETO:**
-- ✓ Implementação funcional de F, Cl, Br, I
-- ✓ 12/12 testes unitários passando
-- ✓ 11/11 moléculas ChEMBL validadas
-- ✓ Zero regressões (238 testes existentes ainda passam)
-- ✓ Suporte a >50% dos fármacos aprovados pela FDA
+- OK Implementação funcional de F, Cl, Br, I
+- OK 12/12 testes unitários passando
+- OK 11/11 moléculas ChEMBL validadas
+- OK Zero regressões (238 testes existentes ainda passam)
+- OK Suporte a >50% dos fármacos aprovados pela FDA
 
 **Coverage estimado**: 70.9% → **85-90%** (confirmação pendente de benchmark completo)
 

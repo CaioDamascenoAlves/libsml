@@ -6,7 +6,7 @@
 
 ---
 
-## 🚨 Problema Identificado
+##  Problema Identificado
 
 **29.1% de falhas no ChEMBL** (2,908 moléculas de 10k)
 - RDKit parseia **100%** dessas moléculas
@@ -267,7 +267,7 @@
 
 | Milestone | Coverage | Tarefas | ETA |
 |-----------|----------|---------|-----|
-| **Baseline** | 70.9% | - | ✅ Done |
+| **Baseline** | 70.9% | - | OK Done |
 | **Sprint 1** | 75-80% | Debug + quick fixes | 1 semana |
 | **Sprint 2** | 77-82% | Elementos raros (B, Si, Se) | 3 dias |
 | **Sprint 3** | 90-95% | Estereoquímica complexa | 1 semana |
@@ -284,7 +284,7 @@
 ## Priorização (what to do NOW)
 
 ### Esta semana:
-1. ✅ Análise de falhas (DONE)
+1. OK Análise de falhas (DONE)
 2. **Script de debug detalhado** (hoje)
 3. **Implementar Boro** (amanhã)
 4. **Fix 10 bugs quick wins** (resto da semana)

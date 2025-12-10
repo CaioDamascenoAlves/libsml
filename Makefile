@@ -4,7 +4,7 @@
 CC = gcc
 CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I.
 TESTFLAGS = -g -fsanitize=address -fsanitize=undefined
-BENCHFLAGS = -O3 -march=native -DNDEBUG
+BENCHFLAGS = -O3 -march=native -DNDEBUG -flto
 
 # Directories
 SRC_DIR = src

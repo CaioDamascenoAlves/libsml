@@ -110,6 +110,10 @@ typedef enum {
     SMILES_ATOM_O,
     SMILES_ATOM_S,
     SMILES_ATOM_P,
+    SMILES_ATOM_F,      /* Fluorine */
+    SMILES_ATOM_Cl,     /* Chlorine */
+    SMILES_ATOM_Br,     /* Bromine */
+    SMILES_ATOM_I,      /* Iodine */
     SMILES_ATOM_UNKNOWN
 } SmilesAtomType;
 
@@ -1000,13 +1004,14 @@ typedef struct {
 /* Lookup table for atom type conversion (optimization) */
 static const SmilesAtomType ATOM_LOOKUP[256] = {
     [0 ... 255] = SMILES_ATOM_UNKNOWN,
+    ['B'] = SMILES_ATOM_UNKNOWN, ['b'] = SMILES_ATOM_UNKNOWN,  /* Boron - not yet implemented */
     ['C'] = SMILES_ATOM_C, ['c'] = SMILES_ATOM_C,
+    ['F'] = SMILES_ATOM_F,  /* Fluorine */
+    ['I'] = SMILES_ATOM_I,  /* Iodine */
     ['N'] = SMILES_ATOM_N, ['n'] = SMILES_ATOM_N,
     ['O'] = SMILES_ATOM_O, ['o'] = SMILES_ATOM_O,
-    ['S'] = SMILES_ATOM_S, ['s'] = SMILES_ATOM_S,
     ['P'] = SMILES_ATOM_P, ['p'] = SMILES_ATOM_P,
-    ['B'] = SMILES_ATOM_UNKNOWN, ['b'] = SMILES_ATOM_UNKNOWN,
-    ['F'] = SMILES_ATOM_UNKNOWN, ['I'] = SMILES_ATOM_UNKNOWN
+    ['S'] = SMILES_ATOM_S, ['s'] = SMILES_ATOM_S
 };
 
 /* Lookup table for maximum valence (simplified) */
@@ -1016,6 +1021,10 @@ static const int MAX_VALENCE[] = {
     [SMILES_ATOM_O] = 2,
     [SMILES_ATOM_S] = 6,
     [SMILES_ATOM_P] = 5,
+    [SMILES_ATOM_F] = 1,   /* Fluorine - monovalent */
+    [SMILES_ATOM_Cl] = 1,  /* Chlorine - monovalent */
+    [SMILES_ATOM_Br] = 1,  /* Bromine - monovalent */
+    [SMILES_ATOM_I] = 1,   /* Iodine - monovalent */
     [SMILES_ATOM_UNKNOWN] = 255 /* No check for unknown */
 };
 
@@ -1120,10 +1129,11 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         else if (strcmp(atom_chars, "O") == 0) *out_type = SMILES_ATOM_O;
         else if (strcmp(atom_chars, "S") == 0) *out_type = SMILES_ATOM_S;
         else if (strcmp(atom_chars, "P") == 0) *out_type = SMILES_ATOM_P;
-        else if (strcmp(atom_chars, "H") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Hydrogen
-        else if (strcmp(atom_chars, "F") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Fluorine
-        else if (strcmp(atom_chars, "Cl") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Chlorine
-        else if (strcmp(atom_chars, "Br") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Bromine
+        else if (strcmp(atom_chars, "F") == 0) *out_type = SMILES_ATOM_F;   // Fluorine
+        else if (strcmp(atom_chars, "Cl") == 0) *out_type = SMILES_ATOM_Cl; // Chlorine
+        else if (strcmp(atom_chars, "Br") == 0) *out_type = SMILES_ATOM_Br; // Bromine
+        else if (strcmp(atom_chars, "I") == 0) *out_type = SMILES_ATOM_I;   // Iodine
+        else if (strcmp(atom_chars, "H") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Hydrogen (standalone)
         // Add more atoms as needed
         else return false; // Unknown atom type
     } else {
@@ -1297,7 +1307,19 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
         bool is_aromatic_atom = false;
 
         if (token.type == SMILES_TOKEN_ATOM_ORGANIC) {
-            atom_type = char_to_atom(token.start[0]);
+            /* Check if two-character atom (Cl, Br) */
+            if (token.length == 2) {
+                if (token.start[0] == 'C' && token.start[1] == 'l') {
+                    atom_type = SMILES_ATOM_Cl;
+                } else if (token.start[0] == 'B' && token.start[1] == 'r') {
+                    atom_type = SMILES_ATOM_Br;
+                } else {
+                    atom_type = SMILES_ATOM_UNKNOWN;
+                }
+            } else {
+                /* Single-character atom */
+                atom_type = char_to_atom(token.start[0]);
+            }
             atom_idx = add_atom(&state, atom_type);
             /* Check if atom is aromatic (lowercase: c, n, o, s, p) */
             is_aromatic_atom = (token.start[0] >= 'a' && token.start[0] <= 'z');
@@ -1561,7 +1583,19 @@ static int get_standard_valence(SmilesAtomType type, bool is_aromatic) {
         case SMILES_ATOM_P:
             return 3;  /* Phosphorus: typically 3 bonds (PH₃, PR₃) */
                        /* Note: Can expand to 5 (PCl₅, PF₅) */
-            
+
+        case SMILES_ATOM_F:
+            return 1;  /* Fluorine: always 1 bond (HF, RF) - most electronegative */
+
+        case SMILES_ATOM_Cl:
+            return 1;  /* Chlorine: typically 1 bond (HCl, RCl) */
+
+        case SMILES_ATOM_Br:
+            return 1;  /* Bromine: typically 1 bond (HBr, RBr) */
+
+        case SMILES_ATOM_I:
+            return 1;  /* Iodine: typically 1 bond (HI, RI) */
+
         default:
             return 0;  /* Unknown atom type - skip validation */
     }
@@ -3939,6 +3973,10 @@ static const char* atom_type_to_symbol(SmilesAtomType type) {
         case SMILES_ATOM_O: return "O";
         case SMILES_ATOM_S: return "S";
         case SMILES_ATOM_P: return "P";
+        case SMILES_ATOM_F: return "F";
+        case SMILES_ATOM_Cl: return "Cl";
+        case SMILES_ATOM_Br: return "Br";
+        case SMILES_ATOM_I: return "I";
         default: return "C";
     }
 }
@@ -4524,8 +4562,12 @@ static int get_atomic_number(SmilesAtomType type) {
         case SMILES_ATOM_C: return 6;   /* Carbon */
         case SMILES_ATOM_N: return 7;   /* Nitrogen */
         case SMILES_ATOM_O: return 8;   /* Oxygen */
-        case SMILES_ATOM_S: return 16;  /* Sulfur */
+        case SMILES_ATOM_F: return 9;   /* Fluorine */
         case SMILES_ATOM_P: return 15;  /* Phosphorus */
+        case SMILES_ATOM_S: return 16;  /* Sulfur */
+        case SMILES_ATOM_Cl: return 17; /* Chlorine */
+        case SMILES_ATOM_Br: return 35; /* Bromine */
+        case SMILES_ATOM_I: return 53;  /* Iodine */
         default: return 1;  /* Hydrogen or unknown */
     }
 }

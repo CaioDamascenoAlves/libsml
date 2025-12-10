@@ -1,0 +1,334 @@
+================================================================================
+DEBUG REPORT - libsml Parser
+================================================================================
+
+Sample size: 100 moléculas
+
+Error Types:
+  UNKNOWN: 67 (67.0%)
+  COMPLEX_STEREO: 16 (16.0%)
+  MANY_RINGS: 7 (7.0%)
+  UNSUPPORTED_ELEMENT: 7 (7.0%)
+  MULTIPLE_CHARGES: 3 (3.0%)
+
+
+Recommendations:
+1. [HIGH] Fix arrays de estereoquímica (>5 centros)
+   Aumentar buffers ou tornar dinâmicos (2-3 dias)
+   Affects: 16/100
+
+2. [HIGH] Implementar elementos raros (B, Si, Se, etc.)
+   Quick fix: adicionar ao tokenizer (1-2 dias)
+   Affects: 7/100
+
+3. [MEDIUM] Fix arrays de anéis (>10 rings)
+   Aumentar MAX_RINGS ou realloc dinâmico (1-2 dias)
+   Affects: 7/100
+
+4. [LOW] Suportar [Ca++], [Fe+++], etc.
+   Parser de cargas múltiplas (1 dia)
+   Affects: 3/100
+
+
+
+Detailed Results:
+SMILES: COC(=O)CCCC(=O)O[C@@H]1[C@H]2[C@H](OC(=O)/C=C/c3ccccc3)[C@H](OC(=O)c3ccccc3)[C@]3(C)[C@@H](OC(C)=O)CC[C@](C)(O)[C@@]13OC2(C)C
+Error: COMPLEX_STEREO - 11 centros quirais (overflow?)
+
+SMILES: CC[C@H]1OC(=O)C[C@@H](O)[C@H](C)[C@@H](O[C@@H]2O[C@H](C)[C@@H](O[C@H]3C[C@@](C)(O)[C@@H](O)[C@H](C)O3)[C@H](N(C)C)[C@H]2O)[C@@H](CCN2C(=O)c3ccccc3C2=O)C[C@@H](C)C(=O)/C=C/C(C)=C/[C@@H]1CO
+Error: COMPLEX_STEREO - 25 centros quirais (overflow?)
+
+SMILES: O/N=C(\NCc1cccnc1)c1ccnc(Oc2cc(Cl)ccc2Cl)c1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC(C)C1Oc2c(-c3cn(C)c(=O)c4[nH]ccc34)cc(S(=O)(=O)C(C)C)cc2N(C)C1=O
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: COc1ccc(/C=N/NC(=O)c2cc(=O)[nH]c3[nH]c(=O)[nH]c(=O)c23)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: COc1ccc(/C=N/n2c(SC)nnc(C(C)(C)C)c2=O)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: Nc1nc2cc3c(cc2cc1C(=O)NCCc1c[nH]c2ccccc12)OCCO3
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC1(NC(=O)CN2CC(Cc3nc4c(C(F)(F)F)cc(C(F)(F)F)cc4[nH]3)C2)CCC1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: O=C1Nc2ccccc2/C1=C1/SC(=S)N(CC2CCCO2)C1=O
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CN1CCN(CCCCCc2nnc(SCc3cc([N+](=O)[O-])cc([N+](=O)[O-])c3)o2)CC1
+Error: MULTIPLE_CHARGES - 4 cargas
+
+SMILES: CN(C)C(=O)C12CCC(CS(=O)(=O)c3ccc(OC/C(=C/F)CN)cc3)(CC1)CC2
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: Cl.Cl.Cl.Cl.O=C1c2cccc3c(N4CCC[C@H]4CO)ccc(c23)C(=O)N1CCCNCCNCCCN1C(=O)c2cccc3c(N4CCC[C@H]4CO)ccc(c23)C1=O
+Error: MANY_RINGS - 8 fechamentos de anel (array overflow?)
+
+SMILES: N[C@H]1CCC[C@H](Nc2cccc(-c3n[nH]c4cnc(-c5cccnc5)cc34)n2)C1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: C[C@@H]1O[C@@H](n2c3ccccc3c3c4c(c5c6ccccc6[nH]c5c32)C(=O)NC4=O)[C@H](O)[C@H](O)[C@H]1O
+Error: COMPLEX_STEREO - 7 centros quirais (overflow?)
+
+SMILES: CC1CN(S(=O)(=O)Nc2ccc(-c3nc(NC(=O)C4CC4)nc4[nH]ccc34)cc2)CC(C)O1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CCN(CC)C/C=C/C(=O)N1CCCOc2cc3ncnc(Nc4ccc(F)c(Cl)c4)c3cc21
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC(C)[C@@H]1NC(=O)[C@@H](NC(=O)[C@H](Cc2ccc(O)cc2)NC(=O)[C@@H]2CCCN2C(=O)[C@H](C)N)CSSC[C@@H](C(N)=O)NC(=O)[C@H](CCC(=O)O)NC(=O)[C@H](Cc2c[nH]c3ccccc23)NC(=O)[C@H](CC(=O)O)NC(=O)CCNC(=O)[C@H](CCCNC(=N)N)NC(=O)[C@H](Cc2ccc(O)cc2)NC1=O
+Error: COMPLEX_STEREO - 15 centros quirais (overflow?)
+
+SMILES: CCCOc1ccc2c3c1O[C@H]1C(=O)CC[C@@]4(NC(=O)/C=C/c5ccc(Cl)cc5)[C@@H](C2)N(CC2CC2)CC[C@]314
+Error: COMPLEX_STEREO - 6 centros quirais (overflow?)
+
+SMILES: COc1ccc(-c2c[n+](CC(=O)c3ccccc3)c3n2CCCCC3)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: C#Cc1ccc(/C(F)=C/c2ccc(F)c([C@@]3(C)N=C(N)S[C@@]4(C(=O)N(C)C)C[C@H]43)c2)nc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC(=O)O.OCc1cc([C@@H](O)CNCCCCCCOCCOCc2c(Cl)cccc2Cl)ccc1O
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC(C)CNC(=O)C(=O)c1c[nH]c2ccccc12
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC(C)c1cc(Nc2cc(OC3CCN(C)C3)nc(NCc3cc(C(C)C)no3)n2)[nH]n1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: O=C(/C=C/c1cc(Br)c(O)c(Br)c1)CC(=O)/C=C/c1cc(Br)c(O)c(Br)c1
+Error: UNSUPPORTED_ELEMENT - Elemento raro não implementado
+
+SMILES: CCCC[C@@H]1NC(=O)[C@H](CO)NC(=O)[C@@H]2CSSC[C@@H](C(=O)O)NC(=O)[C@H](Cc3ccc(O)cc3)NC(=O)[C@H](CCC)NC(=O)[C@H](Cc3c[nH]c4ccccc34)NC(=O)[C@H](Cc3ccccc3)NC(=O)[C@H](CSSC[C@H](NC(=O)CN)C(=O)N2)NC(=O)[C@H](CC)NC(=O)[C@@H]2CCCN2C1=O
+Error: COMPLEX_STEREO - 16 centros quirais (overflow?)
+
+SMILES: CCCCCCCC/C=C/CCCCCCCC1CCC(COP(=O)(O)O)C1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: Cc1nc(Nc2cnccn2)cc(C2CCN(CCO)C2)n1.O=CO
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC1(N)CCN(c2cnc3c(Sc4cc[nH]c(=O)c4O)n[nH]c3n2)CC1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CCCCCCCCCCCCCCCC(=O)N[C@H](C(=O)N[C@H](C(=O)N[C@@H](CC(C)C)C(=O)N1CCC[C@H]1C(=O)N[C@@H](CC(C)C)C(=O)N[C@@H](Cc1c[nH]c2ccccc12)C(=O)N[C@@H](C)C(=O)N[C@@H](C)C(=O)N[C@@H](Cc1ccc(O)cc1)C(=O)N[C@H](C(=O)N[C@@H](Cc1ccc(O)cc1)C(=O)N[C@@H](CCCNC(=N)N)C(N)=O)[C@@H](C)O)[C@@H](C)O)C(C)C
+Error: COMPLEX_STEREO - 24 centros quirais (overflow?)
+
+SMILES: CC(C)=CCC/C(C)=C/COc1ccc(CCO)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CCO[C@]1(C)C[C@@H]2CN(CCc3c([nH]c4ccccc34)[C@@](C(=O)OC)(c3cc4c(cc3OC)N(C)C3[C@]45CCN4CC=C[C@@](CC)([C@@H](OC(C)=O)[C@]3(O)C(=O)OC)[C@H]45)C2)C1
+Error: COMPLEX_STEREO - 12 centros quirais (overflow?)
+
+SMILES: COC(=O)C1C(=O)/C(=C(\C)N)C(=O)CC1(C)C
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC(C)CC(=O)Nc1c(O)c(C(C[N+](C)(C)C)c2c[nH]c3cc(Br)ccc23)c2ccnc3c2c1NC=C3
+Error: UNSUPPORTED_ELEMENT - Elemento raro não implementado
+
+SMILES: Brc1ccccc1/C(=C1\C=CC=N1)c1ccc[nH]1
+Error: UNSUPPORTED_ELEMENT - Elemento raro não implementado
+
+SMILES: CCNC(=O)NCCCCNC(=O)c1cccc2c(NCCN(C)/C(S)=N/C)c3ccccc3nc12.O=[N+]([O-])O
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: [C-]#[N+]c1ccnc2ccc(Cc3cc(C(=O)NCc4cc5c(Cl)c[nH]c5cc4F)ccn3)cc12
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC(C)(C(N)=O)C(O)/C=C/c1ccccc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CCOc1cc(O[C@@H]2C[C@H]3C(=O)N[C@]4(C(=O)NS(=O)(=O)C5CC5)C[C@H]4/C=C\CCCCN(C)C(=O)[C@@H]3C2)c2cccc(Cl)c2n1
+Error: COMPLEX_STEREO - 7 centros quirais (overflow?)
+
+SMILES: Cc1ncc(Cn2nnc(C(=O)N/N=C/c3ccc(Br)cc3)c2C)c(N)n1
+Error: UNSUPPORTED_ELEMENT - Elemento raro não implementado
+
+SMILES: COc1ccc(C[C@H](NC(=O)[C@@H]2CSCC[C@H](NC(C)=O)C(=O)N[C@@H](CCC(N)=O)C(=O)N[C@@H]([C@@H](C)O)C(=O)N[C@@H](Cc3c[nH]c4ccccc34)C(=O)N[C@@H](CCC(N)=O)C(=O)N2)C(=O)N[C@@H](Cc2ccc3ccccc3c2)C(=O)NC(C)(C)C(=O)N[C@@H](CCCCNC(C)=O)C(=O)N[C@@H](CC(N)=O)C(=O)NCC(N)=O)cc1
+Error: COMPLEX_STEREO - 20 centros quirais (overflow?)
+
+SMILES: COc1cccc(/C=C/C(=O)Nc2ccc(C(=O)NC3CCCC3)cc2)c1OC
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: COc1ccc(NC(=O)NC(=O)CSc2nnc(-c3ccccc3)[nH]2)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: COc1c(N2CCC(N)C2)c(F)cc2c(=O)c(C(=O)O)cn(/C=C\F)c12
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CN(C)S(=O)(=O)c1ccc(Nc2nn(C3(CC#N)CCOCC3)c3cc[nH]c(=O)c23)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: COCCNS(=O)(=O)CCn1cnc([N+](=O)[O-])c1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: NC(=O)COc1ccc2c(c1)N(C(=O)Cc1ccc(-c3n[nH]c(=O)c4ccccc34)cc1)CC2
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: N#CC(C#N)=C1c2cc(S(=O)(=O)Oc3ccccc3)cc([N+](=O)[O-])c2-c2c1cc(S(=O)(=O)Oc1ccccc1)cc2[N+](=O)[O-]
+Error: MULTIPLE_CHARGES - 5 cargas
+
+SMILES: CC(C)NC(=O)N1CCC(N2CC(CC#N)(n3cc(-c4ncnc5[nH]ccc45)cn3)C2)CC1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: COc1ccc(NC2CCCN(C(=O)CCc3cn[nH]c3)C2)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: Cc1ccc(-c2csc(NCc3ccccc3)[n+]2Cc2ccccc2)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: N#C/C(=C\c1cn(Cc2ccc(F)c(F)c2)c2ccc(F)cc12)C(=O)O
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: COc1cc2c(cc1OC)/C(=C/C#N)NC(C)(C)C2
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: O=C(Oc1ccc(CC2NC(=S)NC2=O)cc1)c1ccc([N+](=O)[O-])cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: O=c1c(Cl)c(-c2ccc(OC(F)(F)F)cc2)[nH]c2ccccc12
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CCc1cccc(CC)c1NC(=O)c1ccn(-c2nc(Nc3ccc(N4CCC(O)(CN5CCN(C)CC5)CC4)cc3OC)nc3[nH]ccc23)c1
+Error: MANY_RINGS - 7 fechamentos de anel (array overflow?)
+
+SMILES: COc1ccc(-c2ccc3nnc(-c4cc(OC)c(OC)c(OC)c4)n3c2)cc1[N+](=O)[O-]
+Error: MULTIPLE_CHARGES - 4 cargas
+
+SMILES: CC(C)NC(=O)c1ccc2c(c1)C(c1nc[nH]n1)CN2C
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: N#Cc1c[nH]c2nccc(N3CCCC3Cc3ccccc3)c12
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CN(Cc1ccco1)C[C@@H]1OC[C@H]2CN(Cc3nccs3)CC[C@H]21.O=C(O)C(F)(F)F.O=C(O)C(F)(F)F
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: Nc1[nH]c2c(OCC3CCCCO3)ncnc2c1S(=O)(=O)c1ccccc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: [Br-].[Br-].c1cc(C[n+]2ccc(N3CCCCCC3)cc2)ccc1CCCc1ccc(C[n+]2ccc(N3CCCCCC3)cc2)cc1
+Error: UNSUPPORTED_ELEMENT - Elemento raro não implementado
+
+SMILES: CC(C)(C)c1cccc(N/C(=N\O)c2nonc2N)c1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: N[C@@H](C/C(=C/CCC(c1ccccc1)c1ccccc1)C(=O)O)C(=O)O
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: O=C(NCCCCN1CCN(c2cccc(Cl)c2Cl)CC1)Oc1cccc2[nH]cnc12
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: O=C(CN1CCC(c2nc3ccccc3[nH]2)CC1)NCc1ccc2c(c1)OCO2
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CCCCCCCCc1cn(-c2ccc(C)cc2)n[n+]1Cc1ccc(C(C)(C)C)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC[C@H](C)[C@H](NC(=O)[C@H](CCCCNC(=O)COCCOCCNC(=O)COCCOCCNC(=O)CC[C@H](NC(=O)CCCCCCCCCCCCCCCCC(=O)O)C(=O)O)NC(=O)[C@H](CCC(=O)O)NC(=O)[C@H](CC(C)C)NC(=O)[C@H](C)NC(=O)[C@H](CCCNC(=N)N)NC(=O)[C@H](CO)NC(=O)[C@H](CCSC)NC(=O)[C@H](CC(=O)O)NC(=O)[C@H](CO)NC(=O)[C@@H](NC(=O)[C@H](Cc1ccccc1)NC(=O)[C@@H](NC(=O)CNC(=O)[C@H](CCC(N)=O)NC(=O)C(C)(C)NC(=O)[C@@H](N)Cc1c[nH]cn1)[C@@H](C)O)[C@@H](C)O)C(=O)N[C@@H](C)C(=O)N[C@@H](C)C(=O)N[C@@H](CCCNC(=N)N)C(=O)N[C@@H](CC(C)C)C(=O)N[C@@H](Cc1ccccc1)C(=O)N[C@H](C(=O)N[C@@H](CC(=O)O)C(=O)N[C@@H](Cc1c[nH]c2ccccc12)C(=O)N[C@@H](CC(C)C)C(=O)N[C@H](C(=O)N[C@@H](CCC(=O)O)C(=O)NCC(=O)NCC(=O)N1CCC[C@H]1C(=O)N[C@@H](CO)C(=O)N[C@@H](CO)C(=O)NCC(=O)N[C@@H](C)C(=O)N1CCC[C@H]1C(=O)N1CCC[C@H]1C(=O)N1CCC[C@H]1C(=O)N[C@@H](CO)C(N)=O)[C@@H](C)CC)C(C)C
+Error: COMPLEX_STEREO - 58 centros quirais (overflow?)
+
+SMILES: CCn1c(=O)[nH]c2c(N3CCCC3=O)cc(C(=O)N[C@@H](Cc3ccccc3)[C@H](O)CNCc3cccc(OC)c3)cc21
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: NC[C@H]1O[C@@H](O[C@@H](Cc2cn(CCCCCCCCCCO)nn2)[C@H]2O[C@@H](n3ccc(=O)[nH]c3=O)[C@H](O)[C@@H]2O)[C@H](O)[C@@H]1O
+Error: COMPLEX_STEREO - 14 centros quirais (overflow?)
+
+SMILES: O=C(CCc1ncc[nH]1)NC[C@H](O)CN1CCc2ccccc2C1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CCc1ccc(NS(=O)(=O)c2cccc3c(NC(=O)/C=C/c4ccc(OC(C)=O)c(OC(C)=O)c4)cccc23)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: Oc1cccc(CNc2ncnc3nc[nH]c23)c1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: c1cc(-c2ccc(OCc3cn(Cc4ccc(-c5nc6cc(C7=NCCN7)ccc6[nH]5)o4)nn3)cc2)ccc1OCc1cn(Cc2ccc(-c3nc4cc(C5=NCCN5)ccc4[nH]3)o2)nn1
+Error: MANY_RINGS - 12 fechamentos de anel (array overflow?)
+
+SMILES: CCCC[C@H](NC(C)=O)C(=O)N[C@H]1CNC(=O)CCC(=O)NC[C@@H](C(=O)N[C@@H](Cc2c[nH]c3ccccc23)C(N)=O)NC(=O)[C@H](CCCNC(=N)N)NC(=O)[C@@H](Cc2ccccc2)NC(=O)[C@H](Cc2c[nH]cn2)NC1=O
+Error: COMPLEX_STEREO - 10 centros quirais (overflow?)
+
+SMILES: O=C(O)C(=O)O.c1ccc2c(c1)SCCC2NCc1ccc(N2CCOCC2)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: NC1(CO)CCN(c2cnc3c(-c4ccccc4Cl)n[nH]c3n2)CC1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: Cc1c(NC(=O)CN2CCN(CCCCCCCCC(=O)Nc3cccc4c3C(=O)N(C3CCC(=O)NC3=O)C4=O)CC2)c[nH]c1/C=C1\C(=O)Nc2ccc(F)cc21
+Error: MANY_RINGS - 7 fechamentos de anel (array overflow?)
+
+SMILES: Fc1cc(F)cc(O/N=C/c2c(Cl)cccc2Cl)c1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC[n+]1c(/C=C2\Sc3cc(NC(C)=O)ccc3N2C)ccc2ccccc21
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: COc1ccc(/C=C/CCCCOc2ccc(C(=O)c3ccc(O)c(C(C)=O)c3)cc2CCC(=O)O)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CCOc1cc(/C=N/NC(=O)c2ccncc2)cc(Br)c1O
+Error: UNSUPPORTED_ELEMENT - Elemento raro não implementado
+
+SMILES: CCN(CC)CCN1C(=O)/C(=N\NC(=O)CCN2CCOCC2)c2ccccc21
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CCOC[C@H](N)CS.O=C(O)C(F)(F)F
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: N=C(N)NCCC[C@H](NC(=O)[C@@H]1CCCN1C(=O)[C@H](CCCNC(=N)N)NC(=O)[C@H](Cc1ccc(C(=O)c2ccccc2)cc1)NC(=O)[C@H](Cc1c[nH]c2ccccc12)NC(=O)Cc1cccs1)C(=O)N[C@@H](CC(N)=O)C(N)=O
+Error: COMPLEX_STEREO - 8 centros quirais (overflow?)
+
+SMILES: O=C(O)/C=C/c1ccc(-c2cc3c(c(C45CC6CC(CC(C6)C4)C5)c2)OCCO3)cc1
+Error: MANY_RINGS - 6 fechamentos de anel (array overflow?)
+
+SMILES: C[C@H]1CN(C2COC2)CCN1c1ccc(Nc2ncnc(-c3ccc(O[C@H]4CCN(C(=O)c5ccn[nH]5)C[C@H]4F)c(C#N)c3)n2)cc1
+Error: MANY_RINGS - 7 fechamentos de anel (array overflow?)
+
+SMILES: C[C@@H](CN1CCC(n2c(=O)[nH]c3ccccc32)CC1)NC(=O)c1cc2ccccc2s1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: O=C(O)c1nc2cc(-n3ccnc3)c([N+](=O)[O-])cc2nc1O
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: FC(F)(F)c1cccc(-c2cc3c(Nc4ccc5c(c4)OCCO5)nccc3[nH]2)c1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC(C)C[C@@H]1NC(=O)[C@H](Cc2c[nH]c3ccccc23)NC(=O)[C@H]([C@@H](C)O)NC(=O)[C@@H]2CCCN2C(=O)[C@H]2CCCN2C(=O)[C@H](CCCCN)NC(=O)[C@H](C)NC(=O)[C@H](CCN)NC(=O)[C@H](CCCN)NC(=O)[C@H](Cc2c[nH]c3ccccc23)NC(=O)[C@H](CCCNC(=N)N)NC(=O)[C@@H](CCCCN)N(C)C(=O)[C@H](CCCN)NC(=O)[C@H](CCN)NC1=O
+Error: COMPLEX_STEREO - 19 centros quirais (overflow?)
+
+SMILES: N#Cc1ccc(/C=C/S(=O)(=O)F)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CS(=O)(=O)c1ccc(C(=O)OCC(=O)NC(=O)C2COc3ccccc3O2)cc1[N+](=O)[O-]
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CCN(C(=O)CNC(=O)[C@@H](CCCN=C(N)N)NC(=O)[C@@H](N)Cc1ccc(O)cc1)[C@H](Cc1ccc([N+](=O)[O-])cc1)C(N)=O
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: COc1ccc(-c2[nH]c3ccc(-c4cccc(C(=O)N5CCC(O)CC5)c4)cc3c2CC(F)(F)F)cc1OC
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: COc1nc(C/C=C(\C)C/C=C/C=C/[C@@H](C)[C@@H](O[C@@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O)/C(C)=C/CO)c(C)c(O)c1OC
+Error: COMPLEX_STEREO - 11 centros quirais (overflow?)
+
+SMILES: O=C(Nc1cncc2ccccc12)c1ccc([N+](=O)[O-])s1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: O=C(O)CN1C(=O)/C(=C/c2ccc(/C=C3\SC(=S)N(CC(=O)O)C3=O)s2)SC1=S
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CC(C)(C)c1ccc(-c2cnn3c(=O)[nH]c(=S)[nH]c23)cc1
+Error: UNKNOWN - Motivo não classificado
+
+SMILES: CN(c1ccc(N=[N+]=[N-])cc1)C1CCC2(O)C3Cc4ccc(O)c5c4C2(CCN3CC2CC2)C1O5
+Error: MANY_RINGS - 7 fechamentos de anel (array overflow?)
+
+SMILES: O=C(/C=C/C1=Cc2ccccc2OC1)c1ccccc1Br
+Error: UNSUPPORTED_ELEMENT - Elemento raro não implementado
+

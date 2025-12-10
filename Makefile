@@ -159,6 +159,13 @@ test-tpsa:
 	@echo "=== Running TPSA Tests ==="
 	@$(TEST_BUILD)/test_tpsa
 
+test-lipinski:
+	@echo "=== Building Lipinski Rule of Five Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_lipinski $(TEST_DIR)/test_lipinski.c -lm
+	@echo "=== Running Lipinski Tests ==="
+	@$(TEST_BUILD)/test_lipinski
+
 # ===== BENCHMARKS =====# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr bench-hybridization
 

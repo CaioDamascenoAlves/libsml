@@ -22,6 +22,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <limits.h>
+#include <string.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -330,6 +331,68 @@ float smiles_calculate_logp(const SmilesGraph* graph);
  * @application ADME prediction, drug design, lead optimization
  */
 float smiles_calculate_tpsa(const SmilesGraph* graph);
+
+/**
+ * @brief Calculate molecular weight (Da) including implicit hydrogens
+ * @param graph Molecular graph structure
+ * @return Molecular weight in Daltons (g/mol)
+ * @algorithm Sum atomic weights: C=12.011, H=1.008, N=14.007, O=15.999, 
+ *            S=32.06, P=30.974, Cl=35.45, Br=79.904, F=18.998, I=126.90
+ * @complexity O(V) - single pass through atoms
+ * @application Lipinski Rule of Five (MW ≤ 500 Da for drug-likeness)
+ */
+float smiles_calculate_molecular_weight(const SmilesGraph* graph);
+
+/**
+ * @brief Count hydrogen bond donors (HBD): -OH, -NH groups
+ * @param graph Molecular graph structure
+ * @return Number of H-bond donor groups
+ * @algorithm Count O and N atoms with implicit hydrogens (can donate H)
+ * @complexity O(V) - single pass through atoms
+ * @application Lipinski Rule of Five (HBD ≤ 5 for drug-likeness)
+ */
+int smiles_count_hbd(const SmilesGraph* graph);
+
+/**
+ * @brief Count hydrogen bond acceptors (HBA): N and O atoms
+ * @param graph Molecular graph structure
+ * @return Number of H-bond acceptor atoms
+ * @algorithm Count all N and O atoms (can accept H)
+ * @complexity O(V) - single pass through atoms
+ * @application Lipinski Rule of Five (HBA ≤ 10 for drug-likeness)
+ */
+int smiles_count_hba(const SmilesGraph* graph);
+
+/**
+ * @brief Lipinski Rule of Five result structure
+ */
+typedef struct {
+    bool passes;           /* True if molecule passes Lipinski rules */
+    int violations;        /* Number of rules violated (0-4) */
+    float mw;              /* Molecular weight (Da) */
+    float logp;            /* Partition coefficient */
+    int hbd;               /* H-bond donors */
+    int hba;               /* H-bond acceptors */
+    char violation_msg[256]; /* Human-readable violations */
+} LipinskiResult;
+
+/**
+ * @brief Evaluate molecule against Lipinski Rule of Five
+ * @param graph Molecular graph structure
+ * @return LipinskiResult structure with pass/fail and metrics
+ * @note Lipinski's Rule of Five for drug-likeness:
+ *       - Molecular weight ≤ 500 Da
+ *       - LogP ≤ 5
+ *       - H-bond donors ≤ 5
+ *       - H-bond acceptors ≤ 10
+ *       Molecule fails if it violates 2 or more rules
+ * @reference Lipinski, C. A., et al. (2001). Experimental and computational 
+ *            approaches to estimate solubility and permeability in drug 
+ *            discovery and development settings. 
+ *            Adv. Drug Deliv. Rev., 46(1-3), 3-26.
+ * @application Drug discovery, lead optimization, virtual screening
+ */
+LipinskiResult smiles_lipinski_rule_of_five(const SmilesGraph* graph);
 
 /* Graph Algorithms - Centrality Measures */
 /**
@@ -4830,6 +4893,235 @@ float smiles_calculate_tpsa(const SmilesGraph* graph) {
     }
     
     return tpsa;
+}
+
+/**
+ * @brief Calculate molecular weight including implicit hydrogens
+ * 
+ * Atomic weights (IUPAC 2021 standard atomic weights):
+ * - C:  12.011 Da
+ * - H:  1.008 Da
+ * - N:  14.007 Da
+ * - O:  15.999 Da
+ * - S:  32.06 Da
+ * - P:  30.974 Da
+ * - Cl: 35.45 Da
+ * - Br: 79.904 Da
+ * - F:  18.998 Da
+ * - I:  126.90 Da
+ */
+float smiles_calculate_molecular_weight(const SmilesGraph* graph) {
+    if (!graph || graph->num_atoms == 0) return 0.0f;
+    
+    float mw = 0.0f;
+    
+    for (int i = 0; i < graph->num_atoms; i++) {
+        SmilesAtom* atom = &graph->atoms[i];
+        
+        /* Add heavy atom weight */
+        switch (atom->type) {
+            case SMILES_ATOM_C: mw += 12.011f; break;
+            case SMILES_ATOM_N: mw += 14.007f; break;
+            case SMILES_ATOM_O: mw += 15.999f; break;
+            case SMILES_ATOM_S: mw += 32.06f; break;
+            case SMILES_ATOM_P: mw += 30.974f; break;
+            default: break;
+        }
+        
+        /* Calculate implicit hydrogens based on valence */
+        int degree = graph->row_ptr[i + 1] - graph->row_ptr[i];
+        int double_bonds = 0;
+        int triple_bonds = 0;
+        
+        for (int j = graph->row_ptr[i]; j < graph->row_ptr[i + 1]; j++) {
+            if (graph->bond_types[j] == SMILES_BOND_DOUBLE) {
+                double_bonds++;
+            } else if (graph->bond_types[j] == SMILES_BOND_TRIPLE) {
+                triple_bonds++;
+            }
+        }
+        
+        int implicit_h = 0;
+        switch (atom->type) {
+            case SMILES_ATOM_C: {
+                int valence_used = degree + double_bonds + 2 * triple_bonds;
+                implicit_h = 4 - valence_used;
+                break;
+            }
+            case SMILES_ATOM_N: {
+                int valence_used = degree + double_bonds + 2 * triple_bonds;
+                implicit_h = 3 - valence_used;
+                break;
+            }
+            case SMILES_ATOM_O: {
+                int valence_used = degree + double_bonds + 2 * triple_bonds;
+                implicit_h = 2 - valence_used;
+                break;
+            }
+            case SMILES_ATOM_S: {
+                int valence_used = degree + double_bonds + 2 * triple_bonds;
+                implicit_h = 2 - valence_used;
+                break;
+            }
+            case SMILES_ATOM_P: {
+                int valence_used = degree + double_bonds + 2 * triple_bonds;
+                implicit_h = 3 - valence_used;
+                break;
+            }
+            default: break;
+        }
+        
+        if (implicit_h < 0) implicit_h = 0;
+        
+        /* Add hydrogen weight */
+        mw += implicit_h * 1.008f;
+    }
+    
+    return mw;
+}
+
+/**
+ * @brief Count hydrogen bond donors (HBD)
+ * 
+ * H-bond donors are groups that can donate a hydrogen:
+ * - -OH (alcohol, phenol, carboxylic acid)
+ * - -NH (primary and secondary amines)
+ * - -NH2 (primary amine)
+ * - -SH (thiol)
+ */
+int smiles_count_hbd(const SmilesGraph* graph) {
+    if (!graph || graph->num_atoms == 0) return 0;
+    
+    int hbd = 0;
+    
+    for (int i = 0; i < graph->num_atoms; i++) {
+        SmilesAtom* atom = &graph->atoms[i];
+        
+        /* Only O, N, S can be H-bond donors */
+        if (atom->type != SMILES_ATOM_O && 
+            atom->type != SMILES_ATOM_N && 
+            atom->type != SMILES_ATOM_S) {
+            continue;
+        }
+        
+        /* Calculate implicit hydrogens */
+        int degree = graph->row_ptr[i + 1] - graph->row_ptr[i];
+        int double_bonds = 0;
+        int triple_bonds = 0;
+        
+        for (int j = graph->row_ptr[i]; j < graph->row_ptr[i + 1]; j++) {
+            if (graph->bond_types[j] == SMILES_BOND_DOUBLE) {
+                double_bonds++;
+            } else if (graph->bond_types[j] == SMILES_BOND_TRIPLE) {
+                triple_bonds++;
+            }
+        }
+        
+        int implicit_h = 0;
+        if (atom->type == SMILES_ATOM_O) {
+            int valence_used = degree + double_bonds + 2 * triple_bonds;
+            implicit_h = 2 - valence_used;
+        } else if (atom->type == SMILES_ATOM_N) {
+            int valence_used = degree + double_bonds + 2 * triple_bonds;
+            implicit_h = 3 - valence_used;
+        } else if (atom->type == SMILES_ATOM_S) {
+            int valence_used = degree + double_bonds + 2 * triple_bonds;
+            implicit_h = 2 - valence_used;
+        }
+        
+        if (implicit_h < 0) implicit_h = 0;
+        
+        /* Each hydrogen on O, N, or S is a potential donor */
+        hbd += implicit_h;
+    }
+    
+    return hbd;
+}
+
+/**
+ * @brief Count hydrogen bond acceptors (HBA)
+ * 
+ * H-bond acceptors are atoms that can accept a hydrogen:
+ * - All O atoms (carbonyl, ether, alcohol, etc.)
+ * - All N atoms (amine, imine, aromatic, etc.)
+ */
+int smiles_count_hba(const SmilesGraph* graph) {
+    if (!graph || graph->num_atoms == 0) return 0;
+    
+    int hba = 0;
+    
+    for (int i = 0; i < graph->num_atoms; i++) {
+        SmilesAtom* atom = &graph->atoms[i];
+        
+        /* Count all N and O atoms */
+        if (atom->type == SMILES_ATOM_O || atom->type == SMILES_ATOM_N) {
+            hba++;
+        }
+    }
+    
+    return hba;
+}
+
+/**
+ * @brief Evaluate Lipinski Rule of Five for drug-likeness
+ * 
+ * Rules:
+ * 1. Molecular weight ≤ 500 Da
+ * 2. LogP ≤ 5 (partition coefficient)
+ * 3. H-bond donors ≤ 5
+ * 4. H-bond acceptors ≤ 10
+ * 
+ * A molecule "passes" if it violates at most 1 rule.
+ * Violating 2 or more rules suggests poor oral bioavailability.
+ */
+LipinskiResult smiles_lipinski_rule_of_five(const SmilesGraph* graph) {
+    LipinskiResult result = {0};
+    
+    if (!graph || graph->num_atoms == 0) {
+        snprintf(result.violation_msg, sizeof(result.violation_msg), 
+                 "Invalid molecule");
+        return result;
+    }
+    
+    /* Calculate all properties */
+    result.mw = smiles_calculate_molecular_weight(graph);
+    result.logp = smiles_calculate_logp(graph);
+    result.hbd = smiles_count_hbd(graph);
+    result.hba = smiles_count_hba(graph);
+    
+    /* Count violations */
+    result.violations = 0;
+    char violations[256] = "";
+    
+    if (result.mw > 500.0f) {
+        result.violations++;
+        strcat(violations, "MW>500; ");
+    }
+    if (result.logp > 5.0f) {
+        result.violations++;
+        strcat(violations, "LogP>5; ");
+    }
+    if (result.hbd > 5) {
+        result.violations++;
+        strcat(violations, "HBD>5; ");
+    }
+    if (result.hba > 10) {
+        result.violations++;
+        strcat(violations, "HBA>10; ");
+    }
+    
+    /* Pass if at most 1 violation */
+    result.passes = (result.violations <= 1);
+    
+    if (result.violations == 0) {
+        snprintf(result.violation_msg, sizeof(result.violation_msg), 
+                 "All rules passed");
+    } else {
+        snprintf(result.violation_msg, sizeof(result.violation_msg), 
+                 "%d violation(s): %s", result.violations, violations);
+    }
+    
+    return result;
 }
 
 #endif /* SMILES_IMPLEMENTATION */

@@ -1,8 +1,8 @@
 /*
  * Benchmark: Valence Validation Performance
- * 
+ *
  * Purpose: Measure overhead of valence validation on parsing performance
- * 
+ *
  * Metrics:
  * - Throughput with validation (mol/s)
  * - Throughput without validation (mol/s)
@@ -10,8 +10,9 @@
  * - Latency per molecule (microseconds)
  */
 
+#define _POSIX_C_SOURCE 200809L
 #define SMILES_IMPLEMENTATION
-#include "../include/smiles.h"
+#include "include/smiles.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -134,7 +135,7 @@ int main() {
     
     /* Load dataset */
     int count = 0;
-    char** smiles = load_dataset("tests/datasets/tox21_smiles.csv", &count);
+    char** smiles = load_dataset("benchmarks/datasets/tox21_smiles.csv", &count);
     
     if (!smiles) {
         fprintf(stderr, "Failed to load dataset\n");

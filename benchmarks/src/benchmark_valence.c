@@ -134,7 +134,7 @@ int main() {
     
     /* Load dataset */
     int count = 0;
-    char** smiles = load_dataset("tests/datasets/tox21_smiles.csv", &count);
+    char** smiles = load_dataset("benchmarks/datasets/tox21_smiles.csv", &count);
     
     if (!smiles) {
         fprintf(stderr, "Failed to load dataset\n");

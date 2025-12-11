@@ -222,6 +222,60 @@ bench-all-python:
 	@echo "=== Running Unified Python Benchmark Pipeline ==="
 	cd benchmarks && python3 tools/benchmark.py
 
+# ===== CHEMBL BENCHMARKS =====
+bench-chembl-10k:
+	@echo "=== ChEMBL 10k Benchmark ==="
+	@mkdir -p benchmarks/build benchmarks/results
+	@$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o benchmarks/build/benchmark_stdin_batch $(BENCH_DIR)/benchmark_stdin.c -lm
+	@python3 benchmarks/tools/benchmark_chembl.py \
+		--dataset benchmarks/datasets/chembl/chembl_small_10k.csv \
+		--binary benchmarks/build/benchmark_stdin_batch \
+		--batch-size 100 \
+		--output benchmarks/results/chembl_10k_latest.txt
+	@tail -30 benchmarks/results/chembl_10k_latest.txt
+
+bench-chembl-100k:
+	@echo "=== ChEMBL 100k Benchmark ==="
+	@mkdir -p benchmarks/build benchmarks/results
+	@$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o benchmarks/build/benchmark_stdin_batch $(BENCH_DIR)/benchmark_stdin.c -lm
+	@python3 benchmarks/tools/benchmark_chembl.py \
+		--dataset benchmarks/datasets/chembl/chembl_medium_100k.csv \
+		--binary benchmarks/build/benchmark_stdin_batch \
+		--batch-size 500 \
+		--output benchmarks/results/chembl_100k_latest.txt
+	@tail -30 benchmarks/results/chembl_100k_latest.txt
+
+bench-chembl-full:
+	@echo "=== ChEMBL Full Druglike Benchmark ==="
+	@mkdir -p benchmarks/build benchmarks/results
+	@$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o benchmarks/build/benchmark_stdin_batch $(BENCH_DIR)/benchmark_stdin.c -lm
+	@python3 benchmarks/tools/benchmark_chembl.py \
+		--dataset benchmarks/datasets/chembl/chembl_druglike.csv \
+		--binary benchmarks/build/benchmark_stdin_batch \
+		--batch-size 1000 \
+		--output benchmarks/results/chembl_full_latest.txt
+	@tail -30 benchmarks/results/chembl_full_latest.txt
+
+bench-chembl-quick:
+	@echo "=== ChEMBL Quick Test (1000 molecules) ==="
+	@mkdir -p benchmarks/build benchmarks/results
+	@$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o benchmarks/build/benchmark_stdin_batch $(BENCH_DIR)/benchmark_stdin.c -lm
+	@head -1001 benchmarks/datasets/chembl/chembl_small_10k.csv | tail -1000 | cut -d',' -f2 | \
+		./benchmarks/build/benchmark_stdin_batch 2>&1 | \
+		grep -E "^[0-9]" | wc -l | \
+		awk '{printf "Coverage: %.1f%% (%d/1000 molecules)\n", $1/10, $1}'
+
+bench-chembl-debug:
+	@echo "=== ChEMBL Debug Mode (100 failures) ==="
+	@mkdir -p benchmarks/build benchmarks/results
+	@$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o benchmarks/build/benchmark_stdin_batch $(BENCH_DIR)/benchmark_stdin.c -lm
+	@python3 benchmarks/tools/debug_parser.py \
+		--dataset benchmarks/datasets/chembl/chembl_small_10k.csv \
+		--binary benchmarks/build/benchmark_stdin_batch \
+		--sample-size 100 \
+		--output benchmarks/results/parser_debug_report.txt
+	@cat benchmarks/results/parser_debug_report.txt
+
 
 # Generate documentation
 docs: docs-api docs-site
@@ -306,6 +360,13 @@ help:
 	@echo "  make bench-valence  - Benchmark valence validation overhead"
 	@echo "  make bench-memory   - Benchmark memory profiling"
 	@echo "  make bench-all-python - Run unified Python pipeline (libsml vs RDKit)"
+	@echo ""
+	@echo "ChEMBL Benchmarks:"
+	@echo "  make bench-chembl-quick  - Quick test (1,000 molecules)"
+	@echo "  make bench-chembl-10k    - ChEMBL 10k benchmark"
+	@echo "  make bench-chembl-100k   - ChEMBL 100k benchmark"
+	@echo "  make bench-chembl-full   - Full druglike dataset"
+	@echo "  make bench-chembl-debug  - Debug mode (100 failures analysis)"
 	@echo ""
 	@echo "Documentation:"
 	@echo "  make docs           - Generate all documentation"

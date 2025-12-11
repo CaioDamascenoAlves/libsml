@@ -23,6 +23,7 @@
 #include <stdbool.h>
 #include <limits.h>
 #include <string.h>
+#include <math.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -2007,14 +2008,16 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     if (!graph || graph->num_atoms == 0) return false;
     
     /* Free existing ring data if present (idempotent operation) */
+    if (graph->ring_pool) {
+        free(graph->ring_pool);
+        graph->ring_pool = NULL;
+    }
     if (graph->ring_sizes) {
         free(graph->ring_sizes);
         graph->ring_sizes = NULL;
     }
     if (graph->ring_atoms) {
-        for (int i = 0; i < graph->ring_count; i++) {
-            if (graph->ring_atoms[i]) free(graph->ring_atoms[i]);
-        }
+        /* Don't free individual ring_atoms[i] - they point to pool memory! */
         free(graph->ring_atoms);
         graph->ring_atoms = NULL;
     }

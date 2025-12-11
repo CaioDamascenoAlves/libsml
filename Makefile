@@ -263,7 +263,7 @@ bench-chembl-quick:
 	@head -1001 benchmarks/datasets/chembl/chembl_small_10k.csv | tail -1000 | cut -d',' -f2 | \
 		./benchmarks/build/benchmark_stdin_batch 2>&1 | \
 		grep -E "^[0-9]" | wc -l | \
-		awk '{printf "Coverage: %.1f%% (%d/1000 molecules)\n", $1/10, $1}'
+		awk '{printf "Coverage: %.1f%% (%d/1000 molecules)\n", $$1/10, $$1}'
 
 bench-chembl-debug:
 	@echo "=== ChEMBL Debug Mode (100 failures) ==="
@@ -336,7 +336,7 @@ memcheck: test
 coverage:
 	@echo "=== Generating Coverage Report ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) -fprofile-arcs -ftest-coverage -o $(TEST_BUILD)/test_main_cov $(TEST_DIR)/test_main.c
+	$(CC) $(CFLAGS) -fprofile-arcs -ftest-coverage -o $(TEST_BUILD)/test_main_cov $(TEST_DIR)/test_main.c -lm
 	$(TEST_BUILD)/test_main_cov
 	gcov $(TEST_DIR)/test_main.c
 	@echo "Coverage report generated: test_main.c.gcov"

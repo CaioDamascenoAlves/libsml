@@ -31,6 +31,15 @@ extern "C" {
 
 /* ===== PUBLIC API ===== */
 
+/* SMILES Parsing Flags */
+typedef enum {
+    SMILES_PARSE_SYNTAX_ONLY      = 0x00,
+    SMILES_PARSE_VALIDATE_VALENCE  = 0x01,
+    SMILES_PARSE_DETECT_RINGS     = 0x02,
+    SMILES_PARSE_DETECT_AROMATICITY = 0x04,
+    SMILES_PARSE_FULL_VALIDATION  = 0x07
+} SmilesParseFlags;
+
 /* Token Types (DDD: Value Objects do domínio léxico) */
 typedef enum {
     SMILES_TOKEN_ATOM_ORGANIC,    /* C, N, O, S, P, etc */
@@ -39,9 +48,12 @@ typedef enum {
     SMILES_TOKEN_BOND_DOUBLE,     /* = */
     SMILES_TOKEN_BOND_TRIPLE,     /* # */
     SMILES_TOKEN_BOND_AROMATIC,   /* : */
+    SMILES_TOKEN_BOND_UP,         /* / */
+    SMILES_TOKEN_BOND_DOWN,       /* \ */
     SMILES_TOKEN_BRANCH_OPEN,     /* ( */
     SMILES_TOKEN_BRANCH_CLOSE,    /* ) */
     SMILES_TOKEN_RING_CLOSURE,    /* 1-9, %10-%99 */
+    SMILES_TOKEN_DOT,             /* . */
     SMILES_TOKEN_EOF,             /* End of input */
     SMILES_TOKEN_ERROR            /* Invalid token */
 } SmilesTokenType;
@@ -62,13 +74,20 @@ typedef enum {
     SMILES_CIP_Z        /* Zusammen (same side of double bond) */
 } SmilesCIPChirality;
 
+typedef enum {
+    SMILES_BOND_STEREO_NONE = 0,
+    SMILES_BOND_STEREO_UP   = 1, /* / */
+    SMILES_BOND_STEREO_DOWN = 2  /* \ */
+} SmilesBondStereo;
+
 /* Token (DDD: Aggregate Root do domínio léxico) */
 typedef struct {
     SmilesTokenType type;
     const char* start;      /* Ponteiro para início do lexema (zero-copy) */
     size_t length;          /* Tamanho do lexema */
     int ring_number;        /* Para RING_CLOSURE: número do anel */
-    SmilesStereo stereochemistry; /* For atoms */
+    SmilesStereo stereochemistry;     /* Para átomos */
+    SmilesBondStereo bond_stereochemistry; /* Para ligações direcional (E/Z) */
 } SmilesToken;
 
 /* Tokenizer State (DDD: Entity) */
@@ -119,10 +138,13 @@ typedef enum {
 } SmilesAtomType;
 
 typedef enum {
+    SMILES_BOND_UNDEFINED = 0,
     SMILES_BOND_SINGLE = 1,
     SMILES_BOND_DOUBLE = 2,
     SMILES_BOND_TRIPLE = 3,
-    SMILES_BOND_AROMATIC = 4
+    SMILES_BOND_AROMATIC = 4,
+    SMILES_BOND_UP = 5,
+    SMILES_BOND_DOWN = 6
 } SmilesBondType;
 
 /* Aromaticity Detection Results */
@@ -159,6 +181,7 @@ typedef struct {
     int* row_ptr;       // Tamanho: num_atoms + 1
     int* col_indices;   // Tamanho: num_edges
     SmilesBondType* bond_types;
+    SmilesBondStereo* bond_stereos; // Novo array para estereoquímica de ligação (E/Z)
     int num_edges;
     
     // Ring perception (SSSR - Smallest Set of Smallest Rings)
@@ -179,6 +202,7 @@ SmilesToken smiles_tokenizer_peek(SmilesTokenizer* tokenizer);
 
 /* Core Functions */
 SmilesGraph* smiles_parse(const char* smiles_string);
+SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags);
 void smiles_graph_free(SmilesGraph* graph);
 bool smiles_validate(const char* smiles_string);
 
@@ -975,6 +999,7 @@ typedef struct {
     int from;
     int to;
     SmilesBondType bond_type;
+    SmilesBondStereo stereo;
 } Edge;
 
 /* Ring closure tracking */
@@ -1064,7 +1089,7 @@ static inline bool is_two_char_atom(char c1, char c2) {
 }
 
 /* Helper: Add edge to edge list */
-static void add_edge(ParserState* state, int from, int to, SmilesBondType bond_type) {
+static void add_edge(ParserState* state, int from, int to, SmilesBondType bond_type, SmilesBondStereo stereo) {
     if (state->num_edges >= state->edge_capacity) {
         state->edge_capacity *= 2;
         state->edges = (Edge*)realloc(state->edges, state->edge_capacity * sizeof(Edge));
@@ -1072,6 +1097,7 @@ static void add_edge(ParserState* state, int from, int to, SmilesBondType bond_t
     state->edges[state->num_edges].from = from;
     state->edges[state->num_edges].to = to;
     state->edges[state->num_edges].bond_type = bond_type;
+    state->edges[state->num_edges].stereo = stereo;
     state->num_edges++;
 }
 
@@ -1102,7 +1128,6 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
     const char* end = content + length;
 
     // 1. Parse isotope (e.g., 13 in [13C], 2 in [2H])
-    // Isotope is optional numeric prefix before atomic symbol
     if (ptr < end && isdigit(*ptr)) {
         int isotope_num = 0;
         while (ptr < end && isdigit(*ptr)) {
@@ -1113,7 +1138,6 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
     }
 
     // 2. Parse atomic symbol (e.g., N in NH4+, C in [13C])
-    // Can be 1 or 2 characters. First char uppercase. Second char lowercase.
     if (ptr < end && isupper(*ptr)) {
         char atom_chars[3] = {0};
         atom_chars[0] = *ptr;
@@ -1124,21 +1148,19 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
             ptr++;
         }
         
-        // Convert string to SmilesAtomType
         if (strcmp(atom_chars, "N") == 0) *out_type = SMILES_ATOM_N;
         else if (strcmp(atom_chars, "C") == 0) *out_type = SMILES_ATOM_C;
         else if (strcmp(atom_chars, "O") == 0) *out_type = SMILES_ATOM_O;
         else if (strcmp(atom_chars, "S") == 0) *out_type = SMILES_ATOM_S;
         else if (strcmp(atom_chars, "P") == 0) *out_type = SMILES_ATOM_P;
-        else if (strcmp(atom_chars, "F") == 0) *out_type = SMILES_ATOM_F;   // Fluorine
-        else if (strcmp(atom_chars, "Cl") == 0) *out_type = SMILES_ATOM_Cl; // Chlorine
-        else if (strcmp(atom_chars, "Br") == 0) *out_type = SMILES_ATOM_Br; // Bromine
-        else if (strcmp(atom_chars, "I") == 0) *out_type = SMILES_ATOM_I;   // Iodine
-        else if (strcmp(atom_chars, "H") == 0) *out_type = SMILES_ATOM_UNKNOWN; // Hydrogen (standalone)
-        // Add more atoms as needed
-        else return false; // Unknown atom type
+        else if (strcmp(atom_chars, "F") == 0) *out_type = SMILES_ATOM_F;
+        else if (strcmp(atom_chars, "Cl") == 0) *out_type = SMILES_ATOM_Cl;
+        else if (strcmp(atom_chars, "Br") == 0) *out_type = SMILES_ATOM_Br;
+        else if (strcmp(atom_chars, "I") == 0) *out_type = SMILES_ATOM_I;
+        else if (strcmp(atom_chars, "H") == 0) *out_type = SMILES_ATOM_UNKNOWN;
+        else return false;
     } else {
-        return false; // Expected atomic symbol
+        return false;
     }
 
     // 3. Parse stereochemistry
@@ -1152,35 +1174,43 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         }
     }
 
-    // 4. Parse hydrogen count (e.g., H4)
+    // 4. Parse hydrogen count
     if (ptr < end && *ptr == 'H') {
         ptr++;
         if (ptr < end && isdigit(*ptr)) {
-            *out_h_count = atoi(ptr);
-            while (ptr < end && isdigit(*ptr)) ptr++;
+            int h_val = 0;
+            while (ptr < end && isdigit(*ptr)) {
+                h_val = h_val * 10 + (*ptr - '0');
+                ptr++;
+            }
+            *out_h_count = h_val;
         } else {
-            *out_h_count = 1; // Default to H1 if no digit
+            *out_h_count = 1;
         }
     }
 
-    // 5. Parse charge (e.g., + or +1 or ++ or -)
+    // 5. Parse charge
     if (ptr < end && (*ptr == '+' || *ptr == '-')) {
         char initial_charge_char = *ptr;
         int sign = (initial_charge_char == '+') ? 1 : -1;
         ptr++;
-        int charge_val = 1; // Default to 1 if no digit
-
+        int charge_val = 0;
         if (ptr < end && isdigit(*ptr)) {
-            charge_val = atoi(ptr);
-            while (ptr < end && isdigit(*ptr)) ptr++;
-        } else if (ptr < end && *ptr == initial_charge_char) { // e.g., "++"
-            charge_val = 2; // Default to 2 if repeated + or -
-            ptr++;
+            while (ptr < end && isdigit(*ptr)) {
+                charge_val = charge_val * 10 + (*ptr - '0');
+                ptr++;
+            }
+        } else {
+             charge_val = 1;
+             while (ptr < end && *ptr == initial_charge_char) {
+                charge_val++;
+                ptr++;
+             }
         }
         *out_charge = sign * charge_val;
     }
 
-    return true;
+    return true; 
 }
 
 
@@ -1198,9 +1228,10 @@ static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges) {
     size_t row_ptr_size = (num_atoms + 1) * sizeof(int);
     size_t col_indices_size = num_edges * sizeof(int);
     size_t bond_types_size = num_edges * sizeof(SmilesBondType);
+    size_t bond_stereos_size = num_edges * sizeof(SmilesBondStereo); // Novo
 
     size_t total_size = graph_size + atoms_size + row_ptr_size +
-                        col_indices_size + bond_types_size;
+                        col_indices_size + bond_types_size + bond_stereos_size; // Novo: adiciona bond_stereos_size
 
     /* Allocate single contiguous block */
     char* arena = (char*)calloc(1, total_size);
@@ -1220,9 +1251,9 @@ static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges) {
     ptr += col_indices_size;
 
     graph->bond_types = (SmilesBondType*)ptr;
+    ptr += bond_types_size; // Novo: avança ponteiro após bond_types
 
-    graph->num_atoms = num_atoms;
-    graph->num_edges = num_edges;
+    graph->bond_stereos = (SmilesBondStereo*)ptr; // Novo: atribui ponteiro para bond_stereos
     
     // Initialize ring detection fields
     graph->ring_count = 0;
@@ -1236,6 +1267,7 @@ static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges) {
 /* Helper: Convert edge list to CSR */
 static void build_csr(SmilesGraph* graph, Edge* edges, int num_edges, int num_atoms) {
     /* CSR arrays already allocated by arena, just need to populate */
+    graph->num_atoms = num_atoms;
     graph->num_edges = num_edges;
 
     /* Count degree of each atom */
@@ -1255,6 +1287,7 @@ static void build_csr(SmilesGraph* graph, Edge* edges, int num_edges, int num_at
         int pos = graph->row_ptr[from] + current[from];
         graph->col_indices[pos] = edges[i].to;
         graph->bond_types[pos] = edges[i].bond_type;
+        graph->bond_stereos[pos] = edges[i].stereo; // Novo: preenche bond_stereos
         current[from]++;
     }
     free(current);
@@ -1289,12 +1322,13 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
     smiles_tokenizer_init(&tokenizer, smiles_string);
 
     SmilesBondType pending_bond = SMILES_BOND_SINGLE;
+    SmilesBondStereo pending_bond_stereo = SMILES_BOND_STEREO_NONE; // Novo: estereoquímica da ligação pendente
     SmilesStereo pending_stereo = SMILES_STEREO_NONE;
 
     while (1) {
         SmilesToken token = smiles_tokenizer_next(&tokenizer);
 
-        if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_ERROR) {
+        if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_DOT || token.type == SMILES_TOKEN_ERROR) {
             if (token.type == SMILES_TOKEN_ERROR) error = true;
             break;
         }
@@ -1355,8 +1389,22 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
 
             /* Connect to previous atom */
             if (state.last_atom != -1) {
-                add_edge(&state, state.last_atom, atom_idx, pending_bond);
-                add_edge(&state, atom_idx, state.last_atom, pending_bond);
+                /* Fix aromatic bond inference: only aromatic if BOTH atoms can be aromatic.
+                 * Non-aromatic atoms (like Cl, F, Br, I) cannot participate in aromatic systems */
+                SmilesBondType actual_bond = pending_bond;
+                if (pending_bond == SMILES_BOND_AROMATIC) {
+                    SmilesAtomType prev_type = state.atoms[state.last_atom].type;
+                    SmilesAtomType curr_type = state.atoms[atom_idx].type;
+                    /* Halogens and other non-ring atoms cannot be aromatic */
+                    if (curr_type == SMILES_ATOM_F || curr_type == SMILES_ATOM_Cl ||
+                        curr_type == SMILES_ATOM_Br || curr_type == SMILES_ATOM_I ||
+                        prev_type == SMILES_ATOM_F || prev_type == SMILES_ATOM_Cl ||
+                        prev_type == SMILES_ATOM_Br || prev_type == SMILES_ATOM_I) {
+                        actual_bond = SMILES_BOND_SINGLE;
+                    }
+                }
+                add_edge(&state, state.last_atom, atom_idx, actual_bond, pending_bond_stereo); // Passa pending_bond_stereo
+                add_edge(&state, atom_idx, state.last_atom, actual_bond, pending_bond_stereo); // Passa pending_bond_stereo
 
                 /* Valence Check - convert bond type to valence contribution */
                 int bond_valence;
@@ -1365,6 +1413,8 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                     case SMILES_BOND_DOUBLE:   bond_valence = 2; break;
                     case SMILES_BOND_TRIPLE:   bond_valence = 3; break;
                     case SMILES_BOND_AROMATIC: bond_valence = 1; break; /* Aromatic ~1.5, use 1 for fused systems */
+                    case SMILES_BOND_UP:       bond_valence = 1; break; // Assumimos simples para valência
+                    case SMILES_BOND_DOWN:     bond_valence = 1; break; // Assumimos simples para valência
                     default:                   bond_valence = 1; break;
                 }
 
@@ -1389,18 +1439,31 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
             state.last_atom = atom_idx;
             /* Set default bond for next atom: aromatic atoms use aromatic bonds by default */
             pending_bond = is_aromatic_atom ? SMILES_BOND_AROMATIC : SMILES_BOND_SINGLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE; // Reset
         }
         else if (token.type == SMILES_TOKEN_BOND_SINGLE) {
             pending_bond = SMILES_BOND_SINGLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE;
         }
         else if (token.type == SMILES_TOKEN_BOND_DOUBLE) {
             pending_bond = SMILES_BOND_DOUBLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE;
         }
         else if (token.type == SMILES_TOKEN_BOND_TRIPLE) {
             pending_bond = SMILES_BOND_TRIPLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE;
         }
         else if (token.type == SMILES_TOKEN_BOND_AROMATIC) {
             pending_bond = SMILES_BOND_AROMATIC;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE;
+        }
+        else if (token.type == SMILES_TOKEN_BOND_UP) { // Novo: ligação direcional
+            pending_bond = SMILES_BOND_SINGLE; // Por padrão, direcional é simples
+            pending_bond_stereo = token.bond_stereochemistry;
+        }
+        else if (token.type == SMILES_TOKEN_BOND_DOWN) { // Novo: ligação direcional
+            pending_bond = SMILES_BOND_SINGLE; // Por padrão, direcional é simples
+            pending_bond_stereo = token.bond_stereochemistry;
         }
         else if (token.type == SMILES_TOKEN_BRANCH_OPEN) {
             /* Push current atom to stack */
@@ -1426,8 +1489,9 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                 /* Closing ring closure */
                 int other_atom_idx = state.rings[ring_num].atom_idx;
                 SmilesBondType bond = state.rings[ring_num].bond_type;
-                add_edge(&state, state.last_atom, other_atom_idx, bond);
-                add_edge(&state, other_atom_idx, state.last_atom, bond);
+                // NOTA: Estereoquímica de anel não é suportada aqui também
+                add_edge(&state, state.last_atom, other_atom_idx, bond, pending_bond_stereo); 
+                add_edge(&state, other_atom_idx, state.last_atom, bond, pending_bond_stereo);
 
                 /* Valence Check - convert bond type to valence contribution */
                 int ring_bond_valence;
@@ -1435,7 +1499,9 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                     case SMILES_BOND_SINGLE:   ring_bond_valence = 1; break;
                     case SMILES_BOND_DOUBLE:   ring_bond_valence = 2; break;
                     case SMILES_BOND_TRIPLE:   ring_bond_valence = 3; break;
-                    case SMILES_BOND_AROMATIC: ring_bond_valence = 1; break; /* Aromatic ~1.5, use 1 for fused systems */
+                    case SMILES_BOND_AROMATIC: ring_bond_valence = 1; break;
+                    case SMILES_BOND_UP:       ring_bond_valence = 1; break; // Assumimos simples para valência
+                    case SMILES_BOND_DOWN:     ring_bond_valence = 1; break; // Assumimos simples para valência
                     default:                   ring_bond_valence = 1; break;
                 }
 
@@ -1483,6 +1549,252 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
 
     return graph;
 }
+
+SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) {
+    if (!smiles_string || *smiles_string == '\0') {
+        return NULL;
+    }
+
+    /* Initialize parser state */
+    ParserState state = {0};
+    SmilesGraph* graph = NULL;
+    bool error = false;
+
+    state.atom_capacity = 16;
+    state.atoms = (SmilesAtom*)calloc(state.atom_capacity, sizeof(SmilesAtom));
+    state.current_valence = (int*)calloc(state.atom_capacity, sizeof(int));
+    state.edge_capacity = 32;
+    state.edges = (Edge*)malloc(state.edge_capacity * sizeof(Edge));
+    state.branch_capacity = 16;
+    state.branch_stack = (int*)malloc(state.branch_capacity * sizeof(int));
+    state.branch_sp = 0;
+    state.last_atom = -1;
+
+    for (int i = 0; i < 100; i++) {
+        state.rings[i].atom_idx = -1;
+    }
+
+    /* Tokenize and parse */
+    SmilesTokenizer tokenizer;
+    smiles_tokenizer_init(&tokenizer, smiles_string);
+
+    SmilesBondType pending_bond = SMILES_BOND_SINGLE;
+    SmilesBondStereo pending_bond_stereo = SMILES_BOND_STEREO_NONE; // Novo: estereoquímica da ligação pendente
+    SmilesStereo pending_stereo = SMILES_STEREO_NONE;
+
+    while (1) {
+        SmilesToken token = smiles_tokenizer_next(&tokenizer);
+
+        if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_DOT || token.type == SMILES_TOKEN_ERROR) {
+            if (token.type == SMILES_TOKEN_ERROR) error = true;
+            break;
+        }
+
+        SmilesAtomType atom_type = SMILES_ATOM_UNKNOWN;
+        int charge = 0;
+        int h_count = 0;
+        int atom_idx = -1;
+
+        /* Track if current atom is aromatic (lowercase) for implicit bond detection */
+        bool is_aromatic_atom = false;
+
+        if (token.type == SMILES_TOKEN_ATOM_ORGANIC) {
+            if (token.length == 2) {
+                if (token.start[0] == 'C' && token.start[1] == 'l') atom_type = SMILES_ATOM_Cl;
+                else if (token.start[0] == 'B' && token.start[1] == 'r') atom_type = SMILES_ATOM_Br;
+                else atom_type = SMILES_ATOM_UNKNOWN;
+            } else {
+                atom_type = char_to_atom(token.start[0]);
+            }
+            atom_idx = add_atom(&state, atom_type);
+            is_aromatic_atom = (token.start[0] >= 'a' && token.start[0] <= 'z');
+        } else if (token.type == SMILES_TOKEN_ATOM_BRACKET) {
+            const char* bracket_content = token.start + 1;
+            size_t bracket_length = token.length - 2;
+            SmilesStereo stereo = SMILES_STEREO_NONE;
+            uint8_t isotope = 0;
+            if (!parse_bracket_atom_content(bracket_content, bracket_length, &atom_type, &charge, &h_count, &stereo, &isotope)) {
+                error = true;
+                break;
+            }
+            atom_idx = add_atom(&state, atom_type);
+            state.atoms[atom_idx].charge = charge;
+            state.atoms[atom_idx].hydrogen_count = h_count;
+            state.atoms[atom_idx].isotope = isotope;
+            if (stereo != SMILES_STEREO_NONE) {
+                state.atoms[atom_idx].stereochemistry = stereo;
+                pending_stereo = SMILES_STEREO_NONE;
+            }
+        }
+
+        if (atom_idx != -1) {
+            if (state.atoms[atom_idx].stereochemistry == SMILES_STEREO_NONE) {
+                state.atoms[atom_idx].stereochemistry = pending_stereo;
+            }
+            pending_stereo = SMILES_STEREO_NONE;
+
+            if (state.last_atom != -1) {
+                /* Fix aromatic bond inference: only aromatic if BOTH atoms can be aromatic.
+                 * Non-aromatic atoms (like Cl, F, Br, I) cannot participate in aromatic systems */
+                SmilesBondType actual_bond = pending_bond;
+                if (pending_bond == SMILES_BOND_AROMATIC) {
+                    SmilesAtomType prev_type = state.atoms[state.last_atom].type;
+                    SmilesAtomType curr_type = state.atoms[atom_idx].type;
+                    /* Halogens and other non-ring atoms cannot be aromatic */
+                    if (curr_type == SMILES_ATOM_F || curr_type == SMILES_ATOM_Cl ||
+                        curr_type == SMILES_ATOM_Br || curr_type == SMILES_ATOM_I ||
+                        prev_type == SMILES_ATOM_F || prev_type == SMILES_ATOM_Cl ||
+                        prev_type == SMILES_ATOM_Br || prev_type == SMILES_ATOM_I) {
+                        actual_bond = SMILES_BOND_SINGLE;
+                    }
+                }
+                add_edge(&state, state.last_atom, atom_idx, actual_bond, pending_bond_stereo); // Passa pending_bond_stereo
+                add_edge(&state, atom_idx, state.last_atom, actual_bond, pending_bond_stereo); // Passa pending_bond_stereo
+
+                if (flags & SMILES_PARSE_VALIDATE_VALENCE) {
+                    int bond_valence;
+                    switch (pending_bond) {
+                        case SMILES_BOND_SINGLE:   bond_valence = 1; break;
+                        case SMILES_BOND_DOUBLE:   bond_valence = 2; break;
+                        case SMILES_BOND_TRIPLE:   bond_valence = 3; break;
+                        case SMILES_BOND_AROMATIC: bond_valence = 1; break;
+                        case SMILES_BOND_UP:       bond_valence = 1; break; // Assumimos simples para valência
+                        case SMILES_BOND_DOWN:     bond_valence = 1; break; // Assumimos simples para valência
+                        default:                   bond_valence = 1; break;
+                    }
+                    state.current_valence[state.last_atom] += bond_valence;
+                    state.current_valence[atom_idx] += bond_valence;
+                    int valence1 = state.current_valence[state.last_atom] + state.atoms[state.last_atom].hydrogen_count;
+                    int valence2 = state.current_valence[atom_idx] + state.atoms[atom_idx].hydrogen_count;
+                    const int* valence_limits = (pending_bond == SMILES_BOND_AROMATIC) ? MAX_VALENCE_AROMATIC : MAX_VALENCE;
+                    if (valence1 > valence_limits[state.atoms[state.last_atom].type] || valence2 > valence_limits[state.atoms[atom_idx].type]) {
+                        error = true;
+                        break;
+                    }
+                }
+            }
+            state.last_atom = atom_idx;
+            pending_bond = is_aromatic_atom ? SMILES_BOND_AROMATIC : SMILES_BOND_SINGLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE; // Reset
+        }
+        else if (token.type == SMILES_TOKEN_BOND_SINGLE) {
+            pending_bond = SMILES_BOND_SINGLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE;
+        }
+        else if (token.type == SMILES_TOKEN_BOND_DOUBLE) {
+            pending_bond = SMILES_BOND_DOUBLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE;
+        }
+        else if (token.type == SMILES_TOKEN_BOND_TRIPLE) {
+            pending_bond = SMILES_BOND_TRIPLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE;
+        }
+        else if (token.type == SMILES_TOKEN_BOND_AROMATIC) {
+            pending_bond = SMILES_BOND_AROMATIC;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE;
+        }
+        else if (token.type == SMILES_TOKEN_BOND_UP) { // Novo: ligação direcional
+            pending_bond = SMILES_BOND_SINGLE; // Por padrão, direcional é simples
+            pending_bond_stereo = token.bond_stereochemistry;
+        }
+        else if (token.type == SMILES_TOKEN_BOND_DOWN) { // Novo: ligação direcional
+            pending_bond = SMILES_BOND_SINGLE; // Por padrão, direcional é simples
+            pending_bond_stereo = token.bond_stereochemistry;
+        }
+        else if (token.type == SMILES_TOKEN_BRANCH_OPEN) {
+            if (state.branch_sp >= state.branch_capacity) {
+                state.branch_capacity *= 2;
+                state.branch_stack = (int*)realloc(state.branch_stack, state.branch_capacity * sizeof(int));
+            }
+            state.branch_stack[state.branch_sp++] = state.last_atom;
+        }
+        else if (token.type == SMILES_TOKEN_BRANCH_CLOSE) {
+            if (state.branch_sp > 0) {
+                state.last_atom = state.branch_stack[--state.branch_sp];
+            }
+        }
+        else if (token.type == SMILES_TOKEN_RING_CLOSURE) {
+            int ring_num = token.ring_number;
+            if (state.rings[ring_num].atom_idx == -1) {
+                state.rings[ring_num].atom_idx = state.last_atom;
+                state.rings[ring_num].bond_type = pending_bond; // NOTA: Estereoquímica de anel não é suportada
+            } else {
+                int other_atom_idx = state.rings[ring_num].atom_idx;
+                SmilesBondType bond = state.rings[ring_num].bond_type;
+                // NOTA: Estereoquímica de anel não é suportada aqui também
+                add_edge(&state, state.last_atom, other_atom_idx, bond, pending_bond_stereo); 
+                add_edge(&state, other_atom_idx, state.last_atom, bond, pending_bond_stereo);
+
+                if (flags & SMILES_PARSE_VALIDATE_VALENCE) {
+                    int ring_bond_valence;
+                    switch (bond) {
+                        case SMILES_BOND_SINGLE:   ring_bond_valence = 1; break;
+                        case SMILES_BOND_DOUBLE:   ring_bond_valence = 2; break;
+                        case SMILES_BOND_TRIPLE:   ring_bond_valence = 3; break;
+                        case SMILES_BOND_AROMATIC: ring_bond_valence = 1; break;
+                        case SMILES_BOND_UP:       ring_bond_valence = 1; break; // Assumimos simples para valência
+                        case SMILES_BOND_DOWN:     ring_bond_valence = 1; break; // Assumimos simples para valência
+                        default:                   ring_bond_valence = 1; break;
+                    }
+                    state.current_valence[state.last_atom] += ring_bond_valence;
+                    state.current_valence[other_atom_idx] += ring_bond_valence;
+                    int valence1 = state.current_valence[state.last_atom] + state.atoms[state.last_atom].hydrogen_count;
+                    int valence2 = state.current_valence[other_atom_idx] + state.atoms[other_atom_idx].hydrogen_count;
+                    const int* ring_valence_limits = (bond == SMILES_BOND_AROMATIC) ? MAX_VALENCE_AROMATIC : MAX_VALENCE;
+                    if (valence1 > ring_valence_limits[state.atoms[state.last_atom].type] || valence2 > ring_valence_limits[state.atoms[other_atom_idx].type]) {
+                        error = true;
+                        break;
+                    }
+                }
+                state.rings[ring_num].atom_idx = -1;
+            }
+            pending_bond = SMILES_BOND_SINGLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE; // Reset
+        }
+    }
+
+    if (!error) {
+        graph = smiles_graph_alloc_arena(state.num_atoms, state.num_edges);
+        if (graph) {
+            memcpy(graph->atoms, state.atoms, state.num_atoms * sizeof(SmilesAtom));
+            build_csr(graph, state.edges, state.num_edges, state.num_atoms);
+
+            if ((flags & SMILES_PARSE_VALIDATE_VALENCE) && !smiles_validate_valence(graph)) {
+                smiles_graph_free(graph);
+                graph = NULL;
+                error = true;
+            }
+
+            if (!error && (flags & SMILES_PARSE_DETECT_RINGS)) {
+                if (!smiles_detect_rings(graph)) {
+                    smiles_graph_free(graph);
+                    graph = NULL;
+                    error = true;
+                }
+            }
+            
+            if (!error && (flags & SMILES_PARSE_DETECT_AROMATICITY)) {
+                if ((flags & SMILES_PARSE_DETECT_RINGS) == 0) { // Aromaticity requires rings
+                    smiles_detect_rings(graph);
+                }
+                if (!smiles_detect_aromaticity(graph)) {
+                    smiles_graph_free(graph);
+                    graph = NULL;
+                    error = true;
+                }
+            }
+        }
+    }
+
+    free(state.atoms);
+    free(state.current_valence);
+    free(state.edges);
+    free(state.branch_stack);
+
+    return graph;
+}
+
+
 
 void smiles_graph_free(SmilesGraph* graph) {
     if (!graph) return;
@@ -1654,9 +1966,12 @@ static int calculate_atom_valence(const SmilesGraph* graph, int atom_idx) {
                 break;
                 
             case SMILES_BOND_AROMATIC:
-                /* Aromatic bonds have ~1.5 bond order (resonance)
-                 * We round up to 2 for valence checking purposes */
-                valence += 2;  /* Benzene: c1ccccc1 */
+                /* Aromatic bonds have ~1.5 bond order (resonance).
+                 * For valence validation, we count as 1 since the atom
+                 * still only forms one σ bond (the π electrons are delocalized).
+                 * This allows aromatic carbons with 3 bonds (2 aromatic + 1 H)
+                 * to pass validation (benzene: c1ccccc1) */
+                valence += 1;  /* Count as simple bond for validation */
                 break;
         }
     }
@@ -4138,6 +4453,22 @@ SmilesToken smiles_tokenizer_next(SmilesTokenizer* tokenizer) {
         return token;
     }
 
+    /* Directional bond symbols (E/Z stereochemistry) */
+    if (current == '/') {
+        token.type = SMILES_TOKEN_BOND_UP;
+        token.bond_stereochemistry = SMILES_BOND_STEREO_UP;
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+    if (current == '\\') {
+        token.type = SMILES_TOKEN_BOND_DOWN;
+        token.bond_stereochemistry = SMILES_BOND_STEREO_DOWN;
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+
     /* Branch symbols */
     if (current == '(') {
         token.type = SMILES_TOKEN_BRANCH_OPEN;
@@ -4147,6 +4478,14 @@ SmilesToken smiles_tokenizer_next(SmilesTokenizer* tokenizer) {
     }
     if (current == ')') {
         token.type = SMILES_TOKEN_BRANCH_CLOSE;
+        token.length = 1;
+        tokenizer->pos++;
+        return token;
+    }
+
+    /* Dot for disconnected components */
+    if (current == '.') {
+        token.type = SMILES_TOKEN_DOT;
         token.length = 1;
         tokenizer->pos++;
         return token;

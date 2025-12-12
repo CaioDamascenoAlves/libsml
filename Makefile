@@ -338,8 +338,10 @@ coverage:
 	@mkdir -p $(TEST_BUILD)
 	$(CC) $(CFLAGS) -fprofile-arcs -ftest-coverage -o $(TEST_BUILD)/test_main_cov $(TEST_DIR)/test_main.c -lm
 	$(TEST_BUILD)/test_main_cov
-	gcov $(TEST_DIR)/test_main.c
-	@echo "Coverage report generated: test_main.c.gcov"
+	cd $(TEST_BUILD) && gcov test_main_cov-test_main.gcda
+	@mv $(TEST_BUILD)/*.gcov . 2>/dev/null || true
+	@echo "Coverage report generated: *.gcov"
+	@ls -lh *.gcov 2>/dev/null || echo "No .gcov files found"
 
 # Help
 help:

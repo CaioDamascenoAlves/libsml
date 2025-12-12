@@ -1101,7 +1101,7 @@ static void add_edge(ParserState* state, int from, int to, SmilesBondType bond_t
     state->num_edges++;
 }
 
-static int add_atom(ParserState* state, SmilesAtomType type) {
+static int add_atom(ParserState* state, SmilesAtomType type, bool is_aromatic) {
     if (state->num_atoms >= state->atom_capacity) {
         state->atom_capacity *= 2;
         state->atoms = (SmilesAtom*)realloc(state->atoms, state->atom_capacity * sizeof(SmilesAtom));
@@ -1112,6 +1112,8 @@ static int add_atom(ParserState* state, SmilesAtomType type) {
     state->atoms[state->num_atoms].hydrogen_count = 0;
     state->atoms[state->num_atoms].stereochemistry = SMILES_STEREO_NONE;
     state->atoms[state->num_atoms].isotope = 0;  /* No isotope by default */
+    state->atoms[state->num_atoms].is_aromatic = is_aromatic ? SMILES_AROMATIC_TRUE : SMILES_AROMATIC_NONE;
+    state->atoms[state->num_atoms].cip_chirality = SMILES_CIP_NONE;
     state->current_valence[state->num_atoms] = 0;
     return state->num_atoms++;
 }
@@ -1355,9 +1357,9 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                 /* Single-character atom */
                 atom_type = char_to_atom(token.start[0]);
             }
-            atom_idx = add_atom(&state, atom_type);
             /* Check if atom is aromatic (lowercase: c, n, o, s, p) */
             is_aromatic_atom = (token.start[0] >= 'a' && token.start[0] <= 'z');
+            atom_idx = add_atom(&state, atom_type, is_aromatic_atom);
         } else if (token.type == SMILES_TOKEN_ATOM_BRACKET) {
             const char* bracket_content = token.start + 1;
             size_t bracket_length = token.length - 2; // Remove [ and ]
@@ -1368,7 +1370,7 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                 error = true;
                 break;
             }
-            atom_idx = add_atom(&state, atom_type);
+            atom_idx = add_atom(&state, atom_type, false);  /* Bracketed atoms not aromatic */
             state.atoms[atom_idx].charge = charge;
             state.atoms[atom_idx].hydrogen_count = h_count;
             state.atoms[atom_idx].isotope = isotope;
@@ -1606,8 +1608,8 @@ SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) 
             } else {
                 atom_type = char_to_atom(token.start[0]);
             }
-            atom_idx = add_atom(&state, atom_type);
             is_aromatic_atom = (token.start[0] >= 'a' && token.start[0] <= 'z');
+            atom_idx = add_atom(&state, atom_type, is_aromatic_atom);
         } else if (token.type == SMILES_TOKEN_ATOM_BRACKET) {
             const char* bracket_content = token.start + 1;
             size_t bracket_length = token.length - 2;
@@ -1617,7 +1619,7 @@ SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) 
                 error = true;
                 break;
             }
-            atom_idx = add_atom(&state, atom_type);
+            atom_idx = add_atom(&state, atom_type, false);  /* Bracketed atoms not aromatic */
             state.atoms[atom_idx].charge = charge;
             state.atoms[atom_idx].hydrogen_count = h_count;
             state.atoms[atom_idx].isotope = isotope;
@@ -2090,16 +2092,9 @@ bool smiles_validate_valence(const SmilesGraph* graph) {
     
     /* Validate each atom independently */
     for (int i = 0; i < graph->num_atoms; i++) {
-        /* TODO: Detect aromaticity from graph structure
-         * For now, assume all atoms are aliphatic (is_aromatic = false)
-         * 
-         * Future implementation should:
-         * 1. Find all rings (SSSR algorithm)
-         * 2. Check Hückel's rule (4n+2 π-electrons)
-         * 3. Mark aromatic atoms with flag
-         */
-        bool is_aromatic = false;
-        
+        /* Use aromaticity flag set during parsing (lowercase atoms like 'c', 'n') */
+        bool is_aromatic = (graph->atoms[i].is_aromatic == SMILES_AROMATIC_TRUE);
+
         if (!validate_atom_valence(graph, i, is_aromatic)) {
             /* Atom i has invalid valence - molecule is chemically impossible */
             return false;

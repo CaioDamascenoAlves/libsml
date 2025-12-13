@@ -195,6 +195,19 @@ void test_parser_bracketed_atom_nh4() {
     printf("OK\n");
 }
 
+void test_parser_disconnected_components() {
+    printf("Test: Parser CCO.N (disconnected)... ");
+
+    SmilesGraph* g = smiles_parse("CCO.N");
+    assert(g != NULL);
+    assert(g->num_atoms == 3); // Should only parse the first component
+    assert(g->atoms[0].type == SMILES_ATOM_C);
+    assert(g->atoms[1].type == SMILES_ATOM_C);
+    assert(g->atoms[2].type == SMILES_ATOM_O);
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
 
 /* ===== TOKENIZER TESTS (TDD) ===== */
 
@@ -423,6 +436,7 @@ int main() {
     printf("\n--- Parser Semantic Tests ---\n");
     test_parser_valence_check();
     test_parser_bracketed_atom_nh4();
+    test_parser_disconnected_components();
 
     printf("\n--- Tokenizer Tests ---\n");
     test_tokenizer_single_atom();

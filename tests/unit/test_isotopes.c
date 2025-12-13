@@ -1,88 +1,95 @@
-/**
- * @file test_isotopes.c
- * @brief Test suite for isotope parsing in SMILES notation
+/*
+ * test_isotopes.c - Testes unitários para parsing de isótopos
  */
-
-#include <stdio.h>
-#include <stdlib.h>
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#include <stdio.h>
+#include <assert.h>
+#include <string.h>
 
-#define COLOR_GREEN   "\033[0;32m"
-#define COLOR_RED     "\033[0;31m"
-#define COLOR_RESET   "\033[0m"
-
-void print_result(const char* test_name, int passed) {
-    printf("  %s[%s]%s %s\n", 
-           passed ? COLOR_GREEN : COLOR_RED,
-           passed ? "OK" : "FAIL",
-           COLOR_RESET, test_name);
-}
-
-void test_carbon13_simple() {
+void test_simple_isotope() {
+    printf("Test: Simple isotope [13C]... ");
     SmilesGraph* g = smiles_parse("[13C]");
-    int passed = (g && g->num_atoms == 1 && g->atoms[0].isotope == 13);
-    print_result("Carbon-13 simple", passed);
-    if (g) smiles_graph_free(g);
+    assert(g != NULL);
+    assert(g->num_atoms == 1);
+    assert(g->atoms[0].type == SMILES_ATOM_C);
+    assert(g->atoms[0].isotope == 13);
+    smiles_graph_free(g);
+    printf("OK\n");
 }
 
 void test_deuterium() {
+    printf("Test: Deuterium [2H]... ");
     SmilesGraph* g = smiles_parse("[2H]");
-    int passed = (g && g->atoms[0].isotope == 2);
-    print_result("Deuterium", passed);
-    if (g) smiles_graph_free(g);
+    assert(g != NULL);
+    assert(g->num_atoms == 1);
+    assert(g->atoms[0].isotope == 2);
+    // O tipo do átomo de hidrogênio pode ser tratado como UNKNOWN ou um tipo específico
+    // Por enquanto, apenas verificamos o isótopo.
+    smiles_graph_free(g);
+    printf("OK\n");
 }
 
-void test_nitrogen15() {
-    SmilesGraph* g = smiles_parse("[15N]");
-    int passed = (g && g->atoms[0].isotope == 15);
-    print_result("Nitrogen-15", passed);
-    if (g) smiles_graph_free(g);
-}
-
-void test_carbon13_methane() {
-    SmilesGraph* g = smiles_parse("[13C]C");
-    int passed = (g && g->num_atoms == 2 && g->atoms[0].isotope == 13 && g->atoms[1].isotope == 0);
-    print_result("Carbon-13 methane", passed);
-    if (g) smiles_graph_free(g);
+void test_isotope_in_molecule() {
+    printf("Test: Isotope in molecule C[14C]C... ");
+    SmilesGraph* g = smiles_parse("C[14C]C");
+    assert(g != NULL);
+    assert(g->num_atoms == 3);
+    assert(g->atoms[0].type == SMILES_ATOM_C && g->atoms[0].isotope == 0);
+    assert(g->atoms[1].type == SMILES_ATOM_C && g->atoms[1].isotope == 14);
+    assert(g->atoms[2].type == SMILES_ATOM_C && g->atoms[2].isotope == 0);
+    smiles_graph_free(g);
+    printf("OK\n");
 }
 
 void test_isotope_with_charge() {
-    SmilesGraph* g = smiles_parse("[13C+]");
-    int passed = (g && g->atoms[0].isotope == 13 && g->atoms[0].charge == 1);
-    print_result("Isotope with charge", passed);
-    if (g) smiles_graph_free(g);
+    printf("Test: Isotope with charge [15N+]... ");
+    SmilesGraph* g = smiles_parse("[15N+]");
+    assert(g != NULL);
+    assert(g->num_atoms == 1);
+    assert(g->atoms[0].type == SMILES_ATOM_N);
+    assert(g->atoms[0].isotope == 15);
+    assert(g->atoms[0].charge == 1);
+    smiles_graph_free(g);
+    printf("OK\n");
 }
 
-void test_isotope_with_stereo() {
-    SmilesGraph* g = smiles_parse("[13C@@H](N)(C)O");
-    int passed = (g && g->atoms[0].isotope == 13 && 
-                  g->atoms[0].stereochemistry == SMILES_STEREO_TETRA_CCW);
-    print_result("Isotope with stereochemistry", passed);
-    if (g) smiles_graph_free(g);
+void test_isotope_with_hydrogens() {
+    printf("Test: Isotope with explicit hydrogens [13CH4]... ");
+    SmilesGraph* g = smiles_parse("[13CH4]");
+    assert(g != NULL);
+    assert(g->num_atoms == 1);
+    assert(g->atoms[0].type == SMILES_ATOM_C);
+    assert(g->atoms[0].isotope == 13);
+    assert(g->atoms[0].hydrogen_count == 4);
+    smiles_graph_free(g);
+    printf("OK\n");
 }
 
-void test_no_isotope() {
-    SmilesGraph* g = smiles_parse("C");
-    int passed = (g && g->atoms[0].isotope == 0);
-    print_result("Normal carbon (no isotope)", passed);
-    if (g) smiles_graph_free(g);
+void test_isotope_with_stereochemistry() {
+    printf("Test: Isotope with stereochemistry [13C@@H](F)Cl... ");
+    SmilesGraph* g = smiles_parse("[13C@@H](F)Cl");
+    assert(g != NULL);
+    assert(g->num_atoms == 3); // C, F, Cl. O H é implícito.
+    assert(g->atoms[0].type == SMILES_ATOM_C);
+    assert(g->atoms[0].isotope == 13);
+    assert(g->atoms[0].stereochemistry == SMILES_STEREO_TETRA_CCW);
+    assert(g->atoms[0].hydrogen_count == 1);
+    smiles_graph_free(g);
+    printf("OK\n");
 }
 
 int main() {
-    printf("\n========================================\n");
-    printf("  Isotope Parsing Tests\n");
-    printf("========================================\n\n");
-    
-    test_carbon13_simple();
+    printf("=== Running Isotope Parsing Tests ===\n\n");
+
+    test_simple_isotope();
     test_deuterium();
-    test_nitrogen15();
-    test_carbon13_methane();
+    test_isotope_in_molecule();
     test_isotope_with_charge();
-    test_isotope_with_stereo();
-    test_no_isotope();
-    
-    printf("\n========================================\n\n");
+    test_isotope_with_hydrogens();
+    test_isotope_with_stereochemistry();
+
+    printf("\nAll isotope tests passed!\n");
     return 0;
 }

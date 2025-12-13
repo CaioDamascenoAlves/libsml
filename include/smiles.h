@@ -138,6 +138,10 @@ typedef enum {
     SMILES_ATOM_As,     /* Arsenic */
     SMILES_ATOM_Se,     /* Selenium */
     SMILES_ATOM_B,      /* Boron */
+    SMILES_ATOM_Zn,     /* Zinc */
+    SMILES_ATOM_Al,     /* Aluminum */
+    SMILES_ATOM_Hg,     /* Mercury */
+    SMILES_ATOM_Sn,     /* Tin */
     SMILES_ATOM_UNKNOWN
 } SmilesAtomType;
 
@@ -1059,6 +1063,10 @@ static const int MAX_VALENCE[] = {
     [SMILES_ATOM_As] = 5,  /* Arsenic - similar to phosphorus */
     [SMILES_ATOM_Se] = 6,  /* Selenium - similar to sulfur */
     [SMILES_ATOM_B] = 3,   /* Boron - trivalent */
+    [SMILES_ATOM_Zn] = 2,  /* Zinc - typically divalent */
+    [SMILES_ATOM_Al] = 3,  /* Aluminum - trivalent */
+    [SMILES_ATOM_Hg] = 2,  /* Mercury - typically divalent */
+    [SMILES_ATOM_Sn] = 4,  /* Tin - tetravalent */
     [SMILES_ATOM_UNKNOWN] = 255 /* No check for unknown */
 };
 
@@ -1078,6 +1086,10 @@ static const int MAX_VALENCE_AROMATIC[] = {
     [SMILES_ATOM_As] = 5,   /* Arsenic: similar to P */
     [SMILES_ATOM_Se] = 6,   /* Selenium: similar to S */
     [SMILES_ATOM_B] = 3,    /* Boron: can participate in aromatic systems */
+    [SMILES_ATOM_Zn] = 2,   /* Zinc: typically doesn't participate in aromaticity */
+    [SMILES_ATOM_Al] = 3,   /* Aluminum: doesn't participate in aromaticity */
+    [SMILES_ATOM_Hg] = 2,   /* Mercury: doesn't participate in aromaticity */
+    [SMILES_ATOM_Sn] = 4,   /* Tin: doesn't participate in aromaticity */
     [SMILES_ATOM_UNKNOWN] = 255
 };
 
@@ -1186,6 +1198,10 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         else if (strcmp(atom_chars, "As") == 0) *out_type = SMILES_ATOM_As;
         else if (strcmp(atom_chars, "Se") == 0) *out_type = SMILES_ATOM_Se;
         else if (strcmp(atom_chars, "B") == 0) *out_type = SMILES_ATOM_B;
+        else if (strcmp(atom_chars, "Zn") == 0) *out_type = SMILES_ATOM_Zn;
+        else if (strcmp(atom_chars, "Al") == 0) *out_type = SMILES_ATOM_Al;
+        else if (strcmp(atom_chars, "Hg") == 0) *out_type = SMILES_ATOM_Hg;
+        else if (strcmp(atom_chars, "Sn") == 0) *out_type = SMILES_ATOM_Sn;
         else if (strcmp(atom_chars, "H") == 0) *out_type = SMILES_ATOM_UNKNOWN;
         else return false;
     } else {

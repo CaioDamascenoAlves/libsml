@@ -1123,12 +1123,13 @@ static int add_atom(ParserState* state, SmilesAtomType type, bool is_aromatic) {
 }
 
 // Helper function to parse content within brackets like [NH4+]
-static bool parse_bracket_atom_content(const char* content, size_t length, SmilesAtomType* out_type, int* out_charge, int* out_h_count, SmilesStereo* out_stereo, uint8_t* out_isotope) {
+static bool parse_bracket_atom_content(const char* content, size_t length, SmilesAtomType* out_type, int* out_charge, int* out_h_count, SmilesStereo* out_stereo, uint8_t* out_isotope, bool* out_is_aromatic) {
     *out_type = SMILES_ATOM_UNKNOWN;
     *out_charge = 0;
     *out_h_count = 0;
     *out_stereo = SMILES_STEREO_NONE;
     *out_isotope = 0;  /* 0 = no isotope (natural abundance) */
+    *out_is_aromatic = false;  /* Default: not aromatic */
 
     const char* ptr = content;
     const char* end = content + length;
@@ -1143,17 +1144,23 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         *out_isotope = (uint8_t)isotope_num;
     }
 
-    // 2. Parse atomic symbol (e.g., N in NH4+, C in [13C])
-    if (ptr < end && isupper(*ptr)) {
+    // 2. Parse atomic symbol (e.g., N in NH4+, C in [13C], n in [nH])
+    if (ptr < end && (isupper(*ptr) || islower(*ptr))) {
         char atom_chars[3] = {0};
-        atom_chars[0] = *ptr;
+        bool first_is_lower = islower(*ptr);
+        if (first_is_lower) {
+            *out_is_aromatic = true;  /* Lowercase = aromatic */
+            atom_chars[0] = toupper(*ptr);  /* Convert to uppercase for matching */
+        } else {
+            atom_chars[0] = *ptr;
+        }
         ptr++;
 
-        if (ptr < end && islower(*ptr)) {
+        if (ptr < end && islower(*ptr) && !first_is_lower) {
             atom_chars[1] = *ptr;
             ptr++;
         }
-        
+
         if (strcmp(atom_chars, "N") == 0) *out_type = SMILES_ATOM_N;
         else if (strcmp(atom_chars, "C") == 0) *out_type = SMILES_ATOM_C;
         else if (strcmp(atom_chars, "O") == 0) *out_type = SMILES_ATOM_O;
@@ -1370,11 +1377,12 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
 
             SmilesStereo stereo = SMILES_STEREO_NONE;
             uint8_t isotope = 0;
-            if (!parse_bracket_atom_content(bracket_content, bracket_length, &atom_type, &charge, &h_count, &stereo, &isotope)) {
+            bool is_aromatic = false;
+            if (!parse_bracket_atom_content(bracket_content, bracket_length, &atom_type, &charge, &h_count, &stereo, &isotope, &is_aromatic)) {
                 error = true;
                 break;
             }
-            atom_idx = add_atom(&state, atom_type, false);  /* Bracketed atoms not aromatic */
+            atom_idx = add_atom(&state, atom_type, is_aromatic);  /* Use detected aromaticity */
             state.atoms[atom_idx].charge = charge;
             state.atoms[atom_idx].hydrogen_count = h_count;
             state.atoms[atom_idx].isotope = isotope;
@@ -1621,11 +1629,12 @@ SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) 
             size_t bracket_length = token.length - 2;
             SmilesStereo stereo = SMILES_STEREO_NONE;
             uint8_t isotope = 0;
-            if (!parse_bracket_atom_content(bracket_content, bracket_length, &atom_type, &charge, &h_count, &stereo, &isotope)) {
+            bool is_aromatic = false;
+            if (!parse_bracket_atom_content(bracket_content, bracket_length, &atom_type, &charge, &h_count, &stereo, &isotope, &is_aromatic)) {
                 error = true;
                 break;
             }
-            atom_idx = add_atom(&state, atom_type, false);  /* Bracketed atoms not aromatic */
+            atom_idx = add_atom(&state, atom_type, is_aromatic);  /* Use detected aromaticity */
             state.atoms[atom_idx].charge = charge;
             state.atoms[atom_idx].hydrogen_count = h_count;
             state.atoms[atom_idx].isotope = isotope;

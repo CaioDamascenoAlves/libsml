@@ -26,7 +26,7 @@ typedef struct {
 } FailureCase;
 
 int main() {
-    FILE* f = fopen("benchmarks/datasets/tox21_smiles.csv", "r");
+    FILE* f = fopen("../datasets/tox21_smiles.csv", "r");
     if (!f) {
         fprintf(stderr, "Error: Cannot open Tox21 dataset\n");
         return 1;

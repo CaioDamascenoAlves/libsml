@@ -142,6 +142,33 @@ typedef enum {
     SMILES_ATOM_Al,     /* Aluminum */
     SMILES_ATOM_Hg,     /* Mercury */
     SMILES_ATOM_Sn,     /* Tin */
+    SMILES_ATOM_Cr,     /* Chromium */
+    SMILES_ATOM_Au,     /* Gold */
+    SMILES_ATOM_Fe,     /* Iron */
+    SMILES_ATOM_Co,     /* Cobalt */
+    SMILES_ATOM_Ni,     /* Nickel */
+    SMILES_ATOM_Sb,     /* Antimony */
+    SMILES_ATOM_In,     /* Indium */
+    SMILES_ATOM_Cd,     /* Cadmium */
+    SMILES_ATOM_Ti,     /* Titanium */
+    SMILES_ATOM_Pt,     /* Platinum */
+    SMILES_ATOM_Cu,     /* Copper */
+    SMILES_ATOM_Zr,     /* Zirconium */
+    SMILES_ATOM_Ba,     /* Barium */
+    SMILES_ATOM_Ca,     /* Calcium */
+    SMILES_ATOM_Na,     /* Sodium */
+    SMILES_ATOM_Bi,     /* Bismuth */
+    SMILES_ATOM_V,      /* Vanadium */
+    SMILES_ATOM_Nd,     /* Neodymium */
+    SMILES_ATOM_Pd,     /* Palladium */
+    SMILES_ATOM_Yb,     /* Ytterbium */
+    SMILES_ATOM_Dy,     /* Dysprosium */
+    SMILES_ATOM_Pb,     /* Lead */
+    SMILES_ATOM_Mn,     /* Manganese */
+    SMILES_ATOM_Tl,     /* Thallium */
+    SMILES_ATOM_Mo,     /* Molybdenum */
+    SMILES_ATOM_Be,     /* Beryllium */
+    SMILES_ATOM_Ge,     /* Germanium */
     SMILES_ATOM_UNKNOWN
 } SmilesAtomType;
 
@@ -1067,6 +1094,33 @@ static const int MAX_VALENCE[] = {
     [SMILES_ATOM_Al] = 3,  /* Aluminum - trivalent */
     [SMILES_ATOM_Hg] = 2,  /* Mercury - typically divalent */
     [SMILES_ATOM_Sn] = 4,  /* Tin - tetravalent */
+    [SMILES_ATOM_Cr] = 6,  /* Chromium - hexavalent (max state) */
+    [SMILES_ATOM_Au] = 3,  /* Gold - trivalent (max common state) */
+    [SMILES_ATOM_Fe] = 3,  /* Iron - trivalent (max common state) */
+    [SMILES_ATOM_Co] = 3,  /* Cobalt - trivalent (max common state) */
+    [SMILES_ATOM_Ni] = 2,  /* Nickel - divalent (most common) */
+    [SMILES_ATOM_Sb] = 5,  /* Antimony - pentavalent (max state) */
+    [SMILES_ATOM_In] = 3,  /* Indium - trivalent */
+    [SMILES_ATOM_Cd] = 2,  /* Cadmium - divalent */
+    [SMILES_ATOM_Ti] = 4,  /* Titanium - tetravalent */
+    [SMILES_ATOM_Pt] = 4,  /* Platinum - tetravalent (max common) */
+    [SMILES_ATOM_Cu] = 2,  /* Copper - divalent (most common) */
+    [SMILES_ATOM_Zr] = 4,  /* Zirconium - tetravalent */
+    [SMILES_ATOM_Ba] = 2,  /* Barium - divalent (alkaline earth) */
+    [SMILES_ATOM_Ca] = 2,  /* Calcium - divalent (alkaline earth) */
+    [SMILES_ATOM_Na] = 1,  /* Sodium - monovalent (alkali metal) */
+    [SMILES_ATOM_Bi] = 3,  /* Bismuth - trivalent */
+    [SMILES_ATOM_V] = 5,   /* Vanadium - pentavalent (max state) */
+    [SMILES_ATOM_Nd] = 3,  /* Neodymium - trivalent (lanthanide) */
+    [SMILES_ATOM_Pd] = 4,  /* Palladium - tetravalent (max common) */
+    [SMILES_ATOM_Yb] = 3,  /* Ytterbium - trivalent (lanthanide) */
+    [SMILES_ATOM_Dy] = 3,  /* Dysprosium - trivalent (lanthanide) */
+    [SMILES_ATOM_Pb] = 4,  /* Lead - tetravalent */
+    [SMILES_ATOM_Mn] = 7,  /* Manganese - heptavalent (max state) */
+    [SMILES_ATOM_Tl] = 3,  /* Thallium - trivalent */
+    [SMILES_ATOM_Mo] = 6,  /* Molybdenum - hexavalent */
+    [SMILES_ATOM_Be] = 2,  /* Beryllium - divalent */
+    [SMILES_ATOM_Ge] = 4,  /* Germanium - tetravalent */
     [SMILES_ATOM_UNKNOWN] = 255 /* No check for unknown */
 };
 
@@ -1090,6 +1144,33 @@ static const int MAX_VALENCE_AROMATIC[] = {
     [SMILES_ATOM_Al] = 3,   /* Aluminum: doesn't participate in aromaticity */
     [SMILES_ATOM_Hg] = 2,   /* Mercury: doesn't participate in aromaticity */
     [SMILES_ATOM_Sn] = 4,   /* Tin: doesn't participate in aromaticity */
+    [SMILES_ATOM_Cr] = 6,   /* Chromium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Au] = 3,   /* Gold: doesn't participate in aromaticity */
+    [SMILES_ATOM_Fe] = 3,   /* Iron: doesn't participate in aromaticity */
+    [SMILES_ATOM_Co] = 3,   /* Cobalt: doesn't participate in aromaticity */
+    [SMILES_ATOM_Ni] = 2,   /* Nickel: doesn't participate in aromaticity */
+    [SMILES_ATOM_Sb] = 5,   /* Antimony: doesn't participate in aromaticity */
+    [SMILES_ATOM_In] = 3,   /* Indium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Cd] = 2,   /* Cadmium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Ti] = 4,   /* Titanium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Pt] = 4,   /* Platinum: doesn't participate in aromaticity */
+    [SMILES_ATOM_Cu] = 2,   /* Copper: doesn't participate in aromaticity */
+    [SMILES_ATOM_Zr] = 4,   /* Zirconium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Ba] = 2,   /* Barium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Ca] = 2,   /* Calcium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Na] = 1,   /* Sodium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Bi] = 3,   /* Bismuth: doesn't participate in aromaticity */
+    [SMILES_ATOM_V] = 5,    /* Vanadium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Nd] = 3,   /* Neodymium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Pd] = 4,   /* Palladium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Yb] = 3,   /* Ytterbium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Dy] = 3,   /* Dysprosium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Pb] = 4,   /* Lead: doesn't participate in aromaticity */
+    [SMILES_ATOM_Mn] = 7,   /* Manganese: doesn't participate in aromaticity */
+    [SMILES_ATOM_Tl] = 3,   /* Thallium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Mo] = 6,   /* Molybdenum: doesn't participate in aromaticity */
+    [SMILES_ATOM_Be] = 2,   /* Beryllium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Ge] = 4,   /* Germanium: doesn't participate in aromaticity */
     [SMILES_ATOM_UNKNOWN] = 255
 };
 
@@ -1202,6 +1283,33 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         else if (strcmp(atom_chars, "Al") == 0) *out_type = SMILES_ATOM_Al;
         else if (strcmp(atom_chars, "Hg") == 0) *out_type = SMILES_ATOM_Hg;
         else if (strcmp(atom_chars, "Sn") == 0) *out_type = SMILES_ATOM_Sn;
+        else if (strcmp(atom_chars, "Cr") == 0) *out_type = SMILES_ATOM_Cr;
+        else if (strcmp(atom_chars, "Au") == 0) *out_type = SMILES_ATOM_Au;
+        else if (strcmp(atom_chars, "Fe") == 0) *out_type = SMILES_ATOM_Fe;
+        else if (strcmp(atom_chars, "Co") == 0) *out_type = SMILES_ATOM_Co;
+        else if (strcmp(atom_chars, "Ni") == 0) *out_type = SMILES_ATOM_Ni;
+        else if (strcmp(atom_chars, "Sb") == 0) *out_type = SMILES_ATOM_Sb;
+        else if (strcmp(atom_chars, "In") == 0) *out_type = SMILES_ATOM_In;
+        else if (strcmp(atom_chars, "Cd") == 0) *out_type = SMILES_ATOM_Cd;
+        else if (strcmp(atom_chars, "Ti") == 0) *out_type = SMILES_ATOM_Ti;
+        else if (strcmp(atom_chars, "Pt") == 0) *out_type = SMILES_ATOM_Pt;
+        else if (strcmp(atom_chars, "Cu") == 0) *out_type = SMILES_ATOM_Cu;
+        else if (strcmp(atom_chars, "Zr") == 0) *out_type = SMILES_ATOM_Zr;
+        else if (strcmp(atom_chars, "Ba") == 0) *out_type = SMILES_ATOM_Ba;
+        else if (strcmp(atom_chars, "Ca") == 0) *out_type = SMILES_ATOM_Ca;
+        else if (strcmp(atom_chars, "Na") == 0) *out_type = SMILES_ATOM_Na;
+        else if (strcmp(atom_chars, "Bi") == 0) *out_type = SMILES_ATOM_Bi;
+        else if (strcmp(atom_chars, "V") == 0) *out_type = SMILES_ATOM_V;
+        else if (strcmp(atom_chars, "Nd") == 0) *out_type = SMILES_ATOM_Nd;
+        else if (strcmp(atom_chars, "Pd") == 0) *out_type = SMILES_ATOM_Pd;
+        else if (strcmp(atom_chars, "Yb") == 0) *out_type = SMILES_ATOM_Yb;
+        else if (strcmp(atom_chars, "Dy") == 0) *out_type = SMILES_ATOM_Dy;
+        else if (strcmp(atom_chars, "Pb") == 0) *out_type = SMILES_ATOM_Pb;
+        else if (strcmp(atom_chars, "Mn") == 0) *out_type = SMILES_ATOM_Mn;
+        else if (strcmp(atom_chars, "Tl") == 0) *out_type = SMILES_ATOM_Tl;
+        else if (strcmp(atom_chars, "Mo") == 0) *out_type = SMILES_ATOM_Mo;
+        else if (strcmp(atom_chars, "Be") == 0) *out_type = SMILES_ATOM_Be;
+        else if (strcmp(atom_chars, "Ge") == 0) *out_type = SMILES_ATOM_Ge;
         else if (strcmp(atom_chars, "H") == 0) *out_type = SMILES_ATOM_UNKNOWN;
         else return false;
     } else {

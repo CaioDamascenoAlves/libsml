@@ -11,7 +11,6 @@
  * Dataset: Tox21 SMILES (7,831 molecules)
  */
 
-#define _POSIX_C_SOURCE 199309L
 #define SMILES_IMPLEMENTATION
 #include <stdio.h>
 #include <stdlib.h>

@@ -134,6 +134,10 @@ typedef enum {
     SMILES_ATOM_Cl,     /* Chlorine */
     SMILES_ATOM_Br,     /* Bromine */
     SMILES_ATOM_I,      /* Iodine */
+    SMILES_ATOM_Si,     /* Silicon */
+    SMILES_ATOM_As,     /* Arsenic */
+    SMILES_ATOM_Se,     /* Selenium */
+    SMILES_ATOM_B,      /* Boron */
     SMILES_ATOM_UNKNOWN
 } SmilesAtomType;
 
@@ -1030,7 +1034,7 @@ typedef struct {
 /* Lookup table for atom type conversion (optimization) */
 static const SmilesAtomType ATOM_LOOKUP[256] = {
     [0 ... 255] = SMILES_ATOM_UNKNOWN,
-    ['B'] = SMILES_ATOM_UNKNOWN, ['b'] = SMILES_ATOM_UNKNOWN,  /* Boron - not yet implemented */
+    ['B'] = SMILES_ATOM_B, ['b'] = SMILES_ATOM_B,  /* Boron */
     ['C'] = SMILES_ATOM_C, ['c'] = SMILES_ATOM_C,
     ['F'] = SMILES_ATOM_F,  /* Fluorine */
     ['I'] = SMILES_ATOM_I,  /* Iodine */
@@ -1051,6 +1055,10 @@ static const int MAX_VALENCE[] = {
     [SMILES_ATOM_Cl] = 1,  /* Chlorine - monovalent */
     [SMILES_ATOM_Br] = 1,  /* Bromine - monovalent */
     [SMILES_ATOM_I] = 1,   /* Iodine - monovalent */
+    [SMILES_ATOM_Si] = 4,  /* Silicon - tetravalent like carbon */
+    [SMILES_ATOM_As] = 5,  /* Arsenic - similar to phosphorus */
+    [SMILES_ATOM_Se] = 6,  /* Selenium - similar to sulfur */
+    [SMILES_ATOM_B] = 3,   /* Boron - trivalent */
     [SMILES_ATOM_UNKNOWN] = 255 /* No check for unknown */
 };
 
@@ -1066,6 +1074,10 @@ static const int MAX_VALENCE_AROMATIC[] = {
     [SMILES_ATOM_Cl] = 1,   /* Chlorine: monovalent (doesn't participate in aromaticity) */
     [SMILES_ATOM_Br] = 1,   /* Bromine: monovalent (doesn't participate in aromaticity) */
     [SMILES_ATOM_I] = 1,    /* Iodine: monovalent (doesn't participate in aromaticity) */
+    [SMILES_ATOM_Si] = 4,   /* Silicon: doesn't typically participate in aromaticity */
+    [SMILES_ATOM_As] = 5,   /* Arsenic: similar to P */
+    [SMILES_ATOM_Se] = 6,   /* Selenium: similar to S */
+    [SMILES_ATOM_B] = 3,    /* Boron: can participate in aromatic systems */
     [SMILES_ATOM_UNKNOWN] = 255
 };
 
@@ -1170,6 +1182,10 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         else if (strcmp(atom_chars, "Cl") == 0) *out_type = SMILES_ATOM_Cl;
         else if (strcmp(atom_chars, "Br") == 0) *out_type = SMILES_ATOM_Br;
         else if (strcmp(atom_chars, "I") == 0) *out_type = SMILES_ATOM_I;
+        else if (strcmp(atom_chars, "Si") == 0) *out_type = SMILES_ATOM_Si;
+        else if (strcmp(atom_chars, "As") == 0) *out_type = SMILES_ATOM_As;
+        else if (strcmp(atom_chars, "Se") == 0) *out_type = SMILES_ATOM_Se;
+        else if (strcmp(atom_chars, "B") == 0) *out_type = SMILES_ATOM_B;
         else if (strcmp(atom_chars, "H") == 0) *out_type = SMILES_ATOM_UNKNOWN;
         else return false;
     } else {

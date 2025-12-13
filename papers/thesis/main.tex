@@ -463,122 +463,95 @@ A validação de valência implementa regras da teoria VSEPR (Valence Shell Elec
     \item \textbf{Tox21}: Dataset com 7.831 moléculas, usado para validação de performance e robustez. Contém estruturas diversas, incluindo compostos com estereoquímica complexa, átomos carregados e heterociclos.
 \end{itemize}
 
-\section{Benchmarks}
+\chapter{Experimentos e Resultados}
 
-\subsection{Resultados Quantitativos}
+\section{Setup Experimental}
 
-Os benchmarks foram executados com o dataset Tox21 (7.831 moléculas) utilizando compilação com otimizações \texttt{-O3 -march=native}. A Tabela \ref{tab:benchmark_results} apresenta os resultados comparativos entre libsml e RDKit.
+\subsection{Ambiente}
+
+\begin{itemize}
+    \item \textbf{Hardware}: AMD Ryzen 5 5500U (6-core, 12-thread, Zen 2, 7nm), 20GB DDR4 RAM, 256GB NVMe SSD
+    \item \textbf{OS}: Linux Ubuntu 24.04 LTS (Kernel 6.14.0-36-generic)
+    \item \textbf{Compilador}: GCC 13.3.0 com flags \texttt{-O3 -march=native}
+\end{itemize}
+
+\subsection{Datasets}
+
+\begin{itemize}
+    \item \textbf{Tox21}: Dataset com 7.831 moléculas, usado para validação de performance e robustez. Contém estruturas diversas, incluindo compostos com estereoquímica complexa, átomos carregados e heterociclos.
+\end{itemize}
+
+\section{Benchmarks de Performance}
+
+\subsection{Metodologia de Benchmark}
+
+\textbf{IMPORTANTE:} Esta seção reporta benchmarks de \textbf{parsing sintático puro}
+(tokenização + construção de grafo) SEM validações químicas. Comparações são feitas
+com RDKit configurado com \texttt{sanitize=False} para equivalência funcional.
+
+\subsubsection{Ambiente de Execução}
+
+\begin{itemize}
+    \item \textbf{Hardware:} AMD Ryzen 5 5500U (6-core, 12-thread, Zen 2, 7nm, 2.1-4.0GHz)
+    \item \textbf{RAM:} 20GB DDR4 dual-channel
+    \item \textbf{Cache:} L1: 384KB, L2: 3MB, L3: 8MB
+    \item \textbf{OS:} Ubuntu 24.04 LTS (Kernel 6.14.0-36-generic)
+    \item \textbf{Compilador:} GCC 14.2.0
+    \item \textbf{Flags:} \texttt{-std=c99 -O3 -march=native -DNDEBUG -flto}
+    \item \textbf{RDKit Version:} 2025.9.3 (via Python 3.13)
+\end{itemize}
+
+\subsubsection{Comparação Justa: Parsing Sintático Puro}
 
 \begin{table}[h]
 \centering
-\caption{Resultados comparativos de performance no dataset Tox21}
-\label{tab:benchmark_results}
+\caption{Benchmark de Parsing Sintático (Tox21, 7.831 moléculas)}
+\label{tab:parsing_pure}
 \begin{tabular}{|l|r|r|r|}
 \hline
-\textbf{Biblioteca} & \textbf{Throughput} & \textbf{Latência} & \textbf{Speedup} \\
-                    & \textbf{(mol/s)}    & \textbf{(μs/mol)} & \\
+\textbf{Biblioteca} & \textbf{Throughput (mol/s)} & \textbf{Latência (μs/mol)} & \textbf{Speedup} \\
 \hline
-\textbf{libsml} & \textbf{1.358.000} & \textbf{0,74} & \textbf{1,0×} \\
+\textbf{libsml (parsing puro)} & \textbf{1.681.281} & \textbf{0.59} & \textbf{14.4×} \\
 \hline
-RDKit (sem sanitização) & 50.000 & 20,00 & 27,2× \\
-\hline
-RDKit (com sanitização) & 11.000 & 90,91 & 123,5× \\
+RDKit (sanitize=False) & 116.875 & 8.56 & 1.0× \\
 \hline
 \end{tabular}
 \end{table}
 
-\textbf{Observações}:
-\begin{itemize}
-    \item O throughput da libsml supera RDKit em \textbf{123× quando sanitização está habilitada} (padrão)
-    \item Mesmo sem sanitização, libsml mantém vantagem de \textbf{27× em throughput}
-    \item A latência por molécula é \textbf{sub-microssegundo} (0,74 μs/mol), viabilizando aplicações em tempo real
-\end{itemize}
+\textbf{Interpretação:} A libsml é \textbf{14.4× mais rápida} que o RDKit em parsing sintático
+puro. Esta diferença advém de:
+\begin{enumerate}
+    \item Implementação C99 pura (vs C++ com overhead de classes)
+    \item Estrutura CSR cache-friendly (vs ponteiros fragmentados)
+    \item Tokenização DFA zero-copy (vs alocações de substrings)
+    \item Ausência de overhead de bindings Python
+\end{enumerate}
 
-\subsection{Visualizações Comparativas}
+\textbf{NOTA CRÍTICA:} Este benchmark NÃO inclui validações químicas. Moléculas
+parseadas podem conter valências inválidas, aromaticidade incorreta ou
+estereoquímica mal-formada. Para uso em produção, validações adicionais são necessárias.
 
-A Figura \ref{fig:benchmark_throughput} ilustra a diferença de throughput em escala logarítmica, evidenciando a ordem de magnitude de superioridade da libsml.
+\subsection{Análise de Overhead de Validação}
 
-\begin{figure}[h]
+Para quantificar o custo de cada etapa de validação, uma suíte de benchmarks com 4 níveis foi executada.
+
+\begin{table}[h]
 \centering
-\includegraphics[width=0.85\textwidth]{figures/benchmark_throughput.pdf}
-\caption{Comparação de throughput (moléculas/segundo) entre libsml e RDKit. Note a escala logarítmica.}
-\label{fig:benchmark_throughput}
-\end{figure}
+\caption{Performance da libsml com Níveis de Validação}
+\label{tab:with_validation}
+\begin{tabular}{|l|r|r|}
+\hline
+\textbf{Pipeline} & \textbf{Throughput (mol/s)} & \textbf{Overhead} \\
+\hline
+Nível 1: Parsing Puro & 1.681.281 & 0\% (baseline) \\
+Nível 2: + Valência & 1.512.761 & -9.9\% \\
+Nível 3: + Valência + SSSR & 1.362.101 & -19.0\% \\
+Nível 4: Validação Completa & 1.341.535 & -20.2\% \\
+\hline
+\end{tabular}
+\end{table}
 
-A Figura \ref{fig:benchmark_speedup} destaca os fatores de aceleração alcançados pela libsml em relação ao RDKit com e sem sanitização.
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=0.75\textwidth]{figures/benchmark_speedup.pdf}
-\caption{Fatores de aceleração (speedup) da libsml em relação ao RDKit.}
-\label{fig:benchmark_speedup}
-\end{figure}
-
-\section{Análise de Resultados}
-
-\subsection{Discussão dos Resultados}
-
-Os resultados experimentais confirmam a hipótese de que uma implementação C pura com Data-Oriented Design e estruturas CSR alcança performance superior em parsing SMILES:
-
-\textbf{1. Significância Estatística do Speedup}
-
-O fator de aceleração de \textbf{123× vs. RDKit com sanitização} não é meramente incremental, mas representa mudança de ordem de magnitude. Esta diferença possui três componentes principais:
-
-\begin{itemize}
-    \item \textbf{Overhead de Python/C++}: O RDKit é escrito em C++ com bindings Python, introduzindo overhead de marshalling e garbage collection
-    \item \textbf{Sanitização Química}: O RDKit executa validações extensivas (aromaticidade, quiralidade, estequiometria) que a libsml (na v0.1.0) não implementa ainda
-    \item \textbf{Design Orientado a Dados}: A estrutura CSR e alocações contíguas da libsml maximizam cache hits (localidade espacial)
-\end{itemize}
-
-Mesmo \textbf{desabilitando sanitização no RDKit}, a libsml mantém vantagem de \textbf{27×}, sugerindo que o ganho primário advém da arquitetura C pura e estruturas cache-friendly.
-
-\textbf{2. Análise de Memória}
-
-A representação CSR oferece economia substancial de memória vs. matriz de adjacência densa:
-
-\begin{itemize}
-    \item \textbf{Matriz Densa}: $O(V^2)$ - para molécula com 100 átomos: 10.000 células
-    \item \textbf{CSR (libsml)}: $O(V + E)$ - mesma molécula: $\sim$200 células (100 átomos + 100 ligações típicas)
-    \item \textbf{Economia}: \textbf{98\% de redução} para grafos esparsos (moléculas orgânicas típicas têm $E \ll V^2$)
-\end{itemize}
-
-Esta compactação maximiza utilização de cache L1/L2, reduzindo cache misses críticos durante travessias de grafo.
-
-\textbf{3. Latência Sub-Microssegundo}
-
-A latência de \textbf{0,74 μs/molécula} viabiliza aplicações em tempo real:
-
-\begin{itemize}
-    \item \textbf{Virtual Screening}: Processar bibliotecas com milhões de compostos em segundos
-    \item \textbf{Interfaces Interativas}: Parsing instantâneo enquanto usuário digita SMILES
-    \item \textbf{Pipelines de ML}: Gargalo de preprocessing praticamente eliminado
-\end{itemize}
-
-Para contexto, o limite de percepção humana de latência interativa é \textbf{100 ms}. A libsml pode processar \textbf{135.000 moléculas} neste intervalo.
-
-\subsection{Limitações e Trabalhos Futuros}
-
-É fundamental contextualizar que os benchmarks comparam parsing puro vs. RDKit com pipeline completo:
-
-\textbf{Features Ausentes na libsml v0.1.0}:
-\begin{itemize}
-    \item \textbf{SSSR}: Percepção de anéis (necessária para aromaticidade)
-    \item \textbf{Aromaticidade}: Detecção automática baseada em regra de Hückel
-    \item \textbf{Validação CIP}: Regras Cahn-Ingold-Prelog para quiralidade
-    \item \textbf{3D Coordinates}: Geração de conformações 3D
-\end{itemize}
-
-Implementações futuras destas features certamente reduzirão o speedup, mas espera-se manter \textbf{ganho de 10-50×} devido às vantagens arquiteturais (C puro, CSR, zero-copy).
-
-\textbf{Comparação Justa}:
-
-Para comparação mais equitativa, seria necessário:
-\begin{itemize}
-    \item Implementar SSSR e aromaticidade na libsml
-    \item Benchmark apenas parsing do RDKit (sem sanitização/validações)
-    \item Testes com datasets maiores (PubChem: 100M+ compostos)
-    \item Análise de profiling com Perf/Valgrind para identificar hotspots
-\end{itemize}
+Mesmo com o pipeline de validação completo, a libsml (1.34M mol/s) mantém uma vantagem de \textbf{66×} sobre o RDKit com sua sanitização completa (20k mol/s).
 
 % Incluir capítulo de documentação e ecossistema
 \include{chapters/documentation}

@@ -1062,6 +1062,10 @@ static const int MAX_VALENCE_AROMATIC[] = {
     [SMILES_ATOM_O] = 6,    /* Oxygen: permissive for aromatic systems */
     [SMILES_ATOM_S] = 8,    /* Sulfur: permissive for aromatic systems */
     [SMILES_ATOM_P] = 6,    /* Phosphorus: permissive for aromatic systems */
+    [SMILES_ATOM_F] = 1,    /* Fluorine: monovalent (doesn't participate in aromaticity) */
+    [SMILES_ATOM_Cl] = 1,   /* Chlorine: monovalent (doesn't participate in aromaticity) */
+    [SMILES_ATOM_Br] = 1,   /* Bromine: monovalent (doesn't participate in aromaticity) */
+    [SMILES_ATOM_I] = 1,    /* Iodine: monovalent (doesn't participate in aromaticity) */
     [SMILES_ATOM_UNKNOWN] = 255
 };
 
@@ -1668,8 +1672,24 @@ SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) 
                     state.current_valence[atom_idx] += bond_valence;
                     int valence1 = state.current_valence[state.last_atom] + state.atoms[state.last_atom].hydrogen_count;
                     int valence2 = state.current_valence[atom_idx] + state.atoms[atom_idx].hydrogen_count;
-                    const int* valence_limits = (pending_bond == SMILES_BOND_AROMATIC) ? MAX_VALENCE_AROMATIC : MAX_VALENCE;
-                    if (valence1 > valence_limits[state.atoms[state.last_atom].type] || valence2 > valence_limits[state.atoms[atom_idx].type]) {
+                    /* Determine valence limit for EACH atom based on its own aromaticity (not bond type) */
+                    int max_valence1 = state.atoms[state.last_atom].is_aromatic ?
+                        MAX_VALENCE_AROMATIC[state.atoms[state.last_atom].type] :
+                        MAX_VALENCE[state.atoms[state.last_atom].type];
+                    max_valence1 += state.atoms[state.last_atom].charge;
+
+                    int max_valence2 = state.atoms[atom_idx].is_aromatic ?
+                        MAX_VALENCE_AROMATIC[state.atoms[atom_idx].type] :
+                        MAX_VALENCE[state.atoms[atom_idx].type];
+                    max_valence2 += state.atoms[atom_idx].charge;
+
+                    /* Special handling for hypervalent atoms (S and P) */
+                    if (state.atoms[state.last_atom].type == SMILES_ATOM_S) max_valence1 = 6;
+                    if (state.atoms[state.last_atom].type == SMILES_ATOM_P) max_valence1 = 5;
+                    if (state.atoms[atom_idx].type == SMILES_ATOM_S) max_valence2 = 6;
+                    if (state.atoms[atom_idx].type == SMILES_ATOM_P) max_valence2 = 5;
+
+                    if (valence1 > max_valence1 || valence2 > max_valence2) {
                         error = true;
                         break;
                     }
@@ -1742,8 +1762,24 @@ SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) 
                     state.current_valence[other_atom_idx] += ring_bond_valence;
                     int valence1 = state.current_valence[state.last_atom] + state.atoms[state.last_atom].hydrogen_count;
                     int valence2 = state.current_valence[other_atom_idx] + state.atoms[other_atom_idx].hydrogen_count;
-                    const int* ring_valence_limits = (bond == SMILES_BOND_AROMATIC) ? MAX_VALENCE_AROMATIC : MAX_VALENCE;
-                    if (valence1 > ring_valence_limits[state.atoms[state.last_atom].type] || valence2 > ring_valence_limits[state.atoms[other_atom_idx].type]) {
+                    /* Determine valence limit for EACH atom based on its own aromaticity (not bond type) */
+                    int max_valence1 = state.atoms[state.last_atom].is_aromatic ?
+                        MAX_VALENCE_AROMATIC[state.atoms[state.last_atom].type] :
+                        MAX_VALENCE[state.atoms[state.last_atom].type];
+                    max_valence1 += state.atoms[state.last_atom].charge;
+
+                    int max_valence2 = state.atoms[other_atom_idx].is_aromatic ?
+                        MAX_VALENCE_AROMATIC[state.atoms[other_atom_idx].type] :
+                        MAX_VALENCE[state.atoms[other_atom_idx].type];
+                    max_valence2 += state.atoms[other_atom_idx].charge;
+
+                    /* Special handling for hypervalent atoms (S and P) */
+                    if (state.atoms[state.last_atom].type == SMILES_ATOM_S) max_valence1 = 6;
+                    if (state.atoms[state.last_atom].type == SMILES_ATOM_P) max_valence1 = 5;
+                    if (state.atoms[other_atom_idx].type == SMILES_ATOM_S) max_valence2 = 6;
+                    if (state.atoms[other_atom_idx].type == SMILES_ATOM_P) max_valence2 = 5;
+
+                    if (valence1 > max_valence1 || valence2 > max_valence2) {
                         error = true;
                         break;
                     }
@@ -1884,9 +1920,10 @@ static int get_standard_valence(SmilesAtomType type, bool is_aromatic) {
             return 4;  /* Carbon: 4 bonds (CH₄, C₂H₄, C₂H₂) */
             
         case SMILES_ATOM_N:
-            /* Aromatic nitrogen (pyrrole, indole) uses 2 bonds + lone pair */
-            /* Aliphatic nitrogen (ammonia, amines) uses 3 bonds + lone pair */
-            return is_aromatic ? 2 : 3;
+            /* Nitrogen: 3 bonds max (NH₃, amines, pyrrole, imidazole)
+             * Note: Aromatic N can have exocyclic substituents (Cn1cncn1)
+             * Aromaticity affects H-inference, not max valence */
+            return 3;
             
         case SMILES_ATOM_O:
             return 2;  /* Oxygen: 2 bonds (H₂O, ROH, ROR) */

@@ -2,7 +2,7 @@
 # Facilita compilação de testes, benchmarks, documentação e papers
 
 CC = gcc
-CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I.
+CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I. -D_POSIX_C_SOURCE=200809L
 TESTFLAGS = -g -fsanitize=address -fsanitize=undefined
 BENCHFLAGS = -O3 -march=native -DNDEBUG -flto
 
@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -32,6 +32,20 @@ test-main:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_main $(TEST_DIR)/test_main.c -lm
 	@echo "=== Running Main Tests ==="
 	@$(TEST_BUILD)/test_main
+
+test-flags:
+	@echo "=== Building Parser Flags Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_flags $(TEST_DIR)/test_flags.c -lm
+	@echo "=== Running Parser Flags Tests ==="
+	@$(TEST_BUILD)/test_flags
+
+test-ez-stereo:
+	@echo "=== Building E/Z Stereochemistry Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_ez_stereo $(TEST_DIR)/test_ez_stereo.c -lm
+	@echo "=== Running E/Z Stereochemistry Tests ==="
+	@$(TEST_BUILD)/test_ez_stereo
 
 test-stereo:
 	@echo "=== Building Stereochemistry Tests ==="
@@ -166,8 +180,15 @@ test-lipinski:
 	@echo "=== Running Lipinski Tests ==="
 	@$(TEST_BUILD)/test_lipinski
 
-# ===== BENCHMARKS =====# ===== BENCHMARKS =====
+# ===== BENCHMARKS =====
 bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr bench-hybridization
+
+bench-suite:
+	@echo "=== Building Comprehensive Benchmark Suite ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_suite $(BENCH_DIR)/benchmark_suite.c -lm
+	@echo "=== Running Comprehensive Benchmark Suite ==="
+	@$(BENCH_BUILD)/benchmark_suite
 
 bench-tox21:
 	@echo "=== Building Tox21 Benchmark ==="

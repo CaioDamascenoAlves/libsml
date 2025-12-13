@@ -62,6 +62,12 @@ tests/debug/debug_*
 tests/unit/test_*
 !tests/unit/*.c
 benchmarks/venv/
+*.gcov
+
+# Debug and test binaries in root directory
+/debug_*
+/test_*
+!*.c
 
 # Large datasets (>100MB)
 benchmarks/datasets/chembl/chembl_druglike.csv

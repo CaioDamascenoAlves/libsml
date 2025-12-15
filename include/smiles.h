@@ -1062,18 +1062,7 @@ typedef struct {
     int last_atom;          /* Last atom added */
 } ParserState;
 
-/* Lookup table for atom type conversion (optimization) */
-static const SmilesAtomType ATOM_LOOKUP[256] = {
-    [0 ... 255] = SMILES_ATOM_UNKNOWN,
-    ['B'] = SMILES_ATOM_B, ['b'] = SMILES_ATOM_B,  /* Boron */
-    ['C'] = SMILES_ATOM_C, ['c'] = SMILES_ATOM_C,
-    ['F'] = SMILES_ATOM_F,  /* Fluorine */
-    ['I'] = SMILES_ATOM_I,  /* Iodine */
-    ['N'] = SMILES_ATOM_N, ['n'] = SMILES_ATOM_N,
-    ['O'] = SMILES_ATOM_O, ['o'] = SMILES_ATOM_O,
-    ['P'] = SMILES_ATOM_P, ['p'] = SMILES_ATOM_P,
-    ['S'] = SMILES_ATOM_S, ['s'] = SMILES_ATOM_S
-};
+
 
 /* Lookup table for maximum valence (simplified) */
 static const int MAX_VALENCE[] = {
@@ -1186,7 +1175,19 @@ static const unsigned char IS_ORGANIC[256] = {
 };
 
 static inline SmilesAtomType char_to_atom(char c) {
-    return ATOM_LOOKUP[(unsigned char)c];
+    switch (c) {
+        case 'B': case 'b': return SMILES_ATOM_B;
+        case 'C': case 'c': return SMILES_ATOM_C;
+        case 'N': case 'n': return SMILES_ATOM_N;
+        case 'O': case 'o': return SMILES_ATOM_O;
+        case 'P': case 'p': return SMILES_ATOM_P;
+        case 'S': case 's': return SMILES_ATOM_S;
+        case 'F': return SMILES_ATOM_F;
+        case 'I': return SMILES_ATOM_I;
+        /* Other one-letter organic atoms should be added here if they exist */
+        /* Note: 'Cl' and 'Br' are handled as two-character atoms elsewhere */
+        default: return SMILES_ATOM_UNKNOWN;
+    }
 }
 
 static inline bool is_organic_atom(char c) {
@@ -1576,8 +1577,6 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                 state.current_valence[atom_idx] += bond_valence;
 
                 // Only validate EXPLICIT bonds (implicit H inferred later)
-                int valence1 = state.current_valence[state.last_atom];
-                int valence2 = state.current_valence[atom_idx];
 
                 /* TEMPORARY: Disable inline validation - validate post-parse instead
                 const int* valence_limits = (pending_bond == SMILES_BOND_AROMATIC) ?
@@ -1664,8 +1663,6 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
                 state.current_valence[other_atom_idx] += ring_bond_valence;
 
                 // Only validate EXPLICIT bonds (implicit H inferred later)
-                int valence1 = state.current_valence[state.last_atom];
-                int valence2 = state.current_valence[other_atom_idx];
 
                 /* TEMPORARY: Disable inline validation - validate post-parse instead
                 const int* ring_valence_limits = (bond == SMILES_BOND_AROMATIC) ?
@@ -1824,8 +1821,6 @@ SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) 
 
                     /* Only validate inline for bracketed atoms with explicit H
                      * For organic atoms (C, N, O without brackets), H is inferred later */
-                    int valence1 = state.current_valence[state.last_atom] + state.atoms[state.last_atom].hydrogen_count;
-                    int valence2 = state.current_valence[atom_idx] + state.atoms[atom_idx].hydrogen_count;
 
                     /* Determine valence limit for EACH atom based on its own aromaticity (not bond type) */
                     int max_valence1 = state.atoms[state.last_atom].is_aromatic ?
@@ -1927,8 +1922,6 @@ SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) 
                     }
                     state.current_valence[state.last_atom] += ring_bond_valence;
                     state.current_valence[other_atom_idx] += ring_bond_valence;
-                    int valence1 = state.current_valence[state.last_atom] + state.atoms[state.last_atom].hydrogen_count;
-                    int valence2 = state.current_valence[other_atom_idx] + state.atoms[other_atom_idx].hydrogen_count;
                     /* Determine valence limit for EACH atom based on its own aromaticity (not bond type) */
                     int max_valence1 = state.atoms[state.last_atom].is_aromatic ?
                         MAX_VALENCE_AROMATIC[state.atoms[state.last_atom].type] :
@@ -2092,7 +2085,7 @@ void smiles_print_graph(const SmilesGraph* graph) {
  * @see VSEPR Theory: https://en.wikipedia.org/wiki/VSEPR_theory
  * @see Hypervalency: https://en.wikipedia.org/wiki/Hypervalent_molecule
  */
-static int get_standard_valence(SmilesAtomType type, bool is_aromatic) {
+static int get_standard_valence(SmilesAtomType type) {
     switch (type) {
         case SMILES_ATOM_C:
             return 4;  /* Carbon: 4 bonds (CH₄, C₂H₄, C₂H₂) */
@@ -2171,6 +2164,8 @@ static int calculate_atom_valence(const SmilesGraph* graph, int atom_idx) {
         
         switch (bond) {
             case SMILES_BOND_SINGLE:
+            case SMILES_BOND_UP:
+            case SMILES_BOND_DOWN:
                 valence += 1;  /* σ-bond: C-C, C-N, C-O */
                 break;
                 
@@ -2189,6 +2184,10 @@ static int calculate_atom_valence(const SmilesGraph* graph, int atom_idx) {
                  * This allows aromatic carbons with 3 bonds (2 aromatic + 1 H)
                  * to pass validation (benzene: c1ccccc1) */
                 valence += 1;  /* Count as simple bond for validation */
+                break;
+            
+            case SMILES_BOND_UNDEFINED:
+                /* Undefined bond has no valence contribution */
                 break;
         }
     }
@@ -2232,11 +2231,11 @@ static int calculate_atom_valence(const SmilesGraph* graph, int atom_idx) {
  *          - N(C)(C)(C)(C): N with 4 bonds but no charge ✗
  *          - O(C)(C)(C): O with 3 bonds ✗
  */
-static bool validate_atom_valence(const SmilesGraph* graph, int atom_idx, bool is_aromatic) {
+static bool validate_atom_valence(const SmilesGraph* graph, int atom_idx) {
     const SmilesAtom* atom = &graph->atoms[atom_idx];
     
     /* Get standard (uncharged) valence for this atom type */
-    int standard_valence = get_standard_valence(atom->type, is_aromatic);
+    int standard_valence = get_standard_valence(atom->type);
     if (standard_valence == 0) {
         /* Unknown atom type - skip validation (permissive approach) */
         return true;
@@ -2307,10 +2306,7 @@ bool smiles_validate_valence(const SmilesGraph* graph) {
     
     /* Validate each atom independently */
     for (int i = 0; i < graph->num_atoms; i++) {
-        /* Use aromaticity flag set during parsing (lowercase atoms like 'c', 'n') */
-        bool is_aromatic = (graph->atoms[i].is_aromatic == SMILES_AROMATIC_TRUE);
-
-        if (!validate_atom_valence(graph, i, is_aromatic)) {
+        if (!validate_atom_valence(graph, i)) {
             /* Atom i has invalid valence - molecule is chemically impossible */
             return false;
         }
@@ -2333,78 +2329,11 @@ bool smiles_validate_valence(const SmilesGraph* graph) {
  */
 /* ===== RING PERCEPTION (SSSR) ===== */
 
-/**
- * @brief Helper: Create sorted copy of integer array
- * @note Used for ring comparison (order-independent)
- */
-static int* sorted_copy(const int* arr, int size) {
-    int* sorted = (int*)malloc(size * sizeof(int));
-    if (!sorted) return NULL;
-    
-    memcpy(sorted, arr, size * sizeof(int));
-    
-    /* Bubble sort (simple, small arrays) */
-    for (int i = 0; i < size - 1; i++) {
-        for (int j = 0; j < size - i - 1; j++) {
-            if (sorted[j] > sorted[j+1]) {
-                int temp = sorted[j];
-                sorted[j] = sorted[j+1];
-                sorted[j+1] = temp;
-            }
-        }
-    }
-    
-    return sorted;
-}
 
-/**
- * @brief Helper: Check if two rings are identical (order-independent)
- * @note Two rings are identical if they contain the same atoms
- * @param ring1 First ring atom indices
- * @param size1 Size of first ring
- * @param ring2 Second ring atom indices
- * @param size2 Size of second ring
- * @return true if rings are identical
- */
-static bool are_rings_identical(const int* ring1, int size1, const int* ring2, int size2) {
-    if (size1 != size2) return false;
-    
-    /* Sort both rings */
-    int* sorted1 = sorted_copy(ring1, size1);
-    int* sorted2 = sorted_copy(ring2, size2);
-    
-    if (!sorted1 || !sorted2) {
-        free(sorted1);
-        free(sorted2);
-        return false;
-    }
-    
-    /* Compare */
-    bool identical = (memcmp(sorted1, sorted2, size1 * sizeof(int)) == 0);
-    
-    free(sorted1);
-    free(sorted2);
-    return identical;
-}
 
-/**
- * @brief Helper: Check if ring already exists in list
- * @param temp_ring_atoms Array of existing rings
- * @param temp_ring_sizes Array of existing ring sizes
- * @param num_existing Number of existing rings
- * @param new_ring New ring to check
- * @param new_size Size of new ring
- * @return true if ring already exists (duplicate)
- */
-static bool ring_already_exists(int** temp_ring_atoms, int* temp_ring_sizes, 
-                                int num_existing, int* new_ring, int new_size) {
-    for (int i = 0; i < num_existing; i++) {
-        if (are_rings_identical(temp_ring_atoms[i], temp_ring_sizes[i], new_ring, new_size)) {
-            return true;
-        }
-    }
-    return false;
-}
+
+
+
 
 /* ===== SSSR (Ring Perception) - DFS Helper ===== */
 
@@ -2710,10 +2639,7 @@ static int count_pi_electrons_in_ring(const SmilesAtom* atom, int ring_size) {
     }
 }
 
-/* Legacy function for compatibility - uses ring_size=6 as default */
-static int count_pi_electrons(const SmilesAtom* atom) {
-    return count_pi_electrons_in_ring(atom, 6);
-}
+
 
 /**
  * @brief Check if ring is aromatic using Hückel's 4n+2 rule
@@ -3296,31 +3222,7 @@ static inline bool bonds_compatible(SmilesBondType query_bond_type, SmilesBondTy
     return query_bond_type == target_bond_type;
 }
 
-/**
- * @brief Compute degree sequence for A* heuristic filtering
- * 
- * Degree sequence is a fast filter for subgraph isomorphism:
- * If query has atoms with degrees not present in target, no match is possible.
- * 
- * @param graph Molecular graph
- * @param degrees Output array for degree counts [degree] = count
- * 
- * @complexity O(V)
- * 
- * @references
- * - Cordella et al. (2004) - VF2 algorithm with degree filtering
- * - Ullmann (1976) - Subgraph isomorphism pruning techniques
- */
-static void compute_degree_sequence(const SmilesGraph* graph, int* degrees) {
-    memset(degrees, 0, 10 * sizeof(int));  /* Support degrees 0-9 */
-    
-    for (int i = 0; i < graph->num_atoms; i++) {
-        int degree = graph->row_ptr[i + 1] - graph->row_ptr[i];
-        if (degree < 10) {
-            degrees[degree]++;
-        }
-    }
-}
+
 
 /**
  * @brief Fast degree sequence filter for subgraph isomorphism
@@ -5082,6 +4984,9 @@ SmilesHybridization smiles_atom_hybridization(
         switch (bond) {
             case SMILES_BOND_SINGLE:
             case SMILES_BOND_AROMATIC:
+            case SMILES_BOND_UP:
+            case SMILES_BOND_DOWN:
+            case SMILES_BOND_UNDEFINED:
                 /* No π bonds */
                 break;
             case SMILES_BOND_DOUBLE:
@@ -5168,7 +5073,6 @@ bool smiles_assign_cip_chirality(SmilesGraph* graph) {
         /* Get neighbors */
         int start = graph->row_ptr[i];
         int end = graph->row_ptr[i + 1];
-        int num_explicit = end - start;
         int num_implicit_h = graph->atoms[i].hydrogen_count;
         
         /* Build list of (neighbor_index, atomic_number) pairs */
@@ -5462,7 +5366,7 @@ float smiles_calculate_tpsa(const SmilesGraph* graph) {
             } else if (implicit_h == 1 && double_bonds == 0) {
                 /* -NH- (secondary amine): 12.03 Ų */
                 tpsa += 12.03f;
-            } else if (double_bonds >= 1 || atom->is_aromatic == SMILES_AROMATIC) {
+            } else if (double_bonds >= 1 || atom->is_aromatic == SMILES_AROMATIC_TRUE) {
                 /* =N- or aromatic N: 12.89 Ų */
                 tpsa += 12.89f;
             } else if (degree == 3 && implicit_h == 0) {

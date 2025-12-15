@@ -2107,6 +2107,9 @@ static int get_standard_valence(SmilesAtomType type) {
             return 3;  /* Phosphorus: typically 3 bonds (PH₃, PR₃) */
                        /* Note: Can expand to 5 (PCl₅, PF₅) */
 
+        case SMILES_ATOM_B:
+            return 3;  /* Boron: typically 3 bonds (BH₃, B(CH3)₃) */
+
         case SMILES_ATOM_F:
             return 1;  /* Fluorine: always 1 bond (HF, RF) - most electronegative */
 

@@ -24,7 +24,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo test-boron
 
 test-main:
 	@echo "=== Building Main Tests ==="
@@ -32,6 +32,13 @@ test-main:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_main $(TEST_DIR)/test_main.c -lm
 	@echo "=== Running Main Tests ==="
 	@$(TEST_BUILD)/test_main
+
+test-boron:
+	@echo "=== Building Boron Support Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_boron $(TEST_DIR)/test_boron.c -lm
+	@echo "=== Running Boron Support Tests ==="
+	@$(TEST_BUILD)/test_boron
 
 test-flags:
 	@echo "=== Building Parser Flags Tests ==="

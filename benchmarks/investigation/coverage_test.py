@@ -14,6 +14,8 @@ from pathlib import Path
 import pandas as pd
 from rdkit import Chem
 from rdkit import RDLogger
+import os
+import multiprocessing
 
 # Suppress RDKit's verbose error messages
 RDLogger.DisableLog('rdApp.*')
@@ -54,17 +56,26 @@ def compile_libsml_binary():
         print(e.stderr)
         return False
 
+def check_smiles_rdkit(smiles):
+    """Helper function for multiprocessing: checks a single SMILES string."""
+    return Chem.MolFromSmiles(smiles) is not None
+
+import os
+
 def get_rdkit_coverage(smiles_list):
-    """Calculates parsing coverage for RDKit."""
+    """Calculates parsing coverage for RDKit using multiprocessing."""
     print("─" * 80)
-    print("Calculating RDKit coverage...")
+    print("Calculating RDKit coverage (in parallel)...")
     start_time = time.time()
     
-    success_count = 0
-    for smiles in smiles_list:
-        mol = Chem.MolFromSmiles(smiles)
-        if mol is not None:
-            success_count += 1
+    # Use 2 fewer cores than available, with a minimum of 1
+    num_processes = max(1, os.cpu_count() - 2)
+    print(f"  (Using {num_processes} of {os.cpu_count()} available cores)")
+    
+    with multiprocessing.Pool(processes=num_processes) as pool:
+        results = pool.map(check_smiles_rdkit, smiles_list)
+    
+    success_count = sum(results)
             
     elapsed = time.time() - start_time
     total_count = len(smiles_list)

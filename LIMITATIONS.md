@@ -1,13 +1,13 @@
 # Limitações Conhecidas - libsml
 
-> Última atualização: 8 de dezembro de 2025
+> Última atualização: 13 de dezembro de 2025
 > Esta página documenta o escopo e as limitações atuais da `libsml`.
 
 ---
 
 ## Escopo Deliberadamente Restrito
 
-`libsml` não pretende substituir RDKit ou OpenBabel. Seu escopo deliberadamente restrito—**parsing puro sem validação química completa**—permite otimizações agressivas impossíveis em toolkits de propósito geral. A filosofia do projeto é "fazer uma coisa e fazê-la bem": converter SMILES em um grafo molecular o mais rápido possível.
+`libsml` não pretende substituir RDKit ou OpenBabel. Seu escopo deliberadamente restrito—**parsing de alta velocidade com foco em cobertura**—permite otimizações agressivas impossíveis em toolkits de propósito geral. A filosofia do projeto é "fazer uma coisa e fazê-la bem": converter SMILES em um grafo molecular o mais rápido possível.
 
 ---
 
@@ -15,17 +15,17 @@
 
 ### 1. Validação Química e Semântica
 
-A principal limitação da `libsml` é que ela é um parser **sintático**, não **semântico**. Isso significa que ela valida se a string SMILES está bem formada, mas não se a molécula que ela representa é quimicamente válida.
+A `libsml` evoluiu de um parser puramente sintático para um que inclui validação semântica, embora com algumas limitações.
 
 | Validação                 | Status          | Notas                                                                 |
 |---------------------------|-----------------|-----------------------------------------------------------------------|
 | **Sintaxe SMILES**          | **Suportado**     | Valida parênteses, fechamento de anéis e estrutura geral.               |
-| **Estereoquímica**          | **Ignorada**      | Tokens `@`, `@@`, `/`, `\` são parseados, mas a geometria não é validada. |
-| **Valência Química**        | **Não Suportado** | Não há verificação de valência. `C(C)(C)(C)(C)C` (carbono com 6 vizinhos) será parseado sem erro. |
-| **Aromaticidade**           | **Não Validada**  | Átomos aromáticos (minúsculos) são aceitos, mas a regra de Hückel não é verificada. |
-| **Carga e Isótopos**      | **Não Suportado** | Informações em colchetes como `[NH4+]` ou `[13C]` não são extraídas.   |
+| **Estereoquímica**          | **Parcialmente Suportado** | Tokens `@`, `@@`, `/`, `\` são parseados, mas a validação completa de geometria complexa está em desenvolvimento. |
+| **Valência Química**        | **Suportado (Básica)** | Verificação de valência implementada. Casos hipervalentes complexos ainda em melhoria. |
+| **Aromaticidade**           | **Suportado (Básica)**  | Anéis aromáticos são detectados com base na regra de Hückel para sistemas comuns. |
+| **Carga e Isótopos**      | **Suportado** | Extrai carga formal (`[NH4+]`), isótopos (`[13C]`) e contagem de hidrogênios. |
 
-**Impacto**: A velocidade da `libsml` vem do fato de pular essas validações. Para aplicações que exigem rigor químico, recomenda-se usar a `libsml` para um parsing rápido inicial e, em seguida, validar as moléculas resultantes com uma ferramenta como o RDKit.
+**Impacto**: A biblioteca agora oferece um bom equilíbrio entre velocidade e correção química. A validação pode ser ativada por flags para cenários que exigem rigor.
 
 ### 2. Algoritmos de Quimioinformática
 
@@ -33,7 +33,7 @@ A principal limitação da `libsml` é que ela é um parser **sintático**, não
 |-------------------------|-------------------|----------------------------------------------------------------|
 | **Parsing (Leitura)**     | **Suportado**       | Converte string SMILES para uma estrutura de grafo CSR.        |
 | **Canonicalização**       | **Suportado (Básica)** | Algoritmo de Morgan implementado. Garante saída consistente, mas não unicidade absoluta para todos os isômeros. |
-| **Percepção de Anéis**    | **Não Suportado**   | A biblioteca não oferece uma API para identificar ou contar anéis (SSSR). |
+| **Percepção de Anéis**    | **Suportado**   | Identifica o Menor Conjunto de Menores Anéis (SSSR). Otimizações para sistemas muito grandes estão no roadmap. |
 | **Geração de Fingerprints** | **Não Planejado**   | Fora do escopo do projeto.                                     |
 | **Manipulação 3D**      | **Não Planejado**   | Fora do escopo do projeto.                                     |
 | **Reações (SMARTS/SMIRKS)** | **Não Suportado**   | Apenas parsing de moléculas individuais é suportado.             |
@@ -41,9 +41,9 @@ A principal limitação da `libsml` é que ela é um parser **sintático**, não
 
 ## Roadmap de Limitações
 
-As prioridades para endereçar estas limitações estão documentadas no [TODO.md](TODO.md). O foco principal está em:
-1.  **Validação Semântica**: Adicionar verificação de valência e estereoquímica.
-2.  **Algoritmos Fundamentais**: Implementar percepção de anéis e aromaticidade.
+As prioridades para endereçar estas limitações estão documentadas no [ROADMAP.md](ROADMAP.md). O foco principal está em:
+1.  **Aumentar Cobertura**: Melhorar o suporte para casos químicos complexos (estereoquímica, elementos raros) para atingir >95% de cobertura no ChEMBL.
+2.  **Validação Científica**: Aumentar a acurácia dos cálculos de propriedades (LogP, TPSA) em comparação com dados experimentais.
 3.  **Ecossistema**: Criar bindings para Python para facilitar a integração.
 
 ---

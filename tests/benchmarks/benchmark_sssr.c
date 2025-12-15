@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include "include/smiles.h"
+#include "smiles.h"
 
 #define MAX_LINE_LENGTH 4096
 #define BENCHMARK_ITERATIONS 3

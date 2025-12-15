@@ -72,9 +72,21 @@ benchmarks/venv/
 # Large datasets (>100MB)
 benchmarks/datasets/chembl/chembl_druglike.csv
 benchmarks/datasets/chembl/chembl_36_chemreps.txt
+benchmarks/datasets/results/ # Ignorar resultados gerados em datasets/results
+benchmarks/datasets/results/* # Ignorar todos os arquivos dentro de datasets/results
 benchmarks/datasets/chembl/chembl_36_chemreps.txt.gz
 benchmarks/datasets/chembl/chembl_smiles_only.txt
 benchmarks/datasets/chembl/chembl_medium_100k.csv
+
+# Benchmark Results
+benchmarks/results/*.csv
+benchmarks/results/*.json
+benchmarks/results/*.txt
+benchmarks/results/*.pdf
+
+# Temporary files
+temp_runner.py
+user_message.txt
 
 # Docs
 docs/doxygen/

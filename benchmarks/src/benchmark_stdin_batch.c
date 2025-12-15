@@ -21,7 +21,7 @@ int main() {
         }
         
         // Parseia SMILES
-        SmilesGraph* graph = smiles_parse(line);
+        SmilesGraph* graph = smiles_parse_ex(line, SMILES_PARSE_FULL_VALIDATION); // Usar validação completa
         if (!graph) {
             printf("ERROR\n");
             fflush(stdout);

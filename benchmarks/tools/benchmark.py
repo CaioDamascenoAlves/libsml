@@ -3,12 +3,17 @@ import re
 import time
 import statistics
 from rdkit import Chem
+import os
+
 
 # --- Configuration ---
+script_dir = os.path.dirname(os.path.abspath(__file__))
+build_dir_path = os.path.join(script_dir, "../../build/benchmarks")
+
 LIBSML_BENCHMARKS = {
-    "tox21": "benchmarks/src/benchmark_tox21",
-    "canonicalization": "benchmarks/src/benchmark_canonicalization",
-    "stereochemistry": "benchmarks/src/benchmark_stereochemistry",
+    "tox21": os.path.realpath(os.path.join(script_dir, "../../build/benchmarks/benchmark_tox21")),
+    "canonicalization": os.path.realpath(os.path.join(script_dir, "../../build/benchmarks/benchmark_canonicalization")),
+    "stereochemistry": os.path.realpath(os.path.join(script_dir, "../../build/benchmarks/benchmark_stereochemistry")),
 }
 DATASET_PATH = "benchmarks/datasets/tox21_smiles.csv"
 NUM_REPETITIONS = 5
@@ -21,7 +26,16 @@ def run_c_benchmark(command, name):
     for i in range(NUM_REPETITIONS):
         print(f"  Repetition {i+1}/{NUM_REPETITIONS}...", end="", flush=True)
         start_time = time.perf_counter()
-        process = subprocess.run([command], capture_output=True, text=True, check=True)
+        try:
+            process = subprocess.run([command], capture_output=True, text=True, check=True, cwd=os.getcwd())
+        except subprocess.CalledProcessError as e:
+            print(f"  Error running C benchmark '{name}':")
+            print(f"  Command: {e.cmd}")
+            print(f"  Return Code: {e.returncode}")
+            print(f"  Stdout: {e.stdout}")
+            print(f"  Stderr: {e.stderr}")
+            raise
+
         end_time = time.perf_counter()
         print(f" done in {end_time - start_time:.2f}s")
         output = process.stdout
@@ -91,6 +105,9 @@ def benchmark_rdkit_with_tox21(smiles_list, sanitize):
 # --- Main Execution ---
 if __name__ == "__main__":
     print("=== Unified libsml & RDKit Benchmark Pipeline ===\n")
+    print(f"Current PATH: {os.environ.get('PATH')}")
+    print(f"PYTHONPATH: {os.environ.get('PYTHONPATH')}")
+    print(f"Current Working Directory (Python): {os.getcwd()}")
 
     all_results = {}
 

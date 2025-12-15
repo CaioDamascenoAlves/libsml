@@ -2,7 +2,7 @@
 # Facilita compilação de testes, benchmarks, documentação e papers
 
 CC = gcc
-CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I. -D_POSIX_C_SOURCE=200809L
+CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -Iinclude -D_POSIX_C_SOURCE=200809L
 TESTFLAGS = -g -fsanitize=address -fsanitize=undefined
 BENCHFLAGS = -O3 -march=native -DNDEBUG -flto
 
@@ -18,288 +18,293 @@ BUILD_DIR = build
 TEST_BUILD = $(BUILD_DIR)/tests
 BENCH_BUILD = $(BUILD_DIR)/benchmarks
 
+# Core source files
+CORE_SRC = $(SRC_DIR)/parser.c $(SRC_DIR)/graph.c $(SRC_DIR)/tokenizer.c
+
 # Targets
 .PHONY: all test bench docs papers clean help
 
 all: test
 
 # ===== UNIT TESTS =====
+# OBS: Each test builds all core sources. This is inefficient but simple.
+# For a more advanced setup, consider compiling core sources into an object file.
 test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo test-boron
 
 test-main:
 	@echo "=== Building Main Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_main $(TEST_DIR)/test_main.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_main $(TEST_DIR)/test_main.c $(CORE_SRC) -lm
 	@echo "=== Running Main Tests ==="
 	@$(TEST_BUILD)/test_main
 
 test-boron:
 	@echo "=== Building Boron Support Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_boron $(TEST_DIR)/test_boron.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_boron $(TEST_DIR)/test_boron.c $(CORE_SRC) -lm
 	@echo "=== Running Boron Support Tests ==="
 	@$(TEST_BUILD)/test_boron
 
 test-flags:
 	@echo "=== Building Parser Flags Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_flags $(TEST_DIR)/test_flags.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_flags $(TEST_DIR)/test_flags.c $(CORE_SRC) -lm
 	@echo "=== Running Parser Flags Tests ==="
 	@$(TEST_BUILD)/test_flags
 
 test-ez-stereo:
 	@echo "=== Building E/Z Stereochemistry Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_ez_stereo $(TEST_DIR)/test_ez_stereo.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_ez_stereo $(TEST_DIR)/test_ez_stereo.c $(CORE_SRC) -lm
 	@echo "=== Running E/Z Stereochemistry Tests ==="
 	@$(TEST_BUILD)/test_ez_stereo
 
 test-stereo:
 	@echo "=== Building Stereochemistry Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_stereo $(TEST_DIR)/test_stereo.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_stereo $(TEST_DIR)/test_stereo.c $(CORE_SRC) -lm
 	@echo "=== Running Stereochemistry Tests ==="
 	@$(TEST_BUILD)/test_stereo
 
 test-i18n:
 	@echo "=== Building I18n & A11y Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_i18n $(TEST_DIR)/test_i18n.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_i18n $(TEST_DIR)/test_i18n.c $(CORE_SRC) -lm
 	@echo "=== Running I18n & A11y Tests ==="
 	@$(TEST_BUILD)/test_i18n
 
 test-valence:
 	@echo "=== Building Valence Validation Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_valence $(TEST_DIR)/test_valence.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_valence $(TEST_DIR)/test_valence.c $(CORE_SRC) -lm
 	@echo "=== Running Valence Validation Tests ==="
 	@$(TEST_BUILD)/test_valence
 
 test-isotopes:
 	@echo "=== Building Isotope Parsing Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_isotopes $(TEST_DIR)/test_isotopes.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_isotopes $(TEST_DIR)/test_isotopes.c $(CORE_SRC) -lm
 	@echo "=== Running Isotope Parsing Tests ==="
 	@$(TEST_BUILD)/test_isotopes
 
 test-sssr:
 	@echo "=== Building SSSR (Ring Perception) Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_sssr $(TEST_DIR)/test_sssr.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_sssr $(TEST_DIR)/test_sssr.c $(CORE_SRC) -lm
 	@echo "=== Running SSSR Tests ==="
 	@$(TEST_BUILD)/test_sssr
 
 test-pagerank:
 	@echo "=== Building PageRank Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_pagerank $(TEST_DIR)/test_pagerank.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_pagerank $(TEST_DIR)/test_pagerank.c $(CORE_SRC) -lm
 	@echo "=== Running PageRank Tests ==="
 	@$(TEST_BUILD)/test_pagerank
 
 test-betweenness:
 	@echo "=== Building Betweenness Centrality Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_betweenness $(TEST_DIR)/test_betweenness.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_betweenness $(TEST_DIR)/test_betweenness.c $(CORE_SRC) -lm
 	@echo "=== Running Betweenness Tests ==="
 	@$(TEST_BUILD)/test_betweenness
 
 test-entropy:
 	@echo "=== Building Molecular Entropy Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_entropy $(TEST_DIR)/test_entropy.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_entropy $(TEST_DIR)/test_entropy.c $(CORE_SRC) -lm
 	@echo "=== Running Entropy Tests ==="
 	@$(TEST_BUILD)/test_entropy
 
 test-substructure:
 	@echo "=== Building Substructure Search Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_substructure $(TEST_DIR)/test_substructure.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_substructure $(TEST_DIR)/test_substructure.c $(CORE_SRC) -lm
 	@echo "=== Running Substructure Search Tests ==="
 	@$(TEST_BUILD)/test_substructure
 
 test-degree-closeness:
 	@echo "=== Building Degree/Closeness Centrality Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_degree_closeness $(TEST_DIR)/test_degree_closeness.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_degree_closeness $(TEST_DIR)/test_degree_closeness.c $(CORE_SRC) -lm
 	@echo "=== Running Degree/Closeness Tests ==="
 	@$(TEST_BUILD)/test_degree_closeness
 
 test-graph-entropy:
 	@echo "=== Building Graph Entropy & Chirality Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_graph_entropy $(TEST_DIR)/test_graph_entropy.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_graph_entropy $(TEST_DIR)/test_graph_entropy.c $(CORE_SRC) -lm
 	@echo "=== Running Graph Entropy Tests ==="
 	@$(TEST_BUILD)/test_graph_entropy
 
 test-clustering:
 	@echo "=== Building Clustering Coefficient Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_clustering $(TEST_DIR)/test_clustering.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_clustering $(TEST_DIR)/test_clustering.c $(CORE_SRC) -lm
 	@echo "=== Running Clustering Tests ==="
 	@$(TEST_BUILD)/test_clustering
 
 test-communities:
 	@echo "=== Building Community Detection Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_communities $(TEST_DIR)/test_communities.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_communities $(TEST_DIR)/test_communities.c $(CORE_SRC) -lm
 	@echo "=== Running Community Detection Tests ==="
 	@$(TEST_BUILD)/test_communities
 
 test-shortest-paths:
 	@echo "=== Building Shortest Paths Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_shortest_paths $(TEST_DIR)/test_shortest_paths.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_shortest_paths $(TEST_DIR)/test_shortest_paths.c $(CORE_SRC) -lm
 	@echo "=== Running Shortest Paths Tests ==="
 	@$(TEST_BUILD)/test_shortest_paths
 
 test-hybridization:
 	@echo "=== Building Hybridization Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_hybridization $(TEST_DIR)/test_hybridization.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_hybridization $(TEST_DIR)/test_hybridization.c $(CORE_SRC) -lm
 	@echo "=== Running Hybridization Tests ==="
 	@$(TEST_BUILD)/test_hybridization
 
 test-cip:
 	@echo "=== Building CIP Stereochemistry Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_cip_stereochemistry $(TEST_DIR)/test_cip_stereochemistry.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_cip_stereochemistry $(TEST_DIR)/test_cip_stereochemistry.c $(CORE_SRC) -lm
 	@echo "=== Running CIP Stereochemistry Tests ==="
 	@$(TEST_BUILD)/test_cip_stereochemistry
 
 test-logp:
 	@echo "=== Building LogP Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_logp $(TEST_DIR)/test_logp.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_logp $(TEST_DIR)/test_logp.c $(CORE_SRC) -lm
 	@echo "=== Running LogP Tests ==="
 	@$(TEST_BUILD)/test_logp
 
 test-tpsa:
 	@echo "=== Building TPSA Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_tpsa $(TEST_DIR)/test_tpsa.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_tpsa $(TEST_DIR)/test_tpsa.c $(CORE_SRC) -lm
 	@echo "=== Running TPSA Tests ==="
 	@$(TEST_BUILD)/test_tpsa
 
 test-lipinski:
 	@echo "=== Building Lipinski Rule of Five Tests ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_lipinski $(TEST_DIR)/test_lipinski.c -lm
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_lipinski $(TEST_DIR)/test_lipinski.c $(CORE_SRC) -lm
 	@echo "=== Running Lipinski Tests ==="
 	@$(TEST_BUILD)/test_lipinski
 
 # ===== BENCHMARKS =====
-bench: bench-tox21 bench-stereo bench-canon bench-valence bench-memory bench-sssr bench-hybridization
+bench: bench-suite bench-tox21 bench-stereo bench-canon bench-valence bench-sssr bench-hybridization bench-chembl-all
 
 bench-suite:
 	@echo "=== Building Comprehensive Benchmark Suite ==="
 	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_suite $(BENCH_DIR)/benchmark_suite.c -lm
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_suite $(BENCH_DIR)/benchmark_suite.c $(CORE_SRC) -lm
 	@echo "=== Running Comprehensive Benchmark Suite ==="
 	@$(BENCH_BUILD)/benchmark_suite
 
 bench-tox21:
 	@echo "=== Building Tox21 Benchmark ==="
 	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_tox21 $(BENCH_DIR)/benchmark_tox21.c
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_tox21 $(BENCH_DIR)/benchmark_tox21.c $(CORE_SRC) -lm
 	@echo "=== Running Tox21 Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_tox21
 
 bench-stereo:
 	@echo "=== Building Stereochemistry Benchmark ==="
 	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_stereo $(BENCH_DIR)/benchmark_stereochemistry.c
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_stereo $(BENCH_DIR)/benchmark_stereochemistry.c $(CORE_SRC) -lm
 	@echo "=== Running Stereochemistry Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_stereo
 
 bench-canon:
 	@echo "=== Building Canonicalization Benchmark ==="
 	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_canon $(BENCH_DIR)/benchmark_canonicalization.c
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_canon $(BENCH_DIR)/benchmark_canonicalization.c $(CORE_SRC) -lm
 	@echo "=== Running Canonicalization Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_canon
 
 bench-valence:
 	@echo "=== Building Valence Benchmark ==="
 	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_valence tests/benchmarks/benchmark_valence.c
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_valence $(BENCH_DIR)/benchmark_valence.c $(CORE_SRC) -lm
 	@echo "=== Running Valence Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_valence
 
 bench-memory:
 	@echo "=== Building Memory Benchmark ==="
 	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_memory tests/benchmarks/benchmark_memory.c
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_memory $(BENCH_DIR)/benchmark_memory.c $(CORE_SRC) -lm
 	@echo "=== Running Memory Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_memory
-
-bench-sssr:
-	@echo "=== Building SSSR (Ring Perception) Benchmark ==="
-	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_sssr tests/benchmarks/benchmark_sssr.c -lm
-	@echo "=== Running SSSR Benchmark ==="
-	@$(BENCH_BUILD)/benchmark_sssr
 
 bench-hybridization:
 	@echo "=== Building Hybridization Benchmark ==="
 	@mkdir -p $(BENCH_BUILD)
-	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_hybridization $(BENCH_DIR)/benchmark_hybridization.c -lm
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_hybridization $(BENCH_DIR)/benchmark_hybridization.c $(CORE_SRC) -lm
 	@echo "=== Running Hybridization Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_hybridization
+
+bench-sssr:
+	@echo "=== Building SSSR (Ring Perception) Benchmark ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -o $(BENCH_BUILD)/benchmark_sssr $(TEST_DIR)/../benchmarks/benchmark_sssr.c $(CORE_SRC) -lm
+	@echo "=== Running SSSR Benchmark ==="
+	@$(BENCH_BUILD)/benchmark_sssr
+
+bench-chembl-all: bench-chembl-10k bench-chembl-100k bench-chembl-full bench-chembl-quick bench-chembl-debug
+	@echo "=== All ChEMBL Benchmarks Completed ==="
 
 bench-all-python:
 	@echo "=== Running Unified Python Benchmark Pipeline ==="
 	cd benchmarks && python3 tools/benchmark.py
 
 # ===== CHEMBL BENCHMARKS =====
-bench-chembl-10k:
+$(BENCH_BUILD)/benchmark_stdin_batch: $(BENCH_DIR)/benchmark_stdin_batch.c $(CORE_SRC)
+	@echo "=== Building ChEMBL stdin Batch Benchmark Executable ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o $@ $^ -lm
+
+bench-chembl-10k: $(BENCH_BUILD)/benchmark_stdin_batch
 	@echo "=== ChEMBL 10k Benchmark ==="
-	@mkdir -p benchmarks/build benchmarks/results
-	@$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o benchmarks/build/benchmark_stdin_batch $(BENCH_DIR)/benchmark_stdin.c -lm
+	@mkdir -p benchmarks/results
 	@python3 benchmarks/tools/benchmark_chembl.py \
-		--dataset benchmarks/datasets/chembl/chembl_small_10k.csv \
-		--binary benchmarks/build/benchmark_stdin_batch \
-		--batch-size 100 \
-		--output benchmarks/results/chembl_10k_latest.txt
-	@tail -30 benchmarks/results/chembl_10k_latest.txt
+		--input benchmarks/datasets/chembl/chembl_small_10k.csv \
+		--binary $< \
+		--output benchmarks/results/chembl_10k_latest.csv
+	@tail -30 benchmarks/results/chembl_10k_latest.csv
+	@echo "✓ ChEMBL 10k Benchmark Finished."
 
-bench-chembl-100k:
+bench-chembl-100k: $(BENCH_BUILD)/benchmark_stdin_batch
 	@echo "=== ChEMBL 100k Benchmark ==="
-	@mkdir -p benchmarks/build benchmarks/results
-	@$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o benchmarks/build/benchmark_stdin_batch $(BENCH_DIR)/benchmark_stdin.c -lm
+	@mkdir -p benchmarks/results
 	@python3 benchmarks/tools/benchmark_chembl.py \
-		--dataset benchmarks/datasets/chembl/chembl_medium_100k.csv \
-		--binary benchmarks/build/benchmark_stdin_batch \
-		--batch-size 500 \
-		--output benchmarks/results/chembl_100k_latest.txt
-	@tail -30 benchmarks/results/chembl_100k_latest.txt
+		--input benchmarks/datasets/chembl/chembl_medium_100k.csv \
+		--binary $< \
+		--output benchmarks/results/chembl_100k_latest.csv
+	@echo "✓ ChEMBL 100k Benchmark Finished."
 
-bench-chembl-full:
+bench-chembl-full: $(BENCH_BUILD)/benchmark_stdin_batch
 	@echo "=== ChEMBL Full Druglike Benchmark ==="
-	@mkdir -p benchmarks/build benchmarks/results
-	@$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o benchmarks/build/benchmark_stdin_batch $(BENCH_DIR)/benchmark_stdin.c -lm
+	@mkdir -p benchmarks/results
 	@python3 benchmarks/tools/benchmark_chembl.py \
-		--dataset benchmarks/datasets/chembl/chembl_druglike.csv \
-		--binary benchmarks/build/benchmark_stdin_batch \
-		--batch-size 1000 \
-		--output benchmarks/results/chembl_full_latest.txt
-	@tail -30 benchmarks/results/chembl_full_latest.txt
+		--input benchmarks/datasets/chembl/chembl_druglike.csv \
+		--binary $< \
+		--output benchmarks/results/chembl_full_latest.csv
 
-bench-chembl-quick:
+bench-chembl-quick: $(BENCH_BUILD)/benchmark_stdin_batch
 	@echo "=== ChEMBL Quick Test (1000 molecules) ==="
-	@mkdir -p benchmarks/build benchmarks/results
-	@$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o benchmarks/build/benchmark_stdin_batch $(BENCH_DIR)/benchmark_stdin.c -lm
+	@mkdir -p benchmarks/results
 	@head -1001 benchmarks/datasets/chembl/chembl_small_10k.csv | tail -1000 | cut -d',' -f2 | \
-		./benchmarks/build/benchmark_stdin_batch 2>&1 | \
+		./$< 2>&1 | \
 		grep -E "^[0-9]" | wc -l | \
 		awk '{printf "Coverage: %.1f%% (%d/1000 molecules)\n", $$1/10, $$1}'
 
-bench-chembl-debug:
+bench-chembl-debug: $(BENCH_BUILD)/benchmark_stdin_batch
 	@echo "=== ChEMBL Debug Mode (100 failures) ==="
-	@mkdir -p benchmarks/build benchmarks/results
-	@$(CC) $(CFLAGS) $(BENCHFLAGS) -Iinclude -o benchmarks/build/benchmark_stdin_batch $(BENCH_DIR)/benchmark_stdin.c -lm
+	@mkdir -p benchmarks/results
 	@python3 benchmarks/tools/debug_parser.py \
 		--dataset benchmarks/datasets/chembl/chembl_small_10k.csv \
-		--binary benchmarks/build/benchmark_stdin_batch \
+		--binary $< \
 		--sample-size 100 \
 		--output benchmarks/results/parser_debug_report.txt
 	@cat benchmarks/results/parser_debug_report.txt
@@ -364,7 +369,7 @@ memcheck: test
 coverage:
 	@echo "=== Generating Coverage Report ==="
 	@mkdir -p $(TEST_BUILD)
-	$(CC) $(CFLAGS) -fprofile-arcs -ftest-coverage -o $(TEST_BUILD)/test_main_cov $(TEST_DIR)/test_main.c -lm
+	$(CC) $(CFLAGS) -fprofile-arcs -ftest-coverage -o $(TEST_BUILD)/test_main_cov $(TEST_DIR)/test_main.c $(CORE_SRC) -lm
 	$(TEST_BUILD)/test_main_cov
 	cd $(TEST_BUILD) && gcov test_main_cov-test_main.gcda
 	@mv $(TEST_BUILD)/*.gcov . 2>/dev/null || true

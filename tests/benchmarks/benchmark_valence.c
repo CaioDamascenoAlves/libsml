@@ -12,7 +12,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #define SMILES_IMPLEMENTATION
-#include "include/smiles.h"
+#include "smiles.h"
 
 #include <stdio.h>
 #include <stdlib.h>

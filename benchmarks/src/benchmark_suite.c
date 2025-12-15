@@ -9,7 +9,7 @@
  */
 
 #define SMILES_IMPLEMENTATION
-#include "include/smiles.h"
+#include "smiles.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -46,6 +46,7 @@ class LibSMLBatchProcessor:
             bufsize=1,  # Line buffered
             universal_newlines=True
         )
+        print(f"GEMINI_LIBSML_PID: {self.process.pid}", file=sys.stdout, flush=True)
     
     def calculate(self, smiles):
         """Calcula propriedades para um SMILES"""

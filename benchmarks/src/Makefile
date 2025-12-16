@@ -4,7 +4,7 @@ CFLAGS = -Wall -Wextra -std=c99 -O3 -march=native -I../../include
 LDFLAGS = -lm
 
 # Targets
-TARGETS = benchmark_properties
+TARGETS = benchmark_properties benchmark_memory
 
 # Directories
 RESULTS_DIR = ../results
@@ -12,6 +12,9 @@ RESULTS_DIR = ../results
 all: $(TARGETS)
 
 benchmark_properties: benchmark_properties.c
+	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+
+benchmark_memory: benchmark_memory.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
 # Run benchmark and generate results

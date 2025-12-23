@@ -16,11 +16,11 @@ jobs:
     - name: Compile LaTeX
       uses: xu-cheng/latex-action@v2
       with:
-        root_file: thesis/main.tex
-        working_directory: thesis
+        root_file: papers/thesis/main.tex
+        working_directory: papers/thesis
 
     - name: Upload PDF
       uses: actions/upload-artifact@v3
       with:
         name: thesis-pdf
-        path: thesis/main.pdf
+        path: papers/thesis/main.pdf

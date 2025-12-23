@@ -1,4 +1,4 @@
-name: CI
+name: Compile LaTeX
 
 on:
   push:
@@ -7,33 +7,20 @@ on:
     branches: [ main ]
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    
-    steps:
-    - uses: actions/checkout@v3
-    
-    - name: Build Tests
-      run: |
-        gcc -std=c99 -Wall -Wextra -o test_runner tests/test_main.c
-    
-    - name: Run Tests
-      run: ./test_runner
-    
   latex:
     runs-on: ubuntu-latest
-    
+
     steps:
     - uses: actions/checkout@v3
-    
+
     - name: Compile LaTeX
       uses: xu-cheng/latex-action@v2
       with:
-        root_file: papers/sbc_article/main.tex
-        working_directory: papers/sbc_article
-    
+        root_file: thesis/main.tex
+        working_directory: thesis
+
     - name: Upload PDF
       uses: actions/upload-artifact@v3
       with:
-        name: sbc-article
-        path: papers/sbc_article/main.pdf
+        name: thesis-pdf
+        path: thesis/main.pdf

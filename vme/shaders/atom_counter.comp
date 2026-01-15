@@ -1,0 +1,41 @@
+#version 450
+layout(local_size_x = 256) in;
+
+// Binding 0: Atom Types (Input)
+layout(std430, binding = 0) buffer AtomBuffer {
+    int types[];
+};
+
+// Binding 1: Row Pointers (Input - unused in this kernel but part of CSR)
+layout(std430, binding = 1) buffer RowBuffer {
+    int row_ptr[];
+};
+
+// Binding 2: Column Indices (Input - unused in this kernel)
+layout(std430, binding = 2) buffer ColBuffer {
+    int cols[];
+};
+
+// Binding 3: Result (Output)
+layout(std430, binding = 3) buffer ResultBuffer {
+    uint total_count;
+};
+
+// Push Constant: Target Atom Type to count
+layout(push_constant) uniform PushConsts {
+    int target_type;
+    int num_atoms;
+} pc;
+
+void main() {
+    uint gID = gl_GlobalInvocationID.x;
+    
+    if (gID >= pc.num_atoms) return;
+
+    // Read atom type from Zero-Copy memory
+    int type = types[gID];
+
+    if (type == pc.target_type) {
+        atomicAdd(total_count, 1);
+    }
+}

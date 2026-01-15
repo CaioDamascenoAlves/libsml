@@ -239,6 +239,25 @@ typedef struct {
     size_t error_position;  // Position in input string where error occurred
 } SmilesGraph;
 
+/* Memory Arena (High Performance) */
+typedef struct {
+    unsigned char* buffer;
+    size_t capacity;
+    size_t used;
+    size_t peak_used;
+    bool owns_buffer; /* If true, arena frees buffer on destroy */
+} SmilesArena;
+
+/* Arena API */
+void smiles_arena_init(SmilesArena* arena, size_t size);
+void smiles_arena_reset(SmilesArena* arena);
+void smiles_arena_destroy(SmilesArena* arena);
+void* smiles_arena_alloc(SmilesArena* arena, size_t size);
+void* smiles_arena_alloc_align(SmilesArena* arena, size_t size, size_t alignment);
+
+/* Batch Parsing API */
+SmilesGraph* smiles_parse_into(const char* smiles_string, SmilesArena* arena, SmilesParseFlags flags);
+
 /* Tokenizer API (DDD: Domain Services) */
 void smiles_tokenizer_init(SmilesTokenizer* tokenizer, const char* input);
 SmilesToken smiles_tokenizer_next(SmilesTokenizer* tokenizer);
@@ -5785,6 +5804,66 @@ LipinskiResult smiles_lipinski_rule_of_five(const SmilesGraph* graph) {
     }
     
     return result;
+}
+
+/* ===== MEMORY ARENA IMPLEMENTATION (Sprint 6) ===== */
+
+void smiles_arena_init(SmilesArena* arena, size_t size) {
+    if (!arena) return;
+    arena->buffer = (unsigned char*)malloc(size);
+    arena->capacity = size;
+    arena->used = 0;
+    arena->peak_used = 0;
+    arena->owns_buffer = true;
+    if (!arena->buffer) {
+        arena->capacity = 0; // Allocation failed
+    }
+}
+
+void smiles_arena_destroy(SmilesArena* arena) {
+    if (!arena) return;
+    if (arena->owns_buffer && arena->buffer) {
+        free(arena->buffer);
+    }
+    arena->buffer = NULL;
+    arena->capacity = 0;
+    arena->used = 0;
+}
+
+void smiles_arena_reset(SmilesArena* arena) {
+    if (!arena) return;
+    arena->used = 0;
+}
+
+void* smiles_arena_alloc(SmilesArena* arena, size_t size) {
+    return smiles_arena_alloc_align(arena, size, 8); // Default alignment 8 bytes
+}
+
+void* smiles_arena_alloc_align(SmilesArena* arena, size_t size, size_t alignment) {
+    if (!arena || !arena->buffer) return NULL;
+    
+    // Align current usage
+    size_t current = arena->used;
+    size_t misalign = current % alignment;
+    size_t padding = (misalign == 0) ? 0 : (alignment - misalign);
+    
+    size_t next = current + padding + size;
+    
+    if (next > arena->capacity) {
+        // Out of memory in arena
+        return NULL;
+    }
+    
+    void* ptr = arena->buffer + current + padding;
+    arena->used = next;
+    if (arena->used > arena->peak_used) {
+        arena->peak_used = arena->used;
+    }
+    
+    // Zero initialize
+    memset(ptr, 0, size);
+    
+    return ptr;
 }
 
 #endif /* SMILES_IMPLEMENTATION */

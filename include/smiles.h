@@ -77,7 +77,9 @@ typedef enum {
 typedef enum {
     SMILES_BOND_STEREO_NONE = 0,
     SMILES_BOND_STEREO_UP   = 1, /* / */
-    SMILES_BOND_STEREO_DOWN = 2  /* \ */
+    SMILES_BOND_STEREO_DOWN = 2,  /* \ */
+    SMILES_BOND_STEREO_CIS  = 3, /* Cis (Z) - calculated */
+    SMILES_BOND_STEREO_TRANS = 4  /* Trans (E) - calculated */
 } SmilesBondStereo;
 
 /* Token (DDD: Aggregate Root do domínio léxico) */
@@ -1565,8 +1567,10 @@ static SmilesGraph* smiles_parse_old(const char* smiles_string) {
                         actual_bond = SMILES_BOND_SINGLE;
                     }
                 }
-                add_edge(&state, state.last_atom, atom_idx, actual_bond, pending_bond_stereo); // Passa pending_bond_stereo
-                add_edge(&state, atom_idx, state.last_atom, actual_bond, pending_bond_stereo); // Passa pending_bond_stereo
+                add_edge(&state, state.last_atom, atom_idx, actual_bond, pending_bond_stereo);
+                SmilesBondStereo reverse_stereo = (pending_bond_stereo == SMILES_BOND_STEREO_NONE) ? 
+                    SMILES_BOND_STEREO_NONE : (SmilesBondStereo)(3 - (int)pending_bond_stereo);
+                add_edge(&state, atom_idx, state.last_atom, actual_bond, reverse_stereo);
 
                 /* Valence Check - convert bond type to valence contribution */
                 int bond_valence;
@@ -1810,8 +1814,10 @@ SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) 
                         actual_bond = SMILES_BOND_SINGLE;
                     }
                 }
-                add_edge(&state, state.last_atom, atom_idx, actual_bond, pending_bond_stereo); // Passa pending_bond_stereo
-                add_edge(&state, atom_idx, state.last_atom, actual_bond, pending_bond_stereo); // Passa pending_bond_stereo
+                add_edge(&state, state.last_atom, atom_idx, actual_bond, pending_bond_stereo);
+                SmilesBondStereo reverse_stereo = (pending_bond_stereo == SMILES_BOND_STEREO_NONE) ? 
+                    SMILES_BOND_STEREO_NONE : (SmilesBondStereo)(3 - (int)pending_bond_stereo);
+                add_edge(&state, atom_idx, state.last_atom, actual_bond, reverse_stereo);
 
                 if (flags & SMILES_PARSE_VALIDATE_VALENCE) {
                     int bond_valence;
@@ -2254,10 +2260,19 @@ static bool validate_atom_valence(const SmilesGraph* graph, int atom_idx) {
     
     /* Adjust standard valence based on formal charge
      * Octet rule: Atoms want 8 electrons (noble gas configuration)
-     * - Positive charge: lost electron, can accept more bonds
-     * - Negative charge: gained electron, wants fewer bonds
      */
-    int max_valence = standard_valence + atom->charge;
+    int max_valence = standard_valence;
+    
+    if (atom->type == SMILES_ATOM_B) {
+        /* Group 13: Negative charge increases valence capacity (e.g., [BH4]- is 4) */
+        max_valence = standard_valence - atom->charge;
+    } else if (atom->type == SMILES_ATOM_C || atom->type == SMILES_ATOM_Si) {
+        /* Group 14: Both positive and negative charges typically reduce valence to 3 */
+        max_valence = standard_valence - abs(atom->charge);
+    } else {
+        /* Group 15, 16, 17: Positive charge increases capacity (e.g., [NH4]+ is 4) */
+        max_valence = standard_valence + atom->charge;
+    }
     
     /* Special handling for hypervalent atoms (period 3+)
      * These atoms can expand their valence shell using d-orbitals */
@@ -2637,6 +2652,16 @@ static int count_pi_electrons_in_ring(const SmilesAtom* atom, int ring_size) {
         case SMILES_ATOM_S:
             /* Oxygen/Sulfur: contributes lone pair = 2 π electrons */
             return 2;
+
+        case SMILES_ATOM_B:
+            /* Boron: 
+             * - Anionic [B-] is isoelectronic with Carbon (1e-) or Nitrogen (2e- in 5-ring)
+             * - Neutral B has empty p-orbital but participates in delocalization.
+             * To support 'c1bcccc1' as aromatic, we treat B like C/N in terms of pi contribution. */
+            if (ring_size == 5 || ring_size == 7) {
+                return (atom->charge == -1) ? 2 : 1; 
+            }
+            return 1;
 
         case SMILES_ATOM_P:
             /* Phosphorus: similar to nitrogen, context-dependent */
@@ -5138,6 +5163,54 @@ bool smiles_assign_cip_chirality(SmilesGraph* graph) {
             graph->atoms[i].cip_chirality = SMILES_CIP_S;
         } else if (stereo == SMILES_STEREO_TETRA_CW) {  /* @@ */
             graph->atoms[i].cip_chirality = SMILES_CIP_R;
+        }
+    }
+    
+    /* Process each double bond for E/Z stereochemistry (CIS/TRANS) */
+    for (int u = 0; u < graph->num_atoms; u++) {
+        for (int i = graph->row_ptr[u]; i < graph->row_ptr[u+1]; i++) {
+            int v = graph->col_indices[i];
+            /* Process each bond once (u < v) */
+            if (u < v && graph->bond_types[i] == SMILES_BOND_DOUBLE) {
+                int x = -1, y = -1;
+                SmilesBondStereo x_stereo = SMILES_BOND_STEREO_NONE;
+                SmilesBondStereo y_stereo = SMILES_BOND_STEREO_NONE;
+                
+                /* Find a neighbor of u (excluding v) with directional bond */
+                for (int j = graph->row_ptr[u]; j < graph->row_ptr[u+1]; j++) {
+                    int neighbor = graph->col_indices[j];
+                    if (neighbor != v && graph->bond_stereos[j] != SMILES_BOND_STEREO_NONE) {
+                        x = neighbor;
+                        x_stereo = graph->bond_stereos[j];
+                        break;
+                    }
+                }
+                
+                /* Find a neighbor of v (excluding u) with directional bond */
+                for (int k = graph->row_ptr[v]; k < graph->row_ptr[v+1]; k++) {
+                    int neighbor = graph->col_indices[k];
+                    if (neighbor != u && graph->bond_stereos[k] != SMILES_BOND_STEREO_NONE) {
+                        y = neighbor;
+                        y_stereo = graph->bond_stereos[k];
+                        break;
+                    }
+                }
+                
+                /* If both sides have directional markers, calculate CIS/TRANS */
+                if (x != -1 && y != -1) {
+                    SmilesBondStereo final_stereo = (x_stereo != y_stereo) ? 
+                        SMILES_BOND_STEREO_TRANS : SMILES_BOND_STEREO_CIS;
+                    
+                    /* Update the double bond stereo in both directions */
+                    graph->bond_stereos[i] = final_stereo;
+                    for (int k = graph->row_ptr[v]; k < graph->row_ptr[v+1]; k++) {
+                        if (graph->col_indices[k] == u) {
+                            graph->bond_stereos[k] = final_stereo;
+                            break;
+                        }
+                    }
+                }
+            }
         }
     }
     

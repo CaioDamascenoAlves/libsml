@@ -340,19 +340,74 @@ papers-thesis:
 		pdflatex main.tex && \
 		pdflatex main.tex
 
-# ===== UTILITIES =====
-# Coverage report (source of truth)
-coverage-report: $(BENCH_BUILD)/benchmark_stdin_batch
-	@echo "=== ChEMBL Coverage Report (Source of Truth) ==="
-	@echo ""
+# Hardware specification report
+hardware-spec:
+	@echo "=== Generating Hardware Source of Truth ==="
+	@echo "## Hardware Specification" > benchmarks/HARDWARE_SPEC.md
+	@echo "" >> benchmarks/HARDWARE_SPEC.md
+	@echo "- **OS:** $$(cat /etc/os-release | grep PRETTY_NAME | cut -d'=' -f2 | tr -d '\"')" >> benchmarks/HARDWARE_SPEC.md
+	@echo "- **CPU:** $$(lscpu | grep 'Model name' | cut -d':' -f2 | sed 's/^[ \t]*//')" >> benchmarks/HARDWARE_SPEC.md
+	@echo "- **Cores:** $$(lscpu | grep '^CPU(s):' | awk '{print $$2}')" >> benchmarks/HARDWARE_SPEC.md
+	@echo "- **RAM:** $$(free -h | grep Mem | awk '{print $$2}')" >> benchmarks/HARDWARE_SPEC.md
+	@echo "- **GCC:** $$(gcc --version | head -n1)" >> benchmarks/HARDWARE_SPEC.md
+	@echo "- **Date:** $$(date +%Y-%m-%d)" >> benchmarks/HARDWARE_SPEC.md
+	@cat benchmarks/HARDWARE_SPEC.md
+
+# Coverage report (source of truth) - FULL DATABASE
+coverage-report: coverage-report-libsml-full
+
+coverage-report-10k: $(BENCH_BUILD)/benchmark_stdin_batch
+	@echo "=== ChEMBL 10k Coverage Report ==="
 	@python3 benchmarks/tools/benchmark_chembl.py \
 		--input benchmarks/datasets/chembl/chembl_small_10k.csv \
-		--binary $(BENCH_BUILD)/benchmark_stdin_batch \
-		--output benchmarks/results/chembl_10k_latest.csv \
-		2>&1 | grep -E "(moléculas|Falhas|r²|RMSE)" | head -20
+		--binary $< \
+		--output benchmarks/results/chembl_10k_latest.csv
+
+coverage-report-100k: $(BENCH_BUILD)/benchmark_stdin_batch
+	@echo "=== ChEMBL 100k Coverage Report ==="
+	@python3 benchmarks/tools/benchmark_chembl.py \
+		--input benchmarks/datasets/chembl/chembl_medium_100k.csv \
+		--binary $< \
+		--output benchmarks/results/chembl_100k_latest.csv
+
+coverage-report-full: $(BENCH_BUILD)/benchmark_stdin_batch
+	@echo "=== ChEMBL FULL Coverage Report (2.5M molecules) ==="
+	@echo "WARNING: Includes RDKit comparison (~6 minutes)..."
+	@python3 benchmarks/tools/benchmark_chembl.py \
+		--input benchmarks/datasets/chembl/chembl_druglike.csv \
+		--binary $< \
+		--output benchmarks/results/chembl_full_latest.csv
 	@echo ""
-	@echo "Full report: benchmarks/results/chembl_10k_latest.csv"
-	@echo "Statistics: benchmarks/results/chembl_statistics_10000.json"
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo "Full CSV report: benchmarks/results/chembl_full_latest.csv"
+	@echo "Statistics JSON: benchmarks/results/chembl_statistics_*.json"
+	@echo "Failures JSON:   benchmarks/results/chembl_full_latest_failures.json"
+
+# libsml-only coverage (FAST - no RDKit)
+coverage-report-libsml-10k: $(BENCH_BUILD)/benchmark_stdin_batch
+	@echo "=== libsml Coverage: 10k molecules (fast, no RDKit) ==="
+	@cut -d',' -f2 benchmarks/datasets/chembl/chembl_small_10k.csv | tail -n +2 | \
+		$< 2>&1 | tee /tmp/libsml_10k.txt | \
+		awk 'BEGIN {total=0; errors=0} {total++; if ($$0 == "ERROR") errors++} END {printf "Total: %d | Success: %d | Errors: %d | Coverage: %.2f%%\n", total, total-errors, errors, 100.0*(total-errors)/total}'
+
+coverage-report-libsml-100k: $(BENCH_BUILD)/benchmark_stdin_batch
+	@echo "=== libsml Coverage: 100k molecules (fast, no RDKit) ==="
+	@cut -d',' -f2 benchmarks/datasets/chembl/chembl_medium_100k.csv | tail -n +2 | \
+		$< 2>&1 | tee /tmp/libsml_100k.txt | \
+		awk 'BEGIN {total=0; errors=0} {total++; if ($$0 == "ERROR") errors++} END {printf "Total: %d | Success: %d | Errors: %d | Coverage: %.2f%%\n", total, total-errors, errors, 100.0*(total-errors)/total}'
+
+coverage-report-libsml-full: $(BENCH_BUILD)/benchmark_stdin_batch
+	@echo "=== libsml Coverage: 2.5M molecules FULL (fast, no RDKit) ==="
+	@echo "Extracting SMILES..."
+	@cut -d',' -f2 benchmarks/datasets/chembl/chembl_druglike.csv | tail -n +2 > /tmp/chembl_full.txt
+	@echo "Processing with libsml..."
+	@time cat /tmp/chembl_full.txt | $< 2>&1 > /tmp/libsml_full.txt
+	@echo ""
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@awk 'BEGIN {total=0; errors=0} {total++; if ($$0 == "ERROR") errors++} END {printf "Total:    %d molecules\n", total; printf "Success:  %d molecules\n", total-errors; printf "Errors:   %d molecules\n", errors; printf "Coverage: %.3f%%\n", 100.0*(total-errors)/total}' /tmp/libsml_full.txt
+	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+	@echo "Raw output: /tmp/libsml_full.txt"
+	@echo "Input SMILES: /tmp/chembl_full.txt"
 
 # Clean build artifacts
 clean:

@@ -51,9 +51,10 @@ void test_trimethylborane() {
 
 // Test case 3: Borabenzene (aromatic)
 void test_borabenzene() {
-    printf("Test: Borabenzene c1bcccc1... SKIPPED (aromaticity detection WIP)\n");
-    return;
-    /* ORIGINAL TEST (disabled):
+    printf("Test: Borabenzene c1bcccc1... ");
+    // printf("Test: Borabenzene c1bcccc1... SKIPPED (aromaticity detection WIP)\n");
+    // return;
+    
     SmilesGraph* g = smiles_parse("c1bcccc1");
     assert(g != NULL);
     assert(g->num_atoms == 6);
@@ -62,16 +63,24 @@ void test_borabenzene() {
     for (int i = 0; i < g->num_atoms; i++) {
         if (g->atoms[i].type == SMILES_ATOM_B) {
             boron_found = 1;
-            assert(g->atoms[i].is_aromatic == SMILES_AROMATIC_TRUE);
+            // Now supported!
+            if (g->atoms[i].is_aromatic != SMILES_AROMATIC_TRUE) {
+                printf("FAIL: Boron not marked aromatic\n");
+                assert(0);
+            }
         }
     }
     assert(boron_found == 1);
-    assert(g->ring_count == 1);
+    
+    // Ensure ring detection happened
+    if (g->ring_count != 1) {
+         printf("FAIL: Expected 1 ring, found %d\n", g->ring_count);
+         assert(0);
+    }
     assert(g->ring_sizes[0] == 6);
 
     smiles_graph_free(g);
     printf("OK\n");
-    */
 }
 
 // Test case 4: A simple boronic acid

@@ -178,6 +178,13 @@ typedef enum {
     SMILES_ATOM_Mg,     /* Magnesium */
     SMILES_ATOM_At,     /* Astatine */
     SMILES_ATOM_Ar,     /* Argon */
+    SMILES_ATOM_Ra,     /* Radium */
+    SMILES_ATOM_Cs,     /* Cesium */
+    SMILES_ATOM_He,     /* Helium */
+    SMILES_ATOM_Xe,     /* Xenon */
+    SMILES_ATOM_Sr,     /* Strontium */
+    SMILES_ATOM_Rb,     /* Rubidium */
+    SMILES_ATOM_Kr,     /* Krypton */
     SMILES_ATOM_UNKNOWN
 } SmilesAtomType;
 
@@ -237,6 +244,9 @@ typedef struct {
     // Error tracking (for i18n)
     SmilesError last_error;
     size_t error_position;  // Position in input string where error occurred
+    
+    // Memory management flags
+    bool is_arena_alloc;    // True if allocated from arena (do not free individual pointers)
 } SmilesGraph;
 
 /* Memory Arena (High Performance) */
@@ -1143,6 +1153,13 @@ static const int MAX_VALENCE[] = {
     [SMILES_ATOM_Mo] = 6,  /* Molybdenum - hexavalent */
     [SMILES_ATOM_Be] = 2,  /* Beryllium - divalent */
     [SMILES_ATOM_Ge] = 4,  /* Germanium - tetravalent */
+    [SMILES_ATOM_Ra] = 2,  /* Radium - divalent (alkaline earth) */
+    [SMILES_ATOM_Cs] = 1,  /* Cesium - monovalent (alkali metal) */
+    [SMILES_ATOM_He] = 0,  /* Helium - noble gas */
+    [SMILES_ATOM_Xe] = 8,  /* Xenon - can form bonds (XeF6), permissive max */
+    [SMILES_ATOM_Sr] = 2,  /* Strontium - divalent (alkaline earth) */
+    [SMILES_ATOM_Rb] = 1,  /* Rubidium - monovalent (alkali metal) */
+    [SMILES_ATOM_Kr] = 2,  /* Krypton - can form bonds (KrF2) */
     [SMILES_ATOM_UNKNOWN] = 255 /* No check for unknown */
 };
 
@@ -1194,6 +1211,13 @@ static const int MAX_VALENCE_AROMATIC[] = {
     [SMILES_ATOM_Mo] = 6,   /* Molybdenum: doesn't participate in aromaticity */
     [SMILES_ATOM_Be] = 2,   /* Beryllium: doesn't participate in aromaticity */
     [SMILES_ATOM_Ge] = 4,   /* Germanium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Ra] = 2,   /* Radium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Cs] = 1,   /* Cesium: doesn't participate in aromaticity */
+    [SMILES_ATOM_He] = 0,   /* Helium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Xe] = 8,   /* Xenon: doesn't participate in aromaticity */
+    [SMILES_ATOM_Sr] = 2,   /* Strontium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Rb] = 1,   /* Rubidium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Kr] = 2,   /* Krypton: doesn't participate in aromaticity */
     [SMILES_ATOM_UNKNOWN] = 255
 };
 
@@ -1354,6 +1378,13 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         else if (strcmp(atom_chars, "Mo") == 0) *out_type = SMILES_ATOM_Mo;
         else if (strcmp(atom_chars, "Be") == 0) *out_type = SMILES_ATOM_Be;
         else if (strcmp(atom_chars, "Ge") == 0) *out_type = SMILES_ATOM_Ge;
+        else if (strcmp(atom_chars, "Ra") == 0) *out_type = SMILES_ATOM_Ra;
+        else if (strcmp(atom_chars, "Cs") == 0) *out_type = SMILES_ATOM_Cs;
+        else if (strcmp(atom_chars, "He") == 0) *out_type = SMILES_ATOM_He;
+        else if (strcmp(atom_chars, "Xe") == 0) *out_type = SMILES_ATOM_Xe;
+        else if (strcmp(atom_chars, "Sr") == 0) *out_type = SMILES_ATOM_Sr;
+        else if (strcmp(atom_chars, "Rb") == 0) *out_type = SMILES_ATOM_Rb;
+        else if (strcmp(atom_chars, "Kr") == 0) *out_type = SMILES_ATOM_Kr;
         else if (strcmp(atom_chars, "H") == 0) *out_type = SMILES_ATOM_UNKNOWN;
         else return false;
     } else {
@@ -1412,7 +1443,7 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
 
 
 /* Helper: Allocate graph with arena allocation (single malloc for all data) */
-static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges) {
+static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges, SmilesArena* arena) {
     /* Calculate total size needed:
      *   - SmilesGraph struct
      *   - atoms array
@@ -1431,13 +1462,21 @@ static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges) {
                         col_indices_size + bond_types_size + bond_stereos_size; // Novo: adiciona bond_stereos_size
 
     /* Allocate single contiguous block */
-    char* arena = (char*)calloc(1, total_size);
-    if (!arena) return NULL;
+    char* memory_block = NULL;
+    
+    if (arena) {
+        memory_block = (char*)smiles_arena_alloc(arena, total_size);
+    } else {
+        memory_block = (char*)calloc(1, total_size);
+    }
+    
+    if (!memory_block) return NULL;
 
     /* Partition arena into sections */
-    SmilesGraph* graph = (SmilesGraph*)arena;
-    char* ptr = arena + graph_size;
+    SmilesGraph* graph = (SmilesGraph*)memory_block;
+    char* ptr = memory_block + graph_size;
 
+    graph->is_arena_alloc = (arena != NULL);
     graph->atoms = (SmilesAtom*)ptr;
     ptr += atoms_size;
 
@@ -1756,7 +1795,7 @@ static SmilesGraph* smiles_parse_old(const char* smiles_string) {
 }
 #endif /* Legacy implementation */
 
-SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) {
+SmilesGraph* smiles_parse_internal(const char* smiles_string, SmilesArena* arena, SmilesParseFlags flags) {
     if (!smiles_string || *smiles_string == '\0') {
         return NULL;
     }
@@ -2018,7 +2057,7 @@ SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) 
     }
 
     if (!error) {
-        graph = smiles_graph_alloc_arena(state.num_atoms, state.num_edges);
+        graph = smiles_graph_alloc_arena(state.num_atoms, state.num_edges, arena);
         if (graph) {
             memcpy(graph->atoms, state.atoms, state.num_atoms * sizeof(SmilesAtom));
             build_csr(graph, state.edges, state.num_edges, state.num_atoms);
@@ -2058,6 +2097,14 @@ SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) 
     return graph;
 }
 
+SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) {
+    return smiles_parse_internal(smiles_string, NULL, flags);
+}
+
+SmilesGraph* smiles_parse_into(const char* smiles_string, SmilesArena* arena, SmilesParseFlags flags) {
+    return smiles_parse_internal(smiles_string, arena, flags);
+}
+
 
 
 void smiles_graph_free(SmilesGraph* graph) {
@@ -2074,7 +2121,9 @@ void smiles_graph_free(SmilesGraph* graph) {
     }
 
     /* Arena allocation: everything in one block, single free */
-    free(graph);
+    if (!graph->is_arena_alloc) {
+        free(graph);
+    }
 }
 
 bool smiles_validate(const char* smiles_string) {
@@ -4304,7 +4353,8 @@ int smiles_detect_communities(
     }
     
     // Renumber communities to be contiguous [0, num_communities-1]
-    int* comm_map = calloc(graph->num_atoms, sizeof(int));
+    if (graph->num_atoms <= 0) return 0;
+    int* comm_map = (int*)calloc((size_t)graph->num_atoms, sizeof(int));
     if (!comm_map) return 0;
     
     for (int i = 0; i < graph->num_atoms; i++) {

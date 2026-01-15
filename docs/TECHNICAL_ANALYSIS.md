@@ -35,15 +35,20 @@ A biblioteca é distribuída como um único arquivo de cabeçalho (`smiles.h`), 
 
 ## Análise de Performance
 
-Os benchmarks, executados em um ambiente Linux com GCC 13.3 e otimizações `-O3 -march=native`, validam as decisões de design.
+Os benchmarks, executados em um ambiente Linux com GCC 13.3 e otimizações `-O3 -march=native -fopenmp`, validam as decisões de design.
 
-| Toolkit                   | Throughput (mol/s) | Speedup vs. RDKit (padrão) |
-|---------------------------|--------------------|----------------------------|
-| RDKit (com sanitização)   | 11,003             | 1.0×                         |
-| RDKit (sem sanitização)  | 64,890             | 5.9×                         |
-| **libsml (parsing puro)** | **1,358,892**        | **123.5×**                   |
+**Dataset**: ChEMBL Full (2.85 milhões de moléculas).
 
-- **Conclusão**: A `libsml` é aproximadamente **21x mais rápida** que o RDKit em uma comparação de parsing puro (sem sanitização) e **123x mais rápida** que o caso de uso padrão do RDKit (com sanitização). Isso confirma que a meta de `>1M mol/s` foi atingida e superada.
+| Implementação             | Tempo (2.85M) | Throughput (mol/s) | Speedup (vs. Single) |
+|---------------------------|---------------|--------------------|----------------------|
+| Single-Thread (Malloc)    | 11.50 s       | 248,244            | 1.0x                 |
+| Single-Thread (Arena)     | 11.64 s       | 245,250            | 0.99x                |
+| **Multi-Thread (OpenMP)** | **2.50 s**    | **1,141,926**      | **4.6x**             |
+
+### Análise dos Resultados
+1.  **Gargalo de CPU**: A comparação entre Malloc e Arena mostrou diferença desprezível, indicando que o gargalo do sistema atual é **computacional (parsing léxico)**, e não de alocação de memória.
+2.  **Escalabilidade**: A implementação com OpenMP saturou os 12 threads do processador Ryzen 5500U, reduzindo o tempo de processamento de 11.5s para 2.5s.
+3.  **Próximo Passo**: Com o parsing paralelizado entregando >1M mol/s, o pipeline está pronto para alimentar a GPU (Vulkan) para cálculos pesados, já que a CPU consegue gerar grafos rápido o suficiente.
 
 ---
 

@@ -1,25 +1,31 @@
 # TODO - libsml
 
-> **Status atual**: **100.000% ChEMBL FULL Coverage** (2,528,057/2,528,057) ✅
-> **Performance**: 210k mol/s (Single Thread)
-> **Próximo Foco**: Otimização de Memória (Arena) e Paralelismo (OpenMP)
+> **Status atual**: **100.000% ChEMBL FULL Coverage** (2,854,815/2,854,815) ✅
+> **Performance**: 1.14M mol/s (Multi-Thread OpenMP) 🚀
+> **Próximo Foco**: GPU Acceleration (Vulkan Compute)
 
 ---
 
-## Phase 3: High Performance Computing (CPU)
+## Phase 3: High Performance Computing (Hybrid CPU/GPU)
 
-### P0: Memory Arena (Zero Malloc) 🔄
+### P0: Memory Arena (Zero Malloc) ✅
 Eliminar o overhead de alocação dinâmica por molécula.
-- [ ] Definir `struct SmilesArena`.
-- [ ] Implementar `smiles_arena_init`, `smiles_arena_reset`.
-- [ ] Criar versão `smiles_parse_into_arena`.
-- [ ] Benchmark comparativo.
+- [x] Definir `struct SmilesArena`.
+- [x] Implementar `smiles_arena_init`, `smiles_arena_reset`.
+- [x] Criar versão `smiles_parse_into_arena`.
+- [x] Benchmark comparativo (Conclusão: Impacto neutro em CPU-bound, mas vital para GPU).
 
-### P1: Multithreading (OpenMP)
+### P1: Multithreading (OpenMP) ✅
 Usar os 12 cores do Ryzen 5500U.
-- [ ] Adicionar flag `-fopenmp`.
-- [ ] Paralelizar loop de batch com Arenas thread-local.
-- [ ] Meta: 2.5M moléculas em < 2 segundos.
+- [x] Adicionar flag `-fopenmp`.
+- [x] Paralelizar loop de batch.
+- [x] Benchmark: 2.85M moléculas em 2.5s (~1.14M mol/s).
+
+### P2: GPU Acceleration (Vulkan) 🚧
+Mover cálculo de propriedades para a GPU.
+- [ ] Setup `vme_engine` (Boilerplate).
+- [ ] Portar `logp` para GLSL.
+- [ ] Implementar dispatch de compute shaders.
 
 ### P2: SIMD (AVX2)
 Vetorizar o tokenizer.

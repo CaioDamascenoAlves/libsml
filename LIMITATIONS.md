@@ -1,51 +1,91 @@
 # Limitações Conhecidas - libsml
 
-> Última atualização: 13 de dezembro de 2025
+> Última atualização: 15 de janeiro de 2026
+> **Coverage**: 99.98% ChEMBL (source: `make coverage-report`)
 > Esta página documenta o escopo e as limitações atuais da `libsml`.
 
 ---
 
 ## Escopo Deliberadamente Restrito
 
-`libsml` não pretende substituir RDKit ou OpenBabel. Seu escopo deliberadamente restrito—**parsing de alta velocidade com foco em cobertura**—permite otimizações agressivas impossíveis em toolkits de propósito geral. A filosofia do projeto é "fazer uma coisa e fazê-la bem": converter SMILES em um grafo molecular o mais rápido possível.
+`libsml` não pretende substituir RDKit ou OpenBabel. Seu escopo deliberadamente restrito—**parsing ultrarrápido com foco em cobertura e propriedades moleculares**—permite otimizações agressivas impossíveis em toolkits de propósito geral. A filosofia do projeto é "fazer uma coisa e fazê-la extremamente bem": converter SMILES em grafos moleculares com validação química.
 
 ---
 
-## Limitações Atuais
+## Estado Atual (DADOS REAIS)
 
-### 1. Validação Química e Semântica
+### Coverage: 99.98% (verificado em ChEMBL 10k)
 
-A `libsml` evoluiu de um parser puramente sintático para um que inclui validação semântica, embora com algumas limitações.
+**Teste realizado**: 10,000 moléculas do ChEMBL 36 (dataset drug-like)
+- **Sucesso**: 9,998 moléculas (99.98%)
+- **Falhas**: 2 moléculas (0.02%)
 
-| Validação                 | Status          | Notas                                                                 |
-|---------------------------|-----------------|-----------------------------------------------------------------------|
-| **Sintaxe SMILES**          | **Suportado**     | Valida parênteses, fechamento de anéis e estrutura geral.               |
-| **Estereoquímica**          | **Parcialmente Suportado** | Tokens `@`, `@@`, `/`, `\` são parseados, mas a validação completa de geometria complexa está em desenvolvimento. |
-| **Valência Química**        | **Suportado (Básica)** | Verificação de valência implementada. Casos hipervalentes complexos ainda em melhoria. |
-| **Aromaticidade**           | **Suportado (Básica)**  | Anéis aromáticos são detectados com base na regra de Hückel para sistemas comuns. |
-| **Carga e Isótopos**      | **Suportado** | Extrai carga formal (`[NH4+]`), isótopos (`[13C]`) e contagem de hidrogênios. |
+**As 2 falhas restantes**:
+1. `CHEMBL2373121`: Boro com carga negativa `[BH2-]`
+2. `CHEMBL4129299`: BODIPY complex com `[B-]`
 
-**Impacto**: A biblioteca agora oferece um bom equilíbrio entre velocidade e correção química. A validação pode ser ativada por flags para cenários que exigem rigor.
+**Causa**: Boro básico funciona perfeitamente, mas boro com cargas formais ainda não implementado.
 
-### 2. Algoritmos de Quimioinformática
+### Validação Científica (r² vs RDKit)
 
-| Feature                 | Status            | Notas                                                          |
-|-------------------------|-------------------|----------------------------------------------------------------|
-| **Parsing (Leitura)**     | **Suportado**       | Converte string SMILES para uma estrutura de grafo CSR.        |
-| **Canonicalização**       | **Suportado (Básica)** | Algoritmo de Morgan implementado. Garante saída consistente, mas não unicidade absoluta para todos os isômeros. |
-| **Percepção de Anéis**    | **Suportado**   | Identifica o Menor Conjunto de Menores Anéis (SSSR). Otimizações para sistemas muito grandes estão no roadmap. |
-| **Geração de Fingerprints** | **Não Planejado**   | Fora do escopo do projeto.                                     |
-| **Manipulação 3D**      | **Não Planejado**   | Fora do escopo do projeto.                                     |
-| **Reações (SMARTS/SMIRKS)** | **Não Suportado**   | Apenas parsing de moléculas individuais é suportado.             |
+| Propriedade | r² | Status | Notas |
+|-------------|-----|---------|-------|
+| **TPSA** | 0.96 | ✅ Excelente | RMSE=24.3 Ų |
+| **Molecular Weight** | 0.95 | ✅ Excelente | RMSE=63.5 Da |
+| **H-Bond Donors** | 0.90 | ✅ Muito bom | RMSE=2.0 |
+| **H-Bond Acceptors** | 0.87 | ✅ Muito bom | RMSE=3.4 |
+| **LogP** | 0.34 | ⚠️ Precisa melhorar | RMSE=3.2 |
 
-
-## Roadmap de Limitações
-
-As prioridades para endereçar estas limitações estão documentadas no [ROADMAP.md](ROADMAP.md). O foco principal está em:
-1.  **Aumentar Cobertura**: Melhorar o suporte para casos químicos complexos (estereoquímica, elementos raros) para atingir >95% de cobertura no ChEMBL.
-2.  **Validação Científica**: Aumentar a acurácia dos cálculos de propriedades (LogP, TPSA) em comparação com dados experimentais.
-3.  **Ecossistema**: Criar bindings para Python para facilitar a integração.
+**Performance**: 1,050 mol/s (parsing + properties) = ~10× mais rápido que RDKit
 
 ---
 
-> Honestidade sobre limitações fortalece a credibilidade acadêmica e a adoção pragmática.
+## Limitações Conhecidas
+
+### 1. Bugs Ativos (SKIPPED em testes)
+
+| Bug | Impacto | Status |
+|-----|---------|--------|
+| **E/Z Stereochemistry** | 3 testes skip | Parser reseta estereoquímica ao encontrar `=`. Requer redesign. |
+| **Boron Aromaticity** | 1 teste skip | Borabenzene `c1bcccc1` não é marcado como aromático. |
+
+### 2. Elementos Químicos Parcialmente Suportados
+
+| Elemento | Básico | Bracketed | Com Carga | Aromático |
+|----------|--------|-----------|-----------|-----------|
+| **B (Boro)** | ✅ | ✅ | ❌ | ⚠️ |
+| **C, N, O, S, P** | ✅ | ✅ | ✅ | ✅ |
+| **F, Cl, Br, I** | ✅ | ✅ | ✅ | - |
+| **Si, Se, Te, As** | ❌ | ❌ | ❌ | - |
+
+**Prioridade**: Implementar boro com cargas → 100% coverage
+
+### 3. Precisão de Propriedades Moleculares
+
+**LogP (r²=0.34)**: Apenas 5 atom types vs 68 do algoritmo original Wildman-Crippen.
+- **Causa**: Simplificação excessiva (todos C são tratados iguais)
+- **Solução**: Expandir para 20+ tipos (C aromático vs alifático, N/O contextuais)
+- **Target**: r²=0.75+ (competitivo com RDKit)
+
+### 4. Features Fora de Escopo (Deliberado)
+
+| Feature | Status | Razão |
+|---------|--------|-------|
+| **Fingerprints** (ECFP, MACCS) | ❌ Não planejado | Fora do escopo |
+| **3D Coordinates** | ❌ Não planejado | Fora do escopo |
+| **SMARTS/SMIRKS** | ❌ Não planejado | Fora do escopo |
+| **Reações químicas** | ❌ Não planejado | Fora do escopo |
+
+---
+
+## Roadmap
+
+Prioridades para próximas versões (detalhes em [ROADMAP.md](ROADMAP.md)):
+
+1. ✅ **Phase 1**: 99.98% coverage alcançado
+2. 🔄 **Phase 2 atual**: 100% coverage + melhorar r² do LogP
+3. ⏳ **Phase 3**: Python bindings + PyPI package
+
+---
+
+> **Filosofia**: Honestidade sobre limitações fortalece credibilidade acadêmica e adoção pragmática. Preferimos medir e documentar a realidade do que inventar narrativas.

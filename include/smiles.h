@@ -1448,6 +1448,13 @@ static void build_csr(SmilesGraph* graph, Edge* edges, int num_edges, int num_at
 }
 
 SmilesGraph* smiles_parse(const char* smiles_string) {
+    /* Default behavior: full validation (valence + rings + aromaticity) */
+    return smiles_parse_ex(smiles_string, SMILES_PARSE_FULL_VALIDATION);
+}
+
+/* Legacy implementation (unused, kept for reference) */
+#if 0
+static SmilesGraph* smiles_parse_old(const char* smiles_string) {
     if (!smiles_string || *smiles_string == '\0') {
         return NULL;
     }
@@ -1702,6 +1709,7 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
 
     return graph;
 }
+#endif /* Legacy implementation */
 
 SmilesGraph* smiles_parse_ex(const char* smiles_string, SmilesParseFlags flags) {
     if (!smiles_string || *smiles_string == '\0') {

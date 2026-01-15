@@ -1,25 +1,35 @@
-# TODO - libsml Development Roadmap
+# ROADMAP - libsml Development
 
-> **Última atualização**: 10 de dezembro de 2025
-> **Estado**: Fase de Desenvolvimento Ativo
-> **Coverage atual**: 70.9% ChEMBL (7,092/10,000 moléculas)
-> **Objetivo**: 90%+ coverage + optimizations
+> **Última atualização**: 15 de janeiro de 2026
+> **Estado**: Phase 1 MVP COMPLETO ✅ | Phase 2 iniciando
+> **Coverage**: **99.98% ChEMBL** (9,998/10,000) - source: `make coverage-report`
+> **Performance**: 1,050 mol/s (AMD Ryzen 5 5500U, 6C/12T)
+> **Hardware**: Laptop TDP 15W — thermal throttling em cargas longas
+> **Validação**: r²=0.96 (TPSA), r²=0.95 (MW) vs RDKit
 
 ---
 
-## 🎯 Foco Atual: Aumentar Coverage ChEMBL
+## 🎯 Foco Atual: 99.98% → 100% + Melhorar Precisão Científica
 
-### Problema Identificado
-- **29.1% de falhas** no parsing ChEMBL (2,908 moléculas)
-- **RDKit parseia 100%** dessas moléculas → problema no nosso parser
-- Análise completa em `benchmarks/tools/analyze_failures.py`
+### Conquista: 99.98% Coverage! ✅
 
-### Causas Raiz (dados reais):
-1. **Estereoquímica complexa** - 532 mol (18.3% das falhas) - 10+ centros quirais
-2. **Muitos anéis** - 328 mol (11.3%) - Média de 14 anéis
-3. **Elementos raros** - 178 mol (6.1%) - Principalmente Boro (159x)
-4. **Cargas múltiplas** - 85 mol (2.9%)
-5. **Cadeias longas** - 82 mol (2.8%) - Peptídeos >200 chars
+**Situação atual (DADOS REAIS)**:
+- Total testado: 10,000 moléculas ChEMBL 36
+- Sucesso: 9,998 (99.98%)
+- Falhas: 2 (0.02%)
+
+**As 2 falhas restantes**:
+1. CHEMBL2373121: `[BH2-]` - boro com carga negativa
+2. CHEMBL4129299: `[B-]` - BODIPY complex
+
+**Causa raiz**: Boro básico funciona, mas boro com cargas ainda não implementado.
+
+### Nova Prioridade: Precisão Científica
+
+Com coverage resolvido, o foco muda para:
+1. **100% coverage** - suportar boro com cargas
+2. **Melhorar r² do LogP** - 0.34 → 0.75+ (competitivo)
+3. **Fix bugs conhecidos** - E/Z stereochemistry, aromaticity do B
 
 ---
 

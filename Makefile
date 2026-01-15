@@ -341,6 +341,19 @@ papers-thesis:
 		pdflatex main.tex
 
 # ===== UTILITIES =====
+# Coverage report (source of truth)
+coverage-report: $(BENCH_BUILD)/benchmark_stdin_batch
+	@echo "=== ChEMBL Coverage Report (Source of Truth) ==="
+	@echo ""
+	@python3 benchmarks/tools/benchmark_chembl.py \
+		--input benchmarks/datasets/chembl/chembl_small_10k.csv \
+		--binary $(BENCH_BUILD)/benchmark_stdin_batch \
+		--output benchmarks/results/chembl_10k_latest.csv \
+		2>&1 | grep -E "(moléculas|Falhas|r²|RMSE)" | head -20
+	@echo ""
+	@echo "Full report: benchmarks/results/chembl_10k_latest.csv"
+	@echo "Statistics: benchmarks/results/chembl_statistics_10000.json"
+
 # Clean build artifacts
 clean:
 	@echo "=== Cleaning Build Artifacts ==="

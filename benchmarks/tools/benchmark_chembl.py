@@ -97,16 +97,55 @@ def calculate_libsml_properties_batch(smiles_list, binary_path, timeout=600):
                     sys.stderr.write(f"Error parsing libsml output line '{line}': {e}\n")
                     results.append(None)
         return results
-            
     except subprocess.TimeoutExpired:
         sys.stderr.write(f"libsml binary timed out after {timeout} seconds\n")
         return [None] * len(smiles_list)
     except Exception as e:
         sys.stderr.write(f"Error running libsml binary: {e}\n")
         return [None] * len(smiles_list)
-
-
-
+    
+    
+def validate_property_ranges(results_df, property_ranges):
+    """
+    Valida se as propriedades calculadas estão dentro de faixas razoáveis.
+    Retorna uma lista de falhas de validação.
+    """
+    validation_failures = []
+    for index, row in results_df.iterrows():
+        smiles = row['smiles']
+        chembl_id = row['chembl_id']
+        
+        for prop, limits in property_ranges.items():
+            libsml_val = row.get(f'libsml_{prop}')
+            rdkit_val = row.get(f'rdkit_{prop}')
+            
+            # Valida libsml
+            if libsml_val is not None:
+                if libsml_val < limits['min'] or libsml_val > limits['max']:
+                    validation_failures.append({
+                        'chembl_id': chembl_id,
+                        'smiles': smiles,
+                        'property': prop,
+                        'value': libsml_val,
+                        'limits': limits,
+                        'source': 'libsml',
+                        'reason': f"Value {libsml_val} out of expected range ({limits['min']}-{limits['max']})"
+                    })
+            
+            # Valida RDKit
+            if rdkit_val is not None:
+                if rdkit_val < limits['min'] or rdkit_val > limits['max']:
+                    validation_failures.append({
+                        'chembl_id': chembl_id,
+                        'smiles': smiles,
+                        'property': prop,
+                        'value': rdkit_val,
+                        'limits': limits,
+                        'source': 'RDKit',
+                        'reason': f"Value {rdkit_val} out of expected range ({limits['min']}-{limits['max']})"
+                    })
+    return validation_failures
+    
 def benchmark_dataset(input_csv, binary_path, max_molecules=None, output_file_path=None):
     """Executa benchmark em dataset ChEMBL"""
     print(f"{'='*80}")
@@ -218,6 +257,17 @@ def benchmark_dataset(input_csv, binary_path, max_molecules=None, output_file_pa
     results_df.to_csv(output_file_path, index=False)
     print(f"\n✓ Resultados salvos: {output_file_path}")
     
+    # 4. Validação de faixa de valores
+    print(f"\nRealizando validação de faixa de valores...")
+    range_validation_failures = validate_property_ranges(results_df, PROPERTY_RANGES)
+    if range_validation_failures:
+        validation_report_path = output_file_path.parent / (output_file_path.stem + "_range_validation_failures.json")
+        with open(validation_report_path, 'w') as f:
+            json.dump(range_validation_failures, f, indent=2)
+        print(f"✗ Validação de faixa de valores encontrou {len(range_validation_failures)} falhas. Relatório salvo: {validation_report_path}")
+    else:
+        print(f"✓ Validação de faixa de valores concluída sem falhas.")
+    
     return results_df
 
 def statistical_analysis(df, output_dir):
@@ -280,7 +330,6 @@ def statistical_analysis(df, output_dir):
     print(f"✓ Estatísticas salvas: {stats_path}")
     
     return stats_results
-
 def main():
     parser = argparse.ArgumentParser(description='Benchmark ChEMBL: libsml vs RDKit')
     parser.add_argument('--input', required=True, help='ChEMBL CSV file (e.g., chembl_small_10k.csv)')

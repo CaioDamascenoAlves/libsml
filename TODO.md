@@ -1,50 +1,42 @@
 # TODO - libsml
 
 > **Status atual**: **100.000% ChEMBL FULL Coverage** (2,528,057/2,528,057) ✅
-> **Performance**: 2.5M moléculas em 12s (210,000 mol/s) - Single Thread
-> **Hardware**: AMD Ryzen 5 5500U, 17GB RAM
-> **Última atualização**: 15 de janeiro de 2026
-> **Source of truth**: `make coverage-report-libsml-full`
+> **Performance**: 210k mol/s (Single Thread)
+> **Próximo Foco**: Otimização de Memória (Arena) e Paralelismo (OpenMP)
 
 ---
 
-## Estado Atual do Projeto
+## Phase 3: High Performance Computing (CPU)
 
-### Completado (Phase 1 & 2) ✅
+### P0: Memory Arena (Zero Malloc) 🔄
+Eliminar o overhead de alocação dinâmica por molécula.
+- [ ] Definir `struct SmilesArena`.
+- [ ] Implementar `smiles_arena_init`, `smiles_arena_reset`.
+- [ ] Criar versão `smiles_parse_into_arena`.
+- [ ] Benchmark comparativo.
 
-**Core Parsing (Zero Failures on ChEMBL):**
-- ✅ Suporte TOTAL a tabela periódica orgânica e inorgânica (incluindo Te, Se, As, At, metais)
-- ✅ Suporte a hipervalência extrema (PF6-, IF7, metais coordenados)
-- ✅ Suporte a aromaticidade de heteroátomos e cátions (Te+, O+, Se+)
-- ✅ Parser robusto para erros de sintaxe (bracket case-insensitivity corrigido)
-- ✅ Estereoquímica E/Z e Tetraédrica
+### P1: Multithreading (OpenMP)
+Usar os 12 cores do Ryzen 5500U.
+- [ ] Adicionar flag `-fopenmp`.
+- [ ] Paralelizar loop de batch com Arenas thread-local.
+- [ ] Meta: 2.5M moléculas em < 2 segundos.
 
-**Propriedades Moleculares:**
-- ✅ Validação de valência ajustada para 100% da química real
-- ✅ Algoritmos de grafos (PageRank, Centrality, etc)
-- ✅ Propriedades básicas (TPSA, MW, LogP preliminar)
-
----
-
-## Próximos Passos (Phase 3 - Scale & Science)
-
-### P0: Validação Científica Rigorosa (LogP)
-Agora que processamos tudo, precisamos calcular certo.
-- [ ] Melhorar r² do LogP (alvo > 0.8)
-- [ ] Validar TPSA em dataset maior
-
-### P1: ZINC Database (Bilhões de Moléculas)
-O próximo desafio de escala.
-- [ ] Baixar amostra do ZINC20 (10M ou 100M)
-- [ ] Testar limites de memória (CSR vs Pointer)
-
-### P2: Performance Multicore
-Usar os 12 núcleos do Ryzen.
-- [ ] Implementar OpenMP no loop de batch
-- [ ] Meta: 2.5M moléculas em < 2 segundos
+### P2: SIMD (AVX2)
+Vetorizar o tokenizer.
+- [ ] Identificar hot loops com `perf`.
+- [ ] Implementar versão AVX2 para scan de strings.
 
 ---
 
-## Marcos Históricos
-- **15 Jan 2026**: 100% ChEMBL 10k (Boro support)
-- **15 Jan 2026**: 100% ChEMBL 2.5M Full (Rare elements, Hypervalency, Metals)
+## Phase 4: Scientific Validation
+
+- [ ] **LogP Melhorado**: Implementar tabela completa de Wildman-Crippen (r² > 0.8).
+- [ ] **ZINC Database**: Validar em escala de Big Data (>10M moléculas).
+
+---
+
+## Concluído (Phase 1 & 2) ✅
+
+- **Parsing**: 100% ChEMBL coverage (Orgânicos, Metais, Hipervalentes, E/Z Stereo).
+- **Algoritmos**: SSSR, Aromaticidade (Hückel), PageRank, Centrality.
+- **Infra**: Testes unitários, Benchmarks, Documentação, Hardware Spec.

@@ -171,6 +171,13 @@ typedef enum {
     SMILES_ATOM_Mo,     /* Molybdenum */
     SMILES_ATOM_Be,     /* Beryllium */
     SMILES_ATOM_Ge,     /* Germanium */
+    SMILES_ATOM_Te,     /* Tellurium */
+    SMILES_ATOM_Ag,     /* Silver */
+    SMILES_ATOM_K,      /* Potassium */
+    SMILES_ATOM_Li,     /* Lithium */
+    SMILES_ATOM_Mg,     /* Magnesium */
+    SMILES_ATOM_At,     /* Astatine */
+    SMILES_ATOM_Ar,     /* Argon */
     SMILES_ATOM_UNKNOWN
 } SmilesAtomType;
 
@@ -1080,8 +1087,13 @@ static const int MAX_VALENCE[] = {
     [SMILES_ATOM_Si] = 4,  /* Silicon - tetravalent like carbon */
     [SMILES_ATOM_As] = 5,  /* Arsenic - similar to phosphorus */
     [SMILES_ATOM_Se] = 6,  /* Selenium - similar to sulfur */
+    [SMILES_ATOM_Te] = 6,  /* Tellurium - similar to sulfur */
     [SMILES_ATOM_B] = 3,   /* Boron - trivalent */
     [SMILES_ATOM_Zn] = 2,  /* Zinc - typically divalent */
+    [SMILES_ATOM_Ag] = 1,  /* Silver */
+    [SMILES_ATOM_K] = 1,   /* Potassium */
+    [SMILES_ATOM_Li] = 1,  /* Lithium */
+    [SMILES_ATOM_Mg] = 2,  /* Magnesium */
     [SMILES_ATOM_Al] = 3,  /* Aluminum - trivalent */
     [SMILES_ATOM_Hg] = 2,  /* Mercury - typically divalent */
     [SMILES_ATOM_Sn] = 4,  /* Tin - tetravalent */
@@ -1130,6 +1142,7 @@ static const int MAX_VALENCE_AROMATIC[] = {
     [SMILES_ATOM_Si] = 4,   /* Silicon: doesn't typically participate in aromaticity */
     [SMILES_ATOM_As] = 5,   /* Arsenic: similar to P */
     [SMILES_ATOM_Se] = 6,   /* Selenium: similar to S */
+    [SMILES_ATOM_Te] = 6,   /* Tellurium: similar to S */
     [SMILES_ATOM_B] = 3,    /* Boron: can participate in aromatic systems */
     [SMILES_ATOM_Zn] = 2,   /* Zinc: typically doesn't participate in aromaticity */
     [SMILES_ATOM_Al] = 3,   /* Aluminum: doesn't participate in aromaticity */
@@ -1264,7 +1277,9 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         }
         ptr++;
 
-        if (ptr < end && islower(*ptr) && !first_is_lower) {
+        if (ptr < end && islower(*ptr)) {
+            /* Second char is always lowercase (e.g., 'e' in 'Te' or 'te') */
+            /* Read it regardless of whether first char was upper or lower */
             atom_chars[1] = *ptr;
             ptr++;
         }
@@ -1281,6 +1296,13 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         else if (strcmp(atom_chars, "Si") == 0) *out_type = SMILES_ATOM_Si;
         else if (strcmp(atom_chars, "As") == 0) *out_type = SMILES_ATOM_As;
         else if (strcmp(atom_chars, "Se") == 0) *out_type = SMILES_ATOM_Se;
+        else if (strcmp(atom_chars, "Te") == 0) *out_type = SMILES_ATOM_Te;
+        else if (strcmp(atom_chars, "Ag") == 0) *out_type = SMILES_ATOM_Ag;
+        else if (strcmp(atom_chars, "K") == 0) *out_type = SMILES_ATOM_K;
+        else if (strcmp(atom_chars, "Li") == 0) *out_type = SMILES_ATOM_Li;
+        else if (strcmp(atom_chars, "Mg") == 0) *out_type = SMILES_ATOM_Mg;
+        else if (strcmp(atom_chars, "At") == 0) *out_type = SMILES_ATOM_At;
+        else if (strcmp(atom_chars, "Ar") == 0) *out_type = SMILES_ATOM_Ar;
         else if (strcmp(atom_chars, "B") == 0) *out_type = SMILES_ATOM_B;
         else if (strcmp(atom_chars, "Zn") == 0) *out_type = SMILES_ATOM_Zn;
         else if (strcmp(atom_chars, "Al") == 0) *out_type = SMILES_ATOM_Al;
@@ -2136,6 +2158,27 @@ static int get_standard_valence(SmilesAtomType type) {
         case SMILES_ATOM_I:
             return 1;  /* Iodine: typically 1 bond (HI, RI) */
 
+        case SMILES_ATOM_Te:
+            return 2;  /* Tellurium: typically 2 bonds (H2Te) - group 16 like S, Se */
+
+        case SMILES_ATOM_Ag:
+        case SMILES_ATOM_K:
+        case SMILES_ATOM_Li:
+        case SMILES_ATOM_Na:
+            return 1;  /* Monovalent metals */
+
+        case SMILES_ATOM_Mg:
+        case SMILES_ATOM_Ca:
+        case SMILES_ATOM_Be:
+        case SMILES_ATOM_Zn:
+            return 2;  /* Divalent metals */
+
+        case SMILES_ATOM_At:
+            return 1;  /* Astatine: Halogen */
+
+        case SMILES_ATOM_Ar:
+            return 0;  /* Argon: Noble gas (should be 0, but if bonded, parser handles it) */
+
         default:
             return 0;  /* Unknown atom type - skip validation */
     }
@@ -2274,14 +2317,39 @@ static bool validate_atom_valence(const SmilesGraph* graph, int atom_idx) {
         max_valence = standard_valence + atom->charge;
     }
     
-    /* Special handling for hypervalent atoms (period 3+)
-     * These atoms can expand their valence shell using d-orbitals */
-    if (atom->type == SMILES_ATOM_S) {
-        /* Sulfur: 2 (H₂S) → 4 (SO₂) → 6 (SF₆, SO₄²⁻) */
+    /* Special handling for hypervalent atoms (period 3+) */
+    if (atom->type == SMILES_ATOM_S || atom->type == SMILES_ATOM_Se || atom->type == SMILES_ATOM_Te) {
+        /* Sulfur/Selenium/Tellurium:
+         * - Neutral: 2, 4, 6
+         * - Cation (+): Sulfonium/Telluronium -> 3 (e.g. [S+](C)(C)C)
+         * - Anion (-): e.g. [Te-]
+         * Max theoretical is 6. */
         max_valence = 6;
-    } else if (atom->type == SMILES_ATOM_P) {
-        /* Phosphorus: 3 (PH₃) → 5 (PCl₅, PO₄³⁻) */
-        max_valence = 5;
+        if (atom->charge == 1) max_valence = 5; /* Conservative estimate */
+    } else if (atom->type == SMILES_ATOM_P || atom->type == SMILES_ATOM_As) {
+        /* Phosphorus/Arsenic: 3 -> 5
+         * [P-] in PF6- has valence 6! 
+         * [PH] with 6 F has valence 7! Extreme hypervalency. */
+        if (atom->charge <= 0) {
+            max_valence = 7; /* Allow extreme coordination */
+        } else {
+            max_valence = 5;
+        }
+    } else if (atom->type == SMILES_ATOM_I || atom->type == SMILES_ATOM_At) {
+        /* Iodine/Astatine: IF7 exists -> valence 7 */
+        max_valence = 7;
+    } else if (atom->type == SMILES_ATOM_O && atom->charge == 1) {
+        /* Oxonium/Pyrylium [O+]: 3 bonds (aromatic or aliphatic) */
+        max_valence = 3;
+    }
+    
+    /* Metals in complexes can have high coordination numbers */
+    if (atom->type == SMILES_ATOM_Mg || atom->type == SMILES_ATOM_Ca || 
+        atom->type == SMILES_ATOM_Zn || atom->type == SMILES_ATOM_Fe || 
+        atom->type == SMILES_ATOM_Co || atom->type == SMILES_ATOM_Ni ||
+        atom->type == SMILES_ATOM_Ag || atom->type == SMILES_ATOM_Au ||
+        atom->type == SMILES_ATOM_Pt || atom->type == SMILES_ATOM_Pd) {
+        max_valence = 8; /* Coordination chemistry (up to 8 for heavy metals) */
     }
     
     /* Calculate actual valence from graph structure */
@@ -2650,7 +2718,20 @@ static int count_pi_electrons_in_ring(const SmilesAtom* atom, int ring_size) {
 
         case SMILES_ATOM_O:
         case SMILES_ATOM_S:
-            /* Oxygen/Sulfur: contributes lone pair = 2 π electrons */
+        case SMILES_ATOM_Se:
+        case SMILES_ATOM_Te:
+            /* If cationic (+), isoelectronic with Nitrogen (Group 15) */
+            if (atom->charge == 1) {
+                /* Behaves like Nitrogen:
+                 * - 6-ring (pyrylium/thiopyrylium): 1 π electron (like pyridine)
+                 * - 5-ring (isoxazolium): 2 π electrons (like pyrrole) - though less common
+                 */
+                if (ring_size == 5 || ring_size == 7) {
+                    return 2;
+                }
+                return 1;
+            }
+            /* Neutral: contributes lone pair = 2 π electrons (furan/thiophene like) */
             return 2;
 
         case SMILES_ATOM_B:

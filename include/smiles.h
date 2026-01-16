@@ -224,7 +224,7 @@ typedef struct {
     SmilesCIPChirality cip_chirality; /* CIP R/S/E/Z assignment (determined by smiles_assign_cip_chirality) */
 } SmilesAtom;
 
-typedef struct {
+typedef struct SmilesGraph {
     SmilesAtom* atoms;
     int num_atoms;
     
@@ -475,7 +475,7 @@ typedef struct {
     float logp;            /* Partition coefficient */
     int hbd;               /* H-bond donors */
     int hba;               /* H-bond acceptors */
-    char violation_msg[256]; /* Human-readable violations */
+    char violation_msg[512]; /* Human-readable violations */
 } LipinskiResult;
 
 /**

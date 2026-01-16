@@ -8,12 +8,15 @@
 #include "../../vme/include/vme_core.h"
 #include "../../vme/include/vme_bridge.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <omp.h>
+#include <sys/sysinfo.h>
 
-#define BATCH_SIZE 10000 // 10k moléculas por dispatch (conservador para APU)
-#define MAX_ATOMS_BATCH (BATCH_SIZE * 64) // Média segura de átomos (~640k)
+#define DEFAULT_BATCH_SIZE 16384 // Optimal: 2^14 (GPU workgroup alignment)
+#define MAX_BATCH_SIZE 50000     // Hard limit para segurança
+#define AVG_ATOMS_PER_MOL 64     // Média segura de átomos por molécula
 #define ARENA_SIZE_PER_THREAD (10 * 1024 * 1024) // 10 MB por thread OpenMP
 
 // Helper para carregar SPIR-V
@@ -29,10 +32,81 @@ uint32_t* load_spirv(const char* filename, size_t* size) {
     return code;
 }
 
-int main() {
+// Monitoramento de pressão de memória
+void check_memory_pressure() {
+    struct sysinfo info;
+    if (sysinfo(&info) != 0) return;
+
+    unsigned long free_ram_mb = info.freeram / (1024 * 1024);
+    unsigned long total_ram_mb = info.totalram / (1024 * 1024);
+    unsigned long used_percent = ((total_ram_mb - free_ram_mb) * 100) / total_ram_mb;
+
+    if (free_ram_mb < 1000) {
+        fprintf(stderr, "WARNING: Low memory (%lu MB free / %lu MB total)\n",
+                free_ram_mb, total_ram_mb);
+        fprintf(stderr, "         Consider reducing batch size to avoid OOM.\n");
+    }
+
+    if (used_percent > 80) {
+        fprintf(stderr, "WARNING: High memory usage (%lu%%). System may become unstable.\n",
+                used_percent);
+    }
+}
+
+// Validação de overflow de buffer
+void validate_atom_buffer(int atom_offset, int max_atoms, int batch_count) {
+    if (atom_offset > max_atoms * 0.95) {
+        fprintf(stderr, "WARNING: Approaching atom buffer limit (%d / %d atoms)\n",
+                atom_offset, max_atoms);
+        fprintf(stderr, "         Batch #%d may overflow. Increase MAX_ATOMS or reduce batch size.\n",
+                batch_count);
+    }
+}
+
+// Parse de argumentos CLI
+int parse_batch_size(int argc, char** argv) {
+    int batch_size = DEFAULT_BATCH_SIZE;
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--batch-size") == 0 && i + 1 < argc) {
+            batch_size = atoi(argv[i + 1]);
+            if (batch_size <= 0) {
+                fprintf(stderr, "Error: Invalid batch size '%s'. Using default %d.\n",
+                        argv[i + 1], DEFAULT_BATCH_SIZE);
+                return DEFAULT_BATCH_SIZE;
+            }
+            if (batch_size > MAX_BATCH_SIZE) {
+                fprintf(stderr, "Error: Batch size %d exceeds max %d. Clamping to max.\n",
+                        batch_size, MAX_BATCH_SIZE);
+                return MAX_BATCH_SIZE;
+            }
+            return batch_size;
+        } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+            printf("Usage: %s [options]\n", argv[0]);
+            printf("Options:\n");
+            printf("  --batch-size N    Number of molecules per GPU dispatch (default: %d, max: %d)\n",
+                   DEFAULT_BATCH_SIZE, MAX_BATCH_SIZE);
+            printf("  --help, -h        Show this help message\n");
+            exit(0);
+        }
+    }
+
+    return batch_size;
+}
+
+int main(int argc, char** argv) {
+    // Parse argumentos CLI
+    int BATCH_SIZE = parse_batch_size(argc, argv);
+    int MAX_ATOMS_BATCH = BATCH_SIZE * AVG_ATOMS_PER_MOL;
+
     printf("=== LIBSML HYBRID BENCHMARK (CPU + GPU) ===\n");
     printf("Dataset: Streaming from stdin\n");
-    printf("Batch Size: %d\n", BATCH_SIZE);
+    printf("Batch Size: %d molecules\n", BATCH_SIZE);
+    printf("Max Atoms Buffer: %d atoms (%.1f MB)\n",
+           MAX_ATOMS_BATCH, (MAX_ATOMS_BATCH * sizeof(int)) / (1024.0 * 1024.0));
+
+    // Check inicial de memória
+    check_memory_pressure();
 
     // 1. Inicializar VME (GPU)
     VmeEngine* engine = vme_init();
@@ -164,6 +238,14 @@ int main() {
         vme_bridge_transfer(graphs, count, mappedAtoms[frame], mappedMeta[frame], &atom_offset);
         clock_gettime(CLOCK_MONOTONIC, &t2);
         total_time_bridge += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
+
+        // Validar overflow de buffer
+        validate_atom_buffer(atom_offset, MAX_ATOMS_BATCH, batch_idx);
+
+        // Check de memória a cada 10 batches
+        if (batch_idx % 10 == 0) {
+            check_memory_pressure();
+        }
 
         // D. Reset Arenas (Libera memória do batch - O(1) cleanup)
         for (int i = 0; i < max_threads; i++) {

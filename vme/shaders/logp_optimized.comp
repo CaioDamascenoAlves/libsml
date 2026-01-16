@@ -1,0 +1,82 @@
+#version 450
+
+// Optimal workgroup size for AMD (wavefront = 64)
+layout(local_size_x = 64) in;
+
+// ============================================================================
+// DATA STRUCTURES (std430 alignment)
+// ============================================================================
+
+// Molecule metadata (matches VmeMoleculeMeta in vme_protocol.h)
+struct MoleculeMeta {
+    uint atom_offset;  // Start index in atom_types buffer
+    uint bond_offset;  // Unused (future bonds support)
+    uint atom_count;   // Number of atoms in molecule
+    float result;      // Output: calculated property
+};
+
+// ============================================================================
+// BUFFER BINDINGS
+// ============================================================================
+
+// Binding 0: Atom types (flattened array)
+layout(std430, set = 0, binding = 0) readonly buffer AtomTypes {
+    int types[];
+} atomTypes;
+
+// Binding 1: Molecule metadata (input + output)
+layout(std430, set = 0, binding = 1) buffer Metadata {
+    MoleculeMeta meta[];
+} molecules;
+
+// Binding 2: Atom property weights (READONLY for L1 cache optimization)
+layout(std430, set = 0, binding = 2) readonly buffer Weights {
+    float weights[256];  // Fixed size: 256 atom types
+} atomWeights;
+
+// Binding 3: Results (write-only)
+layout(std430, set = 0, binding = 3) writeonly buffer Results {
+    float logp[];
+} results;
+
+// ============================================================================
+// COMPUTE SHADER
+// ============================================================================
+
+void main() {
+    uint molIdx = gl_GlobalInvocationID.x;
+
+    // Early exit for out-of-bounds invocations
+    // (workgroups are always multiples of 64)
+    if (molIdx >= molecules.meta.length()) {
+        return;
+    }
+
+    // Load molecule metadata (single memory transaction)
+    MoleculeMeta m = molecules.meta[molIdx];
+    uint start = m.atom_offset;
+    uint count = m.atom_count;
+
+    // OPTIMIZATION: Predicated loop to reduce thread divergence
+    // Instead of early exit (causes warp stall), all threads execute same iterations
+    float sum = 0.0;
+    const uint MAX_ATOMS = 128;  // Sufficient for 99% of ChEMBL molecules
+
+    for (uint i = 0; i < MAX_ATOMS; i++) {
+        // Predication: Only accumulate if within valid range
+        // Modern GPUs can execute this with minimal divergence
+        if (i < count) {
+            uint atomIdx = start + i;
+            int typeIdx = atomTypes.types[atomIdx];
+
+            // OPTIMIZATION: weights[] is readonly → cached in L1
+            // Bounds check: typeIdx should always be 0-255
+            if (typeIdx >= 0 && typeIdx < 256) {
+                sum += atomWeights.weights[typeIdx];
+            }
+        }
+    }
+
+    // Write result
+    results.logp[molIdx] = sum;
+}

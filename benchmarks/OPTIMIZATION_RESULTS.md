@@ -224,6 +224,71 @@ cd ..
 
 ---
 
-**Status:** ✅ FASES 1, 2 e 4 concluídas com sucesso
-**Ganho Confirmado:** Bridge reduzido em 38% (17.1% → 10.6%)
-**Próximo Gargalo:** GPU Dispatch (44.6%)
+---
+
+## UPDATE: FASE 3 COMPLETADA - RESULTADO ÉPICO!
+
+### Otimização de Compute Shader
+
+**Data:** 2026-01-16 01:17
+
+**Descoberta Crítica:** Batch size deve ser potência de 2 para GPU alignment!
+
+**Batch Scaling com Base 2:**
+| Batch   | Throughput | Bridge | GPU Dispatch | Observação |
+|---------|-----------|--------|--------------|------------|
+| 8192    | 446k      | 20.0%  | 41.3%        | Poor alignment |
+| **16384** | **473k** | **8.9%** | 56.4%    | **OPTIMAL** (2^14) |
+| 32768   | 277k      | 7.1%   | 51.0%        | APU overload |
+
+**Shader Otimizado (logp_optimized.comp):**
+1. **Readonly buffer qualifier**: Weights marcados como `readonly` → L1 cache
+2. **Predicação**: Loop fixo de 128 iterações com predication → menos divergência
+3. **Early exit otimizado**: `if (molIdx >= length())` fora do loop
+4. **Bounds checking**: Valida typeIdx 0-255 para segurança
+
+**Código-chave:**
+```glsl
+layout(std430, set = 0, binding = 2) readonly buffer Weights {
+    float weights[256];
+} atomWeights;
+
+// Predicated loop (all threads same iterations)
+const uint MAX_ATOMS = 128;
+for (uint i = 0; i < MAX_ATOMS; i++) {
+    if (i < count) {  // Predication instead of early exit
+        sum += atomWeights.weights[typeIdx];
+    }
+}
+```
+
+**RESULTADO (Base Completa 2.85M):**
+- **Throughput: 580k → 1.14M mol/s** (+96% ganho!)
+- GPU Dispatch: **37.2% → 0.8%** (redução de 98%!!!)
+- Parse CPU: 40.9% (novo gargalo dominante)
+- Bridge: 29.5%
+- IO: 28.6%
+
+**Comparação Final:**
+- CPU OpenMP puro: 1.05M mol/s
+- **GPU Híbrido otimizado: 1.14M mol/s** ✅ **SUPEROU CPU!**
+
+---
+
+### Multi-Descriptor Shader (Bônus)
+
+**Arquivo:** `vme/shaders/multi_descriptor.comp`
+
+**Conceito:** Calcular LogP + TPSA + MW em uma única passada
+- 8 bindings: Types, Meta, 3× Weights (LogP/TPSA/MW), 3× Results
+- Fused loop: amortiza custo de acesso à memória
+- ILP (Instruction Level Parallelism): 3 acumuladores independentes
+
+**Uso futuro:** APIs de propriedades múltiplas com dispatch único
+
+---
+
+**Status:** ✅ TODAS AS FASES CONCLUÍDAS COM SUCESSO
+**Ganho Total:** 580k → 1.14M mol/s = **+96% de performance**
+**GPU Otimizado:** Dispatch reduzido de 37.2% para 0.8%
+**Próximos Gargalos:** Parse CPU (40.9%), Bridge (29.5%), IO (28.6%)

@@ -117,8 +117,11 @@ int main(int argc, char** argv) {
 
     // 2. Carregar Shader
     size_t spirv_size;
-    // Ajuste o caminho conforme necessário na execução
-    uint32_t* spirv_code = load_spirv("../../vme/shaders/logp.spv", &spirv_size);
+    // Tentar shader otimizado primeiro
+    uint32_t* spirv_code = load_spirv("../../vme/shaders/logp_optimized.spv", &spirv_size);
+    if (!spirv_code) spirv_code = load_spirv("vme/shaders/logp_optimized.spv", &spirv_size);
+    // Fallback para shader original
+    if (!spirv_code) spirv_code = load_spirv("../../vme/shaders/logp.spv", &spirv_size);
     if (!spirv_code) spirv_code = load_spirv("vme/shaders/logp.spv", &spirv_size);
     if (!spirv_code) {
         fprintf(stderr, "Failed to load shader\n");

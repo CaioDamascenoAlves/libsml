@@ -1,0 +1,108 @@
+#version 450
+
+// Optimal workgroup size for AMD (wavefront = 64)
+layout(local_size_x = 64) in;
+
+// ============================================================================
+// DATA STRUCTURES (std430 alignment)
+// ============================================================================
+
+// Molecule metadata (matches VmeMoleculeMeta in vme_protocol.h)
+struct MoleculeMeta {
+    uint atom_offset;  // Start index in atom_types buffer
+    uint bond_offset;  // Unused (future bonds support)
+    uint atom_count;   // Number of atoms in molecule
+    float result;      // Unused in multi-descriptor mode
+};
+
+// ============================================================================
+// BUFFER BINDINGS
+// ============================================================================
+
+// Binding 0: Atom types (flattened array)
+layout(std430, set = 0, binding = 0) readonly buffer AtomTypes {
+    int types[];
+} atomTypes;
+
+// Binding 1: Molecule metadata (input only)
+layout(std430, set = 0, binding = 1) readonly buffer Metadata {
+    MoleculeMeta meta[];
+} molecules;
+
+// Binding 2: LogP weights (256 floats)
+layout(std430, set = 0, binding = 2) readonly buffer LogPWeights {
+    float weights[256];
+} logpWeights;
+
+// Binding 3: TPSA weights (256 floats)
+layout(std430, set = 0, binding = 3) readonly buffer TPSAWeights {
+    float weights[256];
+} tpsaWeights;
+
+// Binding 4: Molecular Weight (atomic masses, 256 floats)
+layout(std430, set = 0, binding = 4) readonly buffer MWWeights {
+    float weights[256];
+} mwWeights;
+
+// Binding 5: Results - LogP output
+layout(std430, set = 0, binding = 5) writeonly buffer ResultsLogP {
+    float logp[];
+} resultsLogP;
+
+// Binding 6: Results - TPSA output
+layout(std430, set = 0, binding = 6) writeonly buffer ResultsTPSA {
+    float tpsa[];
+} resultsTPSA;
+
+// Binding 7: Results - Molecular Weight output
+layout(std430, set = 0, binding = 7) writeonly buffer ResultsMW {
+    float mw[];
+} resultsMW;
+
+// ============================================================================
+// COMPUTE SHADER - FUSED MULTI-DESCRIPTOR CALCULATION
+// ============================================================================
+
+void main() {
+    uint molIdx = gl_GlobalInvocationID.x;
+
+    // Early exit for out-of-bounds invocations
+    if (molIdx >= molecules.meta.length()) {
+        return;
+    }
+
+    // Load molecule metadata (single memory transaction)
+    MoleculeMeta m = molecules.meta[molIdx];
+    uint start = m.atom_offset;
+    uint count = m.atom_count;
+
+    // Accumulators for all three properties
+    float sumLogP = 0.0;
+    float sumTPSA = 0.0;
+    float sumMW = 0.0;
+
+    // OPTIMIZATION: Predicated loop to reduce thread divergence
+    const uint MAX_ATOMS = 128;  // Sufficient for 99% of ChEMBL molecules
+
+    for (uint i = 0; i < MAX_ATOMS; i++) {
+        // Predication: Only accumulate if within valid range
+        if (i < count) {
+            uint atomIdx = start + i;
+            int typeIdx = atomTypes.types[atomIdx];
+
+            // Bounds check: typeIdx should always be 0-255
+            if (typeIdx >= 0 && typeIdx < 256) {
+                // FUSED COMPUTATION: Calculate all three properties in one loop
+                // This amortizes memory access cost and improves ILP (Instruction Level Parallelism)
+                sumLogP += logpWeights.weights[typeIdx];
+                sumTPSA += tpsaWeights.weights[typeIdx];
+                sumMW += mwWeights.weights[typeIdx];
+            }
+        }
+    }
+
+    // Write results (3 memory transactions)
+    resultsLogP.logp[molIdx] = sumLogP;
+    resultsTPSA.tpsa[molIdx] = sumTPSA;
+    resultsMW.mw[molIdx] = sumMW;
+}

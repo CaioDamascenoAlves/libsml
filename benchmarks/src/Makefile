@@ -48,7 +48,7 @@ $(BIN_OMP): benchmark_stdin_omp.c
 	$(CC) $(CFLAGS) $(OMP_FLAGS) -o $@ $< $(LDFLAGS)
 
 $(BIN_HYBRID): benchmark_hybrid_full.c
-	$(CC) $(CFLAGS) -I../../vme/include $(OMP_FLAGS) -o $@ $< ../../vme/src/vme_core.c ../../vme/src/vme_bridge.c $(LDFLAGS) -lvulkan
+	$(CC) $(CFLAGS) -I../../vme/include $(OMP_FLAGS) -o $@ $< ../../vme/src/vme_core.c ../../vme/src/vme_bridge.c ../../vme/src/vme_swar.c $(LDFLAGS) -lvulkan
 
 # ==============================================================================
 # REGRAS DE PERFORMANCE (C PURO - BASE COMPLETA)

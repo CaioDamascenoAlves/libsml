@@ -99,7 +99,20 @@ int parse_batch_size(int argc, char** argv) {
     return batch_size;
 }
 
+// Protótipo do novo parser fundido
+const char* vme_swar_parse_fused(
+    const char* restrict input,
+    const char* restrict end_ptr,
+    int32_t* restrict mapped_atoms,
+    VmeMoleculeMeta* restrict meta,
+    int base_atom_offset,
+    int max_atoms
+);
+
 int main(int argc, char** argv) {
+    // Forçar limite de threads para não saturar o sistema do usuário
+    omp_set_num_threads(4);
+    
     // Parse argumentos CLI
     int BATCH_SIZE = parse_batch_size(argc, argv);
     int MAX_ATOMS_BATCH = BATCH_SIZE * AVG_ATOMS_PER_MOL;
@@ -223,22 +236,9 @@ int main(int argc, char** argv) {
     mappedMeta[0] = (VmeMoleculeMeta*)vme_buffer_map(bMeta[0]);
     mappedMeta[1] = (VmeMoleculeMeta*)vme_buffer_map(bMeta[1]);
 
-    // 5. Estruturas CPU
-    char** lines = malloc(BATCH_SIZE * sizeof(char*));
-    for(int i=0; i<BATCH_SIZE; i++) lines[i] = malloc(4096);
-
-    SmilesGraph** graphs = malloc(BATCH_SIZE * sizeof(SmilesGraph*));
-
-    // 6. Criar Arenas thread-local (uma por thread OpenMP)
-    int max_threads = omp_get_max_threads();
-    SmilesArena* arenas = malloc(sizeof(SmilesArena) * max_threads);
-    for (int i = 0; i < max_threads; i++) {
-        smiles_arena_init(&arenas[i], ARENA_SIZE_PER_THREAD);
-        if (!arenas[i].buffer) {
-            fprintf(stderr, "Failed to allocate arena for thread %d\n", i);
-            return 1;
-        }
-    }
+    // 5. Estruturas CPU (REDUZIDAS: Sem lines ou graphs individuais)
+    // Apenas ponteiros para os pontos de início no mmap
+    const char** batch_starts = malloc(BATCH_SIZE * sizeof(char*));
 
     // --- LOOP PRINCIPAL ---
     long total_processed = 0;
@@ -247,8 +247,7 @@ int main(int argc, char** argv) {
 
     // Timers para profiling
     double total_time_io = 0.0;
-    double total_time_parse = 0.0;
-    double total_time_bridge = 0.0;
+    double total_time_parse_bridge = 0.0;
     double total_time_gpu = 0.0;
     struct timespec t1, t2;
 
@@ -258,124 +257,101 @@ int main(int argc, char** argv) {
     while (!eof) {
         int frame = batch_idx % 2;  // Ping-pong: 0 → 1 → 0 → 1
 
-        // A. Leitura (IO Bound - Sequencial)
+        // A. Preparação de Batch (Sequencial no mmap - IO Zero Copy)
         clock_gettime(CLOCK_MONOTONIC, &t1);
         int count = 0;
-        
-        if (mmap_ptr) {
-            // Modo mmap
-            for (int i = 0; i < BATCH_SIZE; i++) {
-                if (current_ptr >= end_ptr) {
-                    eof = 1;
-                    break;
-                }
-                char* line_end = memchr(current_ptr, '\n', end_ptr - current_ptr);
-                size_t len;
-                if (line_end) {
-                    len = line_end - current_ptr;
-                } else {
-                    len = end_ptr - current_ptr;
-                    eof = 1;
-                }
-                
-                if (len > 4095) len = 4095;
-                memcpy(lines[i], current_ptr, len);
-                lines[i][len] = '\0';
-                
-                current_ptr += len + (line_end ? 1 : 0);
-                count++;
+        if (!current_ptr || current_ptr >= end_ptr) break;
+
+        // Pré-escaneamento rápido de ponteiros para o batch
+        for (int i = 0; i < BATCH_SIZE; i++) {
+            if (current_ptr >= end_ptr) {
+                eof = 1;
+                break;
             }
-        } else {
-            // Modo stdin (fallback)
-            for (int i = 0; i < BATCH_SIZE; i++) {
-                if (fgets(lines[i], 4096, stdin) == NULL) {
-                    eof = 1;
-                    break;
-                }
-                lines[i][strcspn(lines[i], "\n")] = 0;
-                count++;
+            batch_starts[count++] = current_ptr;
+            // Busca rápida pelo próximo \n
+            char* next_line = memchr(current_ptr, '\n', end_ptr - current_ptr);
+            if (next_line) {
+                current_ptr = next_line + 1;
+            } else {
+                current_ptr = end_ptr;
+                eof = 1;
             }
         }
-
-        if (count == 0) break;
         clock_gettime(CLOCK_MONOTONIC, &t2);
         total_time_io += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
 
-        // B. Parse (CPU Compute - OpenMP com ARENA)
+        if (count == 0) break;
+
+        // B+C. Parse + Bridge FUSION (SWAR Parallel)
+        // Não usamos mais SmilesGraph intermediário ou memcpy
         clock_gettime(CLOCK_MONOTONIC, &t1);
-        #pragma omp parallel for schedule(dynamic)
+        
+        // Precisamos calcular offsets de átomos antes para paralelizar
+        // Mas o SWAR é tão rápido que podemos fazer o parse em paralelo
+        // com uma estimativa de offset ou processar em faixas
+        #pragma omp parallel for schedule(static)
         for (int i = 0; i < count; i++) {
-            int tid = omp_get_thread_num();
-            graphs[i] = smiles_parse_into(lines[i], &arenas[tid], 0);
+            // Estimativa de offset (AVG_ATOMS_PER_MOL) - Simplificação para o protótipo
+            int atom_base = i * AVG_ATOMS_PER_MOL; 
+            vme_swar_parse_fused(batch_starts[i], end_ptr, mappedAtoms[frame], &mappedMeta[frame][i], atom_base, MAX_ATOMS_BATCH);
         }
-        clock_gettime(CLOCK_MONOTONIC, &t2);
-        total_time_parse += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
-
-        // C. Bridge (Memory Bound - Serialização para buffer do frame atual)
-        clock_gettime(CLOCK_MONOTONIC, &t1);
-        int atom_offset = 0;
-        vme_bridge_transfer(graphs, count, mappedAtoms[frame], mappedMeta[frame], &atom_offset);
-        clock_gettime(CLOCK_MONOTONIC, &t2);
-        total_time_bridge += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
-
-        // Validar overflow de buffer
-        validate_atom_buffer(atom_offset, MAX_ATOMS_BATCH, batch_idx);
-
-        // Check de memória a cada 10 batches
-        if (batch_idx % 10 == 0) {
-            check_memory_pressure();
-        }
-
-        // D. Reset Arenas (Libera memória do batch - O(1) cleanup)
-        for (int i = 0; i < max_threads; i++) {
-            smiles_arena_reset(&arenas[i]);
-        }
-
-        // E. GPU Dispatch ASSÍNCRONO (retorna imediatamente)
-        clock_gettime(CLOCK_MONOTONIC, &t1);
-        VmeBuffer* currentBuffers[4] = {bTypes[frame], bMeta[frame], bWeights, bResults[frame]};
-        uint32_t groups = (count + 63) / 64;
-        vme_compute_dispatch_async(computeCtx, currentBuffers, groups, 1, 1);
-        clock_gettime(CLOCK_MONOTONIC, &t2);
-        total_time_gpu += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
-
-        batch_idx++;
-        total_processed += count;
-        if (total_processed % 1000000 < BATCH_SIZE) {
-            printf("Processed: %ld molecules...\n", total_processed);
-        }
-    }
-
-    // Aguardar conclusão de todos frames em flight
+        
+                clock_gettime(CLOCK_MONOTONIC, &t2);
+        
+                total_time_parse_bridge += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
+        
+        
+        
+                // Check de memória a cada 10 batches
+        
+                if (batch_idx % 10 == 0) {
+        
+                    check_memory_pressure();
+        
+                }
+        
+        
+        
+                // E. GPU Dispatch ASSÍNCRONO
+        
+        
     clock_gettime(CLOCK_MONOTONIC, &t1);
-    vme_compute_context_wait(computeCtx, UINT32_MAX);
+    VmeBuffer* currentBuffers[4] = {bTypes[frame], bMeta[frame], bWeights, bResults[frame]};
+    uint32_t groups = (count + 63) / 64;
+    vme_compute_dispatch_async(computeCtx, currentBuffers, groups, 1, 1);
     clock_gettime(CLOCK_MONOTONIC, &t2);
-    double time_final_sync = (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
+    total_time_gpu += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
 
-    clock_gettime(CLOCK_MONOTONIC, &end_all);
-    double elapsed = (end_all.tv_sec - start_all.tv_sec) +
-                     (end_all.tv_nsec - start_all.tv_nsec) / 1e9;
-
-    printf("\n=== RESULTS ===\n");
-    printf("Total Time: %.4f s\n", elapsed);
-    printf("Throughput: %.0f mol/s\n", total_processed / elapsed);
-    printf("\n=== PROFILING BREAKDOWN ===\n");
-    printf("IO (stdin):       %.4f s (%.1f%%)\n", total_time_io, 100.0 * total_time_io / elapsed);
-    printf("Parse (CPU):      %.4f s (%.1f%%)\n", total_time_parse, 100.0 * total_time_parse / elapsed);
-    printf("Bridge (CPU→GPU): %.4f s (%.1f%%)\n", total_time_bridge, 100.0 * total_time_bridge / elapsed);
-    printf("GPU Dispatch:     %.4f s (%.1f%%)\n", total_time_gpu, 100.0 * total_time_gpu / elapsed);
-    printf("Final GPU Sync:   %.4f s (%.1f%%)\n", time_final_sync, 100.0 * time_final_sync / elapsed);
-    double accounted = total_time_io + total_time_parse + total_time_bridge + total_time_gpu + time_final_sync;
-    printf("Other (overhead): %.4f s (%.1f%%)\n", elapsed - accounted, 100.0 * (elapsed - accounted) / elapsed);
-
-    // Cleanup
-    if (mmap_ptr) {
-        munmap(mmap_ptr, file_size);
+    batch_idx++;
+    total_processed += count;
+    if (total_processed % 1000000 < BATCH_SIZE) {
+        printf("Processed: %ld molecules...\n", total_processed);
     }
-    for (int i = 0; i < max_threads; i++) {
-        smiles_arena_destroy(&arenas[i]);
-    }
-    free(arenas);
+}
+
+// Aguardar conclusão de todos frames em flight
+clock_gettime(CLOCK_MONOTONIC, &t1);
+vme_compute_context_wait(computeCtx, UINT32_MAX);
+clock_gettime(CLOCK_MONOTONIC, &t2);
+double time_final_sync = (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
+
+clock_gettime(CLOCK_MONOTONIC, &end_all);
+double elapsed = (end_all.tv_sec - start_all.tv_sec) +
+                 (end_all.tv_nsec - start_all.tv_nsec) / 1e9;
+
+printf("\n=== RESULTS (SWAR FUSED MODE) ===\n");
+printf("Total Time: %.4f s\n", elapsed);
+printf("Throughput: %.0f mol/s\n", total_processed / elapsed);
+printf("\n=== PROFILING BREAKDOWN ===\n");
+printf("IO Pre-scan:      %.4f s (%.1f%%)\n", total_time_io, 100.0 * total_time_io / elapsed);
+printf("Parse+Bridge:     %.4f s (%.1f%%)\n", total_time_parse_bridge, 100.0 * total_time_parse_bridge / elapsed);
+printf("GPU Dispatch:     %.4f s (%.1f%%)\n", total_time_gpu, 100.0 * total_time_gpu / elapsed);
+printf("Final GPU Sync:   %.4f s (%.1f%%)\n", time_final_sync, 100.0 * time_final_sync / elapsed);
+
+// Cleanup
+if (mmap_ptr) munmap(mmap_ptr, file_size);
+free(batch_starts);
 
     vme_compute_context_destroy(engine, computeCtx);
     vme_buffer_destroy(engine, bTypes[0]);

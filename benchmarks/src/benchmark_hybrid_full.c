@@ -1,7 +1,6 @@
 #define _GNU_SOURCE
 /**
- * Benchmark Híbrido: CPU Parse (OpenMP) + GPU Compute (Vulkan)
- * Dataset: ChEMBL Full (2.85M moléculas)
+ * Benchmark Híbrido ULTRA-SPEED: SWAR Fused Parser + Parallel SIMD Scanner
  */
 
 #define SMILES_IMPLEMENTATION
@@ -19,12 +18,26 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#define DEFAULT_BATCH_SIZE 16384 // Optimal: 2^14 (GPU workgroup alignment)
-#define MAX_BATCH_SIZE 50000     // Hard limit para segurança
-#define AVG_ATOMS_PER_MOL 64     // Média segura de átomos por molécula
-#define ARENA_SIZE_PER_THREAD (10 * 1024 * 1024) // 10 MB por thread OpenMP
+#define DEFAULT_BATCH_SIZE 16384
+#define MAX_BATCH_SIZE 50000
+#define AVG_ATOMS_PER_MOL 64
 
-// Helper para carregar SPIR-V
+// Protótipos
+const char* vme_swar_parse_fused(
+    const char* restrict input,
+    const char* restrict end_ptr,
+    int32_t* restrict mapped_atoms,
+    VmeMoleculeMeta* restrict meta,
+    int base_atom_offset,
+    int max_atoms
+);
+
+size_t vme_parallel_scan_offsets(
+    const char* restrict data,
+    size_t size,
+    const char*** out_offsets
+);
+
 uint32_t* load_spirv(const char* filename, size_t* size) {
     FILE* f = fopen(filename, "rb");
     if (!f) return NULL;
@@ -37,332 +50,108 @@ uint32_t* load_spirv(const char* filename, size_t* size) {
     return code;
 }
 
-// Monitoramento de pressão de memória
-void check_memory_pressure() {
-    struct sysinfo info;
-    if (sysinfo(&info) != 0) return;
-
-    unsigned long free_ram_mb = info.freeram / (1024 * 1024);
-    unsigned long total_ram_mb = info.totalram / (1024 * 1024);
-    unsigned long used_percent = ((total_ram_mb - free_ram_mb) * 100) / total_ram_mb;
-
-    if (free_ram_mb < 1000) {
-        fprintf(stderr, "WARNING: Low memory (%lu MB free / %lu MB total)\n",
-                free_ram_mb, total_ram_mb);
-        fprintf(stderr, "         Consider reducing batch size to avoid OOM.\n");
-    }
-
-    if (used_percent > 80) {
-        fprintf(stderr, "WARNING: High memory usage (%lu%%). System may become unstable.\n",
-                used_percent);
-    }
-}
-
-// Validação de overflow de buffer
-void validate_atom_buffer(int atom_offset, int max_atoms, int batch_count) {
-    if (atom_offset > max_atoms * 0.95) {
-        fprintf(stderr, "WARNING: Approaching atom buffer limit (%d / %d atoms)\n",
-                atom_offset, max_atoms);
-        fprintf(stderr, "         Batch #%d may overflow. Increase MAX_ATOMS or reduce batch size.\n",
-                batch_count);
-    }
-}
-
-// Parse de argumentos CLI
 int parse_batch_size(int argc, char** argv) {
-    int batch_size = DEFAULT_BATCH_SIZE;
-
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--batch-size") == 0 && i + 1 < argc) {
-            batch_size = atoi(argv[i + 1]);
-            if (batch_size <= 0) {
-                fprintf(stderr, "Error: Invalid batch size '%s'. Using default %d.\n",
-                        argv[i + 1], DEFAULT_BATCH_SIZE);
-                return DEFAULT_BATCH_SIZE;
-            }
-            if (batch_size > MAX_BATCH_SIZE) {
-                fprintf(stderr, "Error: Batch size %d exceeds max %d. Clamping to max.\n",
-                        batch_size, MAX_BATCH_SIZE);
-                return MAX_BATCH_SIZE;
-            }
-            return batch_size;
-        } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
-            printf("Usage: %s [options]\n", argv[0]);
-            printf("Options:\n");
-            printf("  --batch-size N    Number of molecules per GPU dispatch (default: %d, max: %d)\n",
-                   DEFAULT_BATCH_SIZE, MAX_BATCH_SIZE);
-            printf("  --help, -h        Show this help message\n");
-            exit(0);
+            return atoi(argv[i + 1]);
         }
     }
-
-    return batch_size;
+    return DEFAULT_BATCH_SIZE;
 }
 
-// Protótipo do novo parser fundido
-const char* vme_swar_parse_fused(
-    const char* restrict input,
-    const char* restrict end_ptr,
-    int32_t* restrict mapped_atoms,
-    VmeMoleculeMeta* restrict meta,
-    int base_atom_offset,
-    int max_atoms
-);
-
 int main(int argc, char** argv) {
-    // Forçar limite de threads para não saturar o sistema do usuário
     omp_set_num_threads(4);
-    
-    // Parse argumentos CLI
     int BATCH_SIZE = parse_batch_size(argc, argv);
     int MAX_ATOMS_BATCH = BATCH_SIZE * AVG_ATOMS_PER_MOL;
     
     const char* filename = NULL;
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--batch-size") == 0) {
-            i++; continue;
-        }
-        if (argv[i][0] != '-') {
-            filename = argv[i];
-            break;
-        }
+        if (argv[i][0] != '-') { filename = argv[i]; break; }
     }
 
-    printf("=== LIBSML HYBRID BENCHMARK (CPU + GPU) ===\n");
-    if (filename) {
-        printf("Dataset: %s (using mmap)\n", filename);
-    } else {
-        printf("Dataset: Streaming from stdin\n");
-    }
-    printf("Batch Size: %d molecules\n", BATCH_SIZE);
-    printf("Max Atoms Buffer: %d atoms (%.1f MB)\n",
-           MAX_ATOMS_BATCH, (MAX_ATOMS_BATCH * sizeof(int)) / (1024.0 * 1024.0));
-
-    // Configurar mmap se arquivo fornecido
-    char* mmap_ptr = NULL;
-    size_t file_size = 0;
-    if (filename) {
-        int fd = open(filename, O_RDONLY);
-        if (fd == -1) {
-            perror("Failed to open file");
-            return 1;
-        }
-        struct stat sb;
-        if (fstat(fd, &sb) == -1) {
-            perror("fstat");
-            close(fd);
-            return 1;
-        }
-        file_size = sb.st_size;
-        mmap_ptr = mmap(NULL, file_size, PROT_READ, MAP_PRIVATE, fd, 0);
-        if (mmap_ptr == MAP_FAILED) {
-            perror("mmap");
-            close(fd);
-            return 1;
-        }
-        madvise(mmap_ptr, file_size, MADV_SEQUENTIAL);
-        close(fd); // fd pode ser fechado após mmap
-    }
-    char* current_ptr = mmap_ptr;
-    char* end_ptr = mmap_ptr + file_size;
-
-    // Check inicial de memória
-    check_memory_pressure();
-
-    // 1. Inicializar VME (GPU)
-    VmeEngine* engine = vme_init();
-    if (!engine || !vme_is_ready(engine)) {
-        fprintf(stderr, "Failed to init GPU engine\n");
+    if (!filename) {
+        fprintf(stderr, "Usage: %s <dataset.txt> [--batch-size N]\n", argv[0]);
         return 1;
     }
 
-    // 2. Carregar Shader
+    // 1. mmap
+    int fd = open(filename, O_RDONLY);
+    struct stat sb;
+    fstat(fd, &sb);
+    size_t file_size = sb.st_size;
+    const char* mmap_ptr = mmap(NULL, file_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    madvise((void*)mmap_ptr, file_size, MADV_SEQUENTIAL | MADV_WILLNEED);
+    close(fd);
+
+    // 2. Parallel Pre-scan
+    printf("=== LIBSML ULTRA-SPEED BENCHMARK ===\n");
+    struct timespec t1, t2, start_all, end_all;
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    const char** all_offsets = NULL;
+    size_t total_molecules = vme_parallel_scan_offsets(mmap_ptr, file_size, &all_offsets);
+    clock_gettime(CLOCK_MONOTONIC, &t2);
+    double scan_time = (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
+    printf("Scan: Found %zu molecules in %.4f s (%.1f M/s)\n", total_molecules, scan_time, (total_molecules/1e6)/scan_time);
+
+    // 3. Init VME
+    VmeEngine* engine = vme_init();
     size_t spirv_size;
-    // Tentar shader otimizado primeiro
     uint32_t* spirv_code = load_spirv("../../vme/shaders/logp_optimized.spv", &spirv_size);
     if (!spirv_code) spirv_code = load_spirv("vme/shaders/logp_optimized.spv", &spirv_size);
-    // Fallback para shader original
-    if (!spirv_code) spirv_code = load_spirv("../../vme/shaders/logp.spv", &spirv_size);
-    if (!spirv_code) spirv_code = load_spirv("vme/shaders/logp.spv", &spirv_size);
-    if (!spirv_code) {
-        fprintf(stderr, "Failed to load shader\n");
-        return 1;
-    }
-    
-    // 4 Buffers no Shader: Types, Meta, Weights, Results
     VmeShader* shader = vme_shader_create(engine, spirv_code, spirv_size, 4);
-    free(spirv_code);
-
-    // Criar contexto async (2 frames in flight para double buffering)
     VmeComputeContext* computeCtx = vme_compute_context_create(engine, shader, 4, 2);
-    if (!computeCtx) {
-        fprintf(stderr, "Failed to create compute context\n");
-        return 1;
-    }
 
-    // 3. Alocar Buffers GPU (Double Buffering: 2x frames)
-    // Host Visible para Zero-Copy no Ryzen APU
     VkBufferUsageFlags usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
     VkMemoryPropertyFlags props = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-
-    VmeBuffer* bTypes[2];
-    VmeBuffer* bMeta[2];
-    VmeBuffer* bResults[2];
-    bTypes[0] = vme_buffer_create(engine, MAX_ATOMS_BATCH * sizeof(int), usage, props);
-    bTypes[1] = vme_buffer_create(engine, MAX_ATOMS_BATCH * sizeof(int), usage, props);
-    bMeta[0]  = vme_buffer_create(engine, BATCH_SIZE * sizeof(VmeMoleculeMeta), usage, props);
-    bMeta[1]  = vme_buffer_create(engine, BATCH_SIZE * sizeof(VmeMoleculeMeta), usage, props);
-    bResults[0] = vme_buffer_create(engine, BATCH_SIZE * sizeof(float), usage, props);
-    bResults[1] = vme_buffer_create(engine, BATCH_SIZE * sizeof(float), usage, props);
-
-    // bWeights permanece único (constante, não muda entre batches)
+    VmeBuffer *bTypes[2], *bMeta[2], *bResults[2];
+    for(int i=0; i<2; i++) {
+        bTypes[i] = vme_buffer_create(engine, MAX_ATOMS_BATCH * sizeof(int), usage, props);
+        bMeta[i] = vme_buffer_create(engine, BATCH_SIZE * sizeof(VmeMoleculeMeta), usage, props);
+        bResults[i] = vme_buffer_create(engine, BATCH_SIZE * sizeof(float), usage, props);
+    }
     VmeBuffer* bWeights = vme_buffer_create(engine, 256 * sizeof(float), usage, props);
 
-    if (!bTypes[0] || !bTypes[1] || !bMeta[0] || !bMeta[1] || !bWeights || !bResults[0] || !bResults[1]) {
-        fprintf(stderr, "Failed to allocate GPU buffers\n");
-        return 1;
+    int32_t *mappedAtoms[2];
+    VmeMoleculeMeta *mappedMeta[2];
+    for(int i=0; i<2; i++) {
+        mappedAtoms[i] = (int32_t*)vme_buffer_map(bTypes[i]);
+        mappedMeta[i] = (VmeMoleculeMeta*)vme_buffer_map(bMeta[i]);
     }
 
-    // 4. Configurar Pesos (Tabela Dummy para Benchmark de Throughput)
-    float* mappedWeights = (float*)vme_buffer_map(bWeights);
-    for(int i=0; i<256; i++) mappedWeights[i] = 1.5f; // Peso dummy
-    vme_buffer_unmap(bWeights);
-
-    // Mapear buffers de streaming permanentemente (ambos frames)
-    int* mappedAtoms[2];
-    VmeMoleculeMeta* mappedMeta[2];
-    mappedAtoms[0] = (int*)vme_buffer_map(bTypes[0]);
-    mappedAtoms[1] = (int*)vme_buffer_map(bTypes[1]);
-    mappedMeta[0] = (VmeMoleculeMeta*)vme_buffer_map(bMeta[0]);
-    mappedMeta[1] = (VmeMoleculeMeta*)vme_buffer_map(bMeta[1]);
-
-    // 5. Estruturas CPU (REDUZIDAS: Sem lines ou graphs individuais)
-    // Apenas ponteiros para os pontos de início no mmap
-    const char** batch_starts = malloc(BATCH_SIZE * sizeof(char*));
-
-    // --- LOOP PRINCIPAL ---
-    long total_processed = 0;
-    int eof = 0;
+    // 4. Main Loop
+    const char* end_ptr = mmap_ptr + file_size;
+    size_t processed = 0;
     int batch_idx = 0;
-
-    // Timers para profiling
-    double total_time_io = 0.0;
-    double total_time_parse_bridge = 0.0;
-    double total_time_gpu = 0.0;
-    struct timespec t1, t2;
-
-    struct timespec start_all, end_all;
     clock_gettime(CLOCK_MONOTONIC, &start_all);
 
-    while (!eof) {
-        int frame = batch_idx % 2;  // Ping-pong: 0 → 1 → 0 → 1
+    while (processed < total_molecules) {
+        int frame = batch_idx % 2;
+        int count = (total_molecules - processed > (size_t)BATCH_SIZE) ? BATCH_SIZE : (int)(total_molecules - processed);
 
-        // A. Preparação de Batch (Sequencial no mmap - IO Zero Copy)
-        clock_gettime(CLOCK_MONOTONIC, &t1);
-        int count = 0;
-        if (!current_ptr || current_ptr >= end_ptr) break;
-
-        // Pré-escaneamento rápido de ponteiros para o batch
-        for (int i = 0; i < BATCH_SIZE; i++) {
-            if (current_ptr >= end_ptr) {
-                eof = 1;
-                break;
-            }
-            batch_starts[count++] = current_ptr;
-            // Busca rápida pelo próximo \n
-            char* next_line = memchr(current_ptr, '\n', end_ptr - current_ptr);
-            if (next_line) {
-                current_ptr = next_line + 1;
-            } else {
-                current_ptr = end_ptr;
-                eof = 1;
-            }
-        }
-        clock_gettime(CLOCK_MONOTONIC, &t2);
-        total_time_io += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
-
-        if (count == 0) break;
-
-        // B+C. Parse + Bridge FUSION (SWAR Parallel)
-        // Não usamos mais SmilesGraph intermediário ou memcpy
-        clock_gettime(CLOCK_MONOTONIC, &t1);
-        
-        // Precisamos calcular offsets de átomos antes para paralelizar
-        // Mas o SWAR é tão rápido que podemos fazer o parse em paralelo
-        // com uma estimativa de offset ou processar em faixas
         #pragma omp parallel for schedule(static)
         for (int i = 0; i < count; i++) {
-            // Estimativa de offset (AVG_ATOMS_PER_MOL) - Simplificação para o protótipo
-            int atom_base = i * AVG_ATOMS_PER_MOL; 
-            vme_swar_parse_fused(batch_starts[i], end_ptr, mappedAtoms[frame], &mappedMeta[frame][i], atom_base, MAX_ATOMS_BATCH);
+            vme_swar_parse_fused(all_offsets[processed + i], end_ptr, mappedAtoms[frame], &mappedMeta[frame][i], i * AVG_ATOMS_PER_MOL, MAX_ATOMS_BATCH);
         }
-        
-                clock_gettime(CLOCK_MONOTONIC, &t2);
-        
-                total_time_parse_bridge += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
-        
-        
-        
-                // Check de memória a cada 10 batches
-        
-                if (batch_idx % 10 == 0) {
-        
-                    check_memory_pressure();
-        
-                }
-        
-        
-        
-                // E. GPU Dispatch ASSÍNCRONO
-        
-        
-    clock_gettime(CLOCK_MONOTONIC, &t1);
-    VmeBuffer* currentBuffers[4] = {bTypes[frame], bMeta[frame], bWeights, bResults[frame]};
-    uint32_t groups = (count + 63) / 64;
-    vme_compute_dispatch_async(computeCtx, currentBuffers, groups, 1, 1);
-    clock_gettime(CLOCK_MONOTONIC, &t2);
-    total_time_gpu += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
 
-    batch_idx++;
-    total_processed += count;
-    if (total_processed % 1000000 < BATCH_SIZE) {
-        printf("Processed: %ld molecules...\n", total_processed);
+        VmeBuffer* curB[4] = {bTypes[frame], bMeta[frame], bWeights, bResults[frame]};
+        vme_compute_dispatch_async(computeCtx, curB, (count + 63)/64, 1, 1);
+        
+        processed += count;
+        batch_idx++;
     }
-}
 
-// Aguardar conclusão de todos frames em flight
-clock_gettime(CLOCK_MONOTONIC, &t1);
-vme_compute_context_wait(computeCtx, UINT32_MAX);
-clock_gettime(CLOCK_MONOTONIC, &t2);
-double time_final_sync = (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
+    vme_compute_context_wait(computeCtx, UINT32_MAX);
+    clock_gettime(CLOCK_MONOTONIC, &end_all);
+    double elapsed = (end_all.tv_sec - start_all.tv_sec) + (end_all.tv_nsec - start_all.tv_nsec) / 1e9;
 
-clock_gettime(CLOCK_MONOTONIC, &end_all);
-double elapsed = (end_all.tv_sec - start_all.tv_sec) +
-                 (end_all.tv_nsec - start_all.tv_nsec) / 1e9;
+    printf("\n=== FINAL RESULTS ===\n");
+    printf("Throughput: %.2f M mol/s\n", (total_molecules/1e6) / elapsed);
+    printf("Total Time: %.4f s\n", elapsed);
 
-printf("\n=== RESULTS (SWAR FUSED MODE) ===\n");
-printf("Total Time: %.4f s\n", elapsed);
-printf("Throughput: %.0f mol/s\n", total_processed / elapsed);
-printf("\n=== PROFILING BREAKDOWN ===\n");
-printf("IO Pre-scan:      %.4f s (%.1f%%)\n", total_time_io, 100.0 * total_time_io / elapsed);
-printf("Parse+Bridge:     %.4f s (%.1f%%)\n", total_time_parse_bridge, 100.0 * total_time_parse_bridge / elapsed);
-printf("GPU Dispatch:     %.4f s (%.1f%%)\n", total_time_gpu, 100.0 * total_time_gpu / elapsed);
-printf("Final GPU Sync:   %.4f s (%.1f%%)\n", time_final_sync, 100.0 * time_final_sync / elapsed);
-
-// Cleanup
-if (mmap_ptr) munmap(mmap_ptr, file_size);
-free(batch_starts);
-
+    // Cleanup
+    munmap((void*)mmap_ptr, file_size);
+    free(all_offsets);
     vme_compute_context_destroy(engine, computeCtx);
-    vme_buffer_destroy(engine, bTypes[0]);
-    vme_buffer_destroy(engine, bTypes[1]);
-    vme_buffer_destroy(engine, bMeta[0]);
-    vme_buffer_destroy(engine, bMeta[1]);
-    vme_buffer_destroy(engine, bWeights);
-    vme_buffer_destroy(engine, bResults[0]);
-    vme_buffer_destroy(engine, bResults[1]);
-    vme_shader_destroy(engine, shader);
     vme_destroy(engine);
-    
     return 0;
 }

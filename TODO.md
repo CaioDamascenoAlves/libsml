@@ -23,9 +23,12 @@ Usar os 12 cores do Ryzen 5500U.
 
 ### P2: GPU Acceleration (Vulkan) 🚧
 Mover cálculo de propriedades para a GPU.
-- [ ] Setup `vme_engine` (Boilerplate).
-- [ ] Portar `logp` para GLSL.
-- [ ] Implementar dispatch de compute shaders.
+- [x] Setup `vme_engine` (Boilerplate, Device Selection, Queues).
+- [x] Gerenciamento de Memória (Buffers, Mapping, Staging).
+- [x] Portar `logp` para GLSL (Compute Shader batch).
+- [x] Engine de Execução (Dispatch, Barriers, Multi-buffer binding).
+- [ ] **Integração**: Converter `SmilesGraph` (CPU) para `VmeBuffer` (GPU).
+- [ ] Benchmark Híbrido: CPU Parse -> GPU Compute.
 
 ### P2: SIMD (AVX2)
 Vetorizar o tokenizer.

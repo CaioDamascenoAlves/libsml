@@ -40,9 +40,11 @@ Com a CPU saturada (1.14M mol/s via OpenMP), o próximo salto de ordem de magnit
 ### Sprint 8: GPU Compute (Vulkan) 🚧
 **Objetivo**: Mover a matemática para a GPU.
 
-- [ ] Setup `vme_engine` e validação de drivers.
-- [ ] Portar algoritmos (LogP, TPSA) para GLSL.
+- [x] Setup `vme_engine` e validação de drivers.
+- [x] Portar algoritmos (LogP, TPSA) para GLSL.
+- [x] Implementar Batch Processing na GPU.
 - [ ] Implementar pipeline híbrido (CPU Parse -> GPU Compute).
+- **Status**: Engine VME funcional e testada (TDD Green). Próximo: Integração.
 
 ### Sprint 9: ZINC Database (Big Data)
 **Objetivo**: Processar dataset que não cabe na RAM (Stream Processing).

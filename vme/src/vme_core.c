@@ -30,6 +30,25 @@ struct VmeShader {
     uint32_t bufferCount;
 };
 
+struct VmeComputeContext {
+    VkDevice device;
+    VkQueue computeQueue;
+    VkCommandPool commandPool;
+    VmeShader* shader;
+
+    uint32_t maxFramesInFlight;
+    uint32_t currentFrame;
+
+    VkDescriptorPool descriptorPool;
+    VkDescriptorSet* descriptorSets;
+    VkCommandBuffer* commandBuffers;
+    VkFence* fences;
+
+    VkDescriptorBufferInfo* bufferInfos;
+    VkWriteDescriptorSet* writeDescriptors;
+    uint32_t bufferCount;
+};
+
 static uint32_t findMemoryType(VkPhysicalDevice physicalDevice, uint32_t typeFilter, VkMemoryPropertyFlags properties) {
     VkPhysicalDeviceMemoryProperties memProps;
     vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProps);
@@ -169,34 +188,171 @@ void vme_shader_destroy(VmeEngine* engine, VmeShader* s) {
     }
 }
 
+VmeComputeContext* vme_compute_context_create(VmeEngine* engine, VmeShader* shader, uint32_t bufferCount, uint32_t maxFramesInFlight) {
+    if (!engine || !shader || bufferCount == 0 || maxFramesInFlight == 0) return NULL;
+
+    VmeComputeContext* ctx = calloc(1, sizeof(VmeComputeContext));
+    if (!ctx) return NULL;
+
+    ctx->device = engine->device;
+    ctx->computeQueue = engine->computeQueue;
+    ctx->commandPool = engine->commandPool;
+    ctx->shader = shader;
+    ctx->maxFramesInFlight = maxFramesInFlight;
+    ctx->currentFrame = 0;
+    ctx->bufferCount = bufferCount;
+
+    VkDescriptorPoolSize poolSize = {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, bufferCount * maxFramesInFlight};
+    VkDescriptorPoolCreateInfo poolInfo = {
+        VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0,
+        maxFramesInFlight, 1, &poolSize
+    };
+    if (vkCreateDescriptorPool(ctx->device, &poolInfo, NULL, &ctx->descriptorPool) != VK_SUCCESS) {
+        free(ctx);
+        return NULL;
+    }
+
+    ctx->descriptorSets = malloc(sizeof(VkDescriptorSet) * maxFramesInFlight);
+    VkDescriptorSetLayout* layouts = malloc(sizeof(VkDescriptorSetLayout) * maxFramesInFlight);
+    for (uint32_t i = 0; i < maxFramesInFlight; i++) layouts[i] = shader->descriptorSetLayout;
+    VkDescriptorSetAllocateInfo allocInfo = {
+        VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL,
+        ctx->descriptorPool, maxFramesInFlight, layouts
+    };
+    if (vkAllocateDescriptorSets(ctx->device, &allocInfo, ctx->descriptorSets) != VK_SUCCESS) {
+        free(layouts);
+        vkDestroyDescriptorPool(ctx->device, ctx->descriptorPool, NULL);
+        free(ctx->descriptorSets);
+        free(ctx);
+        return NULL;
+    }
+    free(layouts);
+
+    VkCommandBufferAllocateInfo cmdInfo = {
+        VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL,
+        ctx->commandPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY, maxFramesInFlight
+    };
+    ctx->commandBuffers = malloc(sizeof(VkCommandBuffer) * maxFramesInFlight);
+    if (vkAllocateCommandBuffers(ctx->device, &cmdInfo, ctx->commandBuffers) != VK_SUCCESS) {
+        vkDestroyDescriptorPool(ctx->device, ctx->descriptorPool, NULL);
+        free(ctx->descriptorSets);
+        free(ctx->commandBuffers);
+        free(ctx);
+        return NULL;
+    }
+
+    ctx->fences = malloc(sizeof(VkFence) * maxFramesInFlight);
+    VkFenceCreateInfo fenceInfo = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, NULL, VK_FENCE_CREATE_SIGNALED_BIT};
+    for (uint32_t i = 0; i < maxFramesInFlight; i++) {
+        if (vkCreateFence(ctx->device, &fenceInfo, NULL, &ctx->fences[i]) != VK_SUCCESS) {
+            for (uint32_t j = 0; j < i; j++) vkDestroyFence(ctx->device, ctx->fences[j], NULL);
+            vkFreeCommandBuffers(ctx->device, ctx->commandPool, maxFramesInFlight, ctx->commandBuffers);
+            vkDestroyDescriptorPool(ctx->device, ctx->descriptorPool, NULL);
+            free(ctx->fences);
+            free(ctx->commandBuffers);
+            free(ctx->descriptorSets);
+            free(ctx);
+            return NULL;
+        }
+    }
+
+    ctx->bufferInfos = malloc(sizeof(VkDescriptorBufferInfo) * bufferCount);
+    ctx->writeDescriptors = malloc(sizeof(VkWriteDescriptorSet) * bufferCount);
+
+    return ctx;
+}
+
+uint32_t vme_compute_dispatch_async(VmeComputeContext* ctx, VmeBuffer** buffers, uint32_t x, uint32_t y, uint32_t z) {
+    if (!ctx || !buffers) return UINT32_MAX;
+
+    uint32_t frame = ctx->currentFrame;
+
+    vkWaitForFences(ctx->device, 1, &ctx->fences[frame], VK_TRUE, UINT64_MAX);
+    vkResetFences(ctx->device, 1, &ctx->fences[frame]);
+
+    for (uint32_t i = 0; i < ctx->bufferCount; i++) {
+        ctx->bufferInfos[i].buffer = buffers[i]->buffer;
+        ctx->bufferInfos[i].offset = 0;
+        ctx->bufferInfos[i].range = buffers[i]->size;
+
+        ctx->writeDescriptors[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        ctx->writeDescriptors[i].pNext = NULL;
+        ctx->writeDescriptors[i].dstSet = ctx->descriptorSets[frame];
+        ctx->writeDescriptors[i].dstBinding = i;
+        ctx->writeDescriptors[i].dstArrayElement = 0;
+        ctx->writeDescriptors[i].descriptorCount = 1;
+        ctx->writeDescriptors[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        ctx->writeDescriptors[i].pImageInfo = NULL;
+        ctx->writeDescriptors[i].pBufferInfo = &ctx->bufferInfos[i];
+        ctx->writeDescriptors[i].pTexelBufferView = NULL;
+    }
+    vkUpdateDescriptorSets(ctx->device, ctx->bufferCount, ctx->writeDescriptors, 0, NULL);
+
+    vkResetCommandBuffer(ctx->commandBuffers[frame], 0);
+    VkCommandBufferBeginInfo beginInfo = {
+        VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
+        VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL
+    };
+    vkBeginCommandBuffer(ctx->commandBuffers[frame], &beginInfo);
+    vkCmdBindPipeline(ctx->commandBuffers[frame], VK_PIPELINE_BIND_POINT_COMPUTE, ctx->shader->pipeline);
+    vkCmdBindDescriptorSets(ctx->commandBuffers[frame], VK_PIPELINE_BIND_POINT_COMPUTE,
+                            ctx->shader->pipelineLayout, 0, 1, &ctx->descriptorSets[frame], 0, NULL);
+    vkCmdDispatch(ctx->commandBuffers[frame], x, y, z);
+    vkEndCommandBuffer(ctx->commandBuffers[frame]);
+
+    VkSubmitInfo submitInfo = {
+        VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL,
+        0, NULL, NULL,
+        1, &ctx->commandBuffers[frame],
+        0, NULL
+    };
+    vkQueueSubmit(ctx->computeQueue, 1, &submitInfo, ctx->fences[frame]);
+
+    ctx->currentFrame = (frame + 1) % ctx->maxFramesInFlight;
+    return frame;
+}
+
 void vme_compute_run(VmeEngine* engine, VmeShader* s, VmeBuffer** buffers, uint32_t count, uint32_t x, uint32_t y, uint32_t z) {
     if (!engine || !s || !buffers || count != s->bufferCount) return;
-    VkDescriptorPoolSize ps = {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, count};
-    VkDescriptorPoolCreateInfo pi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, 1, 1, &ps};
-    VkDescriptorPool pool; if (vkCreateDescriptorPool(engine->device, &pi, NULL, &pool) != VK_SUCCESS) return;
-    VkDescriptorSetAllocateInfo ai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, pool, 1, &s->descriptorSetLayout};
-    VkDescriptorSet ds; if (vkAllocateDescriptorSets(engine->device, &ai, &ds) != VK_SUCCESS) { vkDestroyDescriptorPool(engine->device, pool, NULL); return; }
-    VkDescriptorBufferInfo* bi = malloc(sizeof(VkDescriptorBufferInfo) * count);
-    VkWriteDescriptorSet* w = malloc(sizeof(VkWriteDescriptorSet) * count);
-    for (uint32_t i = 0; i < count; i++) {
-        bi[i] = (VkDescriptorBufferInfo){buffers[i]->buffer, 0, buffers[i]->size};
-        w[i] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, ds, i, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, NULL, &bi[i], NULL};
+
+    VmeComputeContext* ctx = vme_compute_context_create(engine, s, count, 1);
+    if (!ctx) return;
+
+    vme_compute_dispatch_async(ctx, buffers, x, y, z);
+    vme_compute_context_wait(ctx, 0);
+
+    vme_compute_context_destroy(engine, ctx);
+}
+
+void vme_compute_context_wait(VmeComputeContext* ctx, uint32_t frameIndex) {
+    if (!ctx) return;
+    if (frameIndex == UINT32_MAX) {
+        vkWaitForFences(ctx->device, ctx->maxFramesInFlight, ctx->fences, VK_TRUE, UINT64_MAX);
+    } else if (frameIndex < ctx->maxFramesInFlight) {
+        vkWaitForFences(ctx->device, 1, &ctx->fences[frameIndex], VK_TRUE, UINT64_MAX);
     }
-    vkUpdateDescriptorSets(engine->device, count, w, 0, NULL);
-    VkCommandBufferAllocateInfo ci = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, engine->commandPool, VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1};
-    VkCommandBuffer cb; if (vkAllocateCommandBuffers(engine->device, &ci, &cb) != VK_SUCCESS) { free(bi); free(w); vkDestroyDescriptorPool(engine->device, pool, NULL); return; }
-    VkCommandBufferBeginInfo begin = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL};
-    vkBeginCommandBuffer(cb, &begin);
-    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, s->pipeline);
-    vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, s->pipelineLayout, 0, 1, &ds, 0, NULL);
-    vkCmdDispatch(cb, x, y, z);
-    vkEndCommandBuffer(cb);
-    VkSubmitInfo sub = {VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 0, NULL, NULL, 1, &cb, 0, NULL};
-    vkQueueSubmit(engine->computeQueue, 1, &sub, VK_NULL_HANDLE);
-    vkQueueWaitIdle(engine->computeQueue);
-    vkFreeCommandBuffers(engine->device, engine->commandPool, 1, &cb);
-    vkDestroyDescriptorPool(engine->device, pool, NULL);
-    free(bi); free(w);
+}
+
+void vme_compute_context_destroy(VmeEngine* engine, VmeComputeContext* ctx) {
+    if (!ctx || !engine) return;
+
+    vkWaitForFences(ctx->device, ctx->maxFramesInFlight, ctx->fences, VK_TRUE, UINT64_MAX);
+
+    for (uint32_t i = 0; i < ctx->maxFramesInFlight; i++) {
+        vkDestroyFence(ctx->device, ctx->fences[i], NULL);
+    }
+    free(ctx->fences);
+
+    vkFreeCommandBuffers(ctx->device, ctx->commandPool, ctx->maxFramesInFlight, ctx->commandBuffers);
+    free(ctx->commandBuffers);
+
+    vkDestroyDescriptorPool(ctx->device, ctx->descriptorPool, NULL);
+    free(ctx->descriptorSets);
+
+    free(ctx->bufferInfos);
+    free(ctx->writeDescriptors);
+
+    free(ctx);
 }
 
 const char* vme_get_gpu_name(VmeEngine* engine) { return engine ? engine->gpuName : NULL; }

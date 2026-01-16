@@ -3,8 +3,21 @@ CC = gcc
 CFLAGS = -Wall -Wextra -std=c99 -I../../vme/include
 LDFLAGS = -lvulkan
 
+TARGETS = test_vme_init test_vme_buffer test_vme_compute test_vme_logp
+
+all: $(TARGETS)
+
 test_vme_init: test_vme_init.c ../../vme/src/vme_core.c
 	$(CC) $(CFLAGS) -o $@ test_vme_init.c ../../vme/src/vme_core.c $(LDFLAGS)
 
+test_vme_buffer: test_vme_buffer.c ../../vme/src/vme_core.c
+	$(CC) $(CFLAGS) -o $@ test_vme_buffer.c ../../vme/src/vme_core.c $(LDFLAGS)
+
+test_vme_compute: test_vme_compute.c ../../vme/src/vme_core.c
+	$(CC) $(CFLAGS) -o $@ test_vme_compute.c ../../vme/src/vme_core.c $(LDFLAGS)
+
+test_vme_logp: test_vme_logp.c ../../vme/src/vme_core.c
+	$(CC) $(CFLAGS) -o $@ test_vme_logp.c ../../vme/src/vme_core.c $(LDFLAGS)
+
 clean:
-	rm -f test_vme_init
+	rm -f $(TARGETS)

@@ -1,0 +1,23 @@
+#version 450
+
+layout(local_size_x = 64) in;
+
+layout(set = 0, binding = 0) buffer AtomTypes { int types[]; } atomTypes;
+layout(set = 0, binding = 1) buffer Offsets { int offsets[]; } moleculeOffsets;
+layout(set = 0, binding = 2) buffer Weights { float weights[]; } atomWeights;
+layout(set = 0, binding = 3) buffer Results { float logp[]; } results;
+
+void main() {
+    uint molIdx = gl_GlobalInvocationID.x;
+    
+    int start = moleculeOffsets.offsets[molIdx];
+    int end = moleculeOffsets.offsets[molIdx + 1];
+    
+    float sum = 0.0;
+    for (int i = start; i < end; i++) {
+        int typeIdx = atomTypes.types[i];
+        sum += atomWeights.weights[typeIdx];
+    }
+    
+    results.logp[molIdx] = sum;
+}

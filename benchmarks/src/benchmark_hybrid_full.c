@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 /**
  * Benchmark Híbrido: CPU Parse (OpenMP) + GPU Compute (Vulkan)
  * Dataset: ChEMBL Full (2.85M moléculas)
@@ -13,6 +14,10 @@
 #include <time.h>
 #include <omp.h>
 #include <sys/sysinfo.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 #define DEFAULT_BATCH_SIZE 16384 // Optimal: 2^14 (GPU workgroup alignment)
 #define MAX_BATCH_SIZE 50000     // Hard limit para segurança
@@ -98,12 +103,55 @@ int main(int argc, char** argv) {
     // Parse argumentos CLI
     int BATCH_SIZE = parse_batch_size(argc, argv);
     int MAX_ATOMS_BATCH = BATCH_SIZE * AVG_ATOMS_PER_MOL;
+    
+    const char* filename = NULL;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--batch-size") == 0) {
+            i++; continue;
+        }
+        if (argv[i][0] != '-') {
+            filename = argv[i];
+            break;
+        }
+    }
 
     printf("=== LIBSML HYBRID BENCHMARK (CPU + GPU) ===\n");
-    printf("Dataset: Streaming from stdin\n");
+    if (filename) {
+        printf("Dataset: %s (using mmap)\n", filename);
+    } else {
+        printf("Dataset: Streaming from stdin\n");
+    }
     printf("Batch Size: %d molecules\n", BATCH_SIZE);
     printf("Max Atoms Buffer: %d atoms (%.1f MB)\n",
            MAX_ATOMS_BATCH, (MAX_ATOMS_BATCH * sizeof(int)) / (1024.0 * 1024.0));
+
+    // Configurar mmap se arquivo fornecido
+    char* mmap_ptr = NULL;
+    size_t file_size = 0;
+    if (filename) {
+        int fd = open(filename, O_RDONLY);
+        if (fd == -1) {
+            perror("Failed to open file");
+            return 1;
+        }
+        struct stat sb;
+        if (fstat(fd, &sb) == -1) {
+            perror("fstat");
+            close(fd);
+            return 1;
+        }
+        file_size = sb.st_size;
+        mmap_ptr = mmap(NULL, file_size, PROT_READ, MAP_PRIVATE, fd, 0);
+        if (mmap_ptr == MAP_FAILED) {
+            perror("mmap");
+            close(fd);
+            return 1;
+        }
+        madvise(mmap_ptr, file_size, MADV_SEQUENTIAL);
+        close(fd); // fd pode ser fechado após mmap
+    }
+    char* current_ptr = mmap_ptr;
+    char* end_ptr = mmap_ptr + file_size;
 
     // Check inicial de memória
     check_memory_pressure();
@@ -213,14 +261,42 @@ int main(int argc, char** argv) {
         // A. Leitura (IO Bound - Sequencial)
         clock_gettime(CLOCK_MONOTONIC, &t1);
         int count = 0;
-        for (int i = 0; i < BATCH_SIZE; i++) {
-            if (fgets(lines[i], 4096, stdin) == NULL) {
-                eof = 1;
-                break;
+        
+        if (mmap_ptr) {
+            // Modo mmap
+            for (int i = 0; i < BATCH_SIZE; i++) {
+                if (current_ptr >= end_ptr) {
+                    eof = 1;
+                    break;
+                }
+                char* line_end = memchr(current_ptr, '\n', end_ptr - current_ptr);
+                size_t len;
+                if (line_end) {
+                    len = line_end - current_ptr;
+                } else {
+                    len = end_ptr - current_ptr;
+                    eof = 1;
+                }
+                
+                if (len > 4095) len = 4095;
+                memcpy(lines[i], current_ptr, len);
+                lines[i][len] = '\0';
+                
+                current_ptr += len + (line_end ? 1 : 0);
+                count++;
             }
-            lines[i][strcspn(lines[i], "\n")] = 0;
-            count++;
+        } else {
+            // Modo stdin (fallback)
+            for (int i = 0; i < BATCH_SIZE; i++) {
+                if (fgets(lines[i], 4096, stdin) == NULL) {
+                    eof = 1;
+                    break;
+                }
+                lines[i][strcspn(lines[i], "\n")] = 0;
+                count++;
+            }
         }
+
         if (count == 0) break;
         clock_gettime(CLOCK_MONOTONIC, &t2);
         total_time_io += (t2.tv_sec - t1.tv_sec) + (t2.tv_nsec - t1.tv_nsec) / 1e9;
@@ -293,6 +369,9 @@ int main(int argc, char** argv) {
     printf("Other (overhead): %.4f s (%.1f%%)\n", elapsed - accounted, 100.0 * (elapsed - accounted) / elapsed);
 
     // Cleanup
+    if (mmap_ptr) {
+        munmap(mmap_ptr, file_size);
+    }
     for (int i = 0; i < max_threads; i++) {
         smiles_arena_destroy(&arenas[i]);
     }

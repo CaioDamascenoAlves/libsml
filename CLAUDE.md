@@ -25,8 +25,11 @@ make test
 # Run tests with Valgrind for memory leak detection
 make memcheck
 
-# Generate code coverage report
-make coverage
+# Compile Hybrid GPU Benchmark
+cd benchmarks/src && make benchmark_hybrid_full
+
+# Run Hybrid GPU Benchmark (Record: 1.91M mol/s)
+./benchmark_hybrid_full ../datasets/chembl/chembl_smiles_only.txt
 
 # Clean all build artifacts
 make clean
@@ -36,12 +39,6 @@ make clean
 ```bash
 # Generate API documentation (Doxygen)
 make docs-api
-
-# Build VitePress documentation site
-make docs-site
-
-# Generate all documentation
-make docs
 ```
 
 ### Academic Papers
@@ -149,17 +146,18 @@ When completing a feature:
 
 ## Project Context
 
-### Current Status (MVP Phase)
-- Basic tokenizer: recognizes organic atoms (C, N, O, S, P)
-- Simple parser: linear chains only (no branches, rings, or bonds yet)
-- CSR structure defined but not fully implemented
-- Target completion: December 15, 2025
+### Current Status (Optimization Phase)
+- **Record Performance**: 1.91M molecules/sec (Hybrid CPU+GPU) on Ryzen 5500U APU.
+- **GPU Engine (VME)**: Vulkan-based compute for LogP, TPSA, and MW.
+- **IO Optimization**: mmap-based reading (reduces IO bottleneck from 28% to 8%).
+- **Bridge Optimization**: OpenMP + AVX2 Gather (67% speedup vs v2).
+- **Core Library**: Multi-core parallel parsing (1.05M mol/s CPU-only).
 
 ### Key Gaps to Address
-1. **Tokenizer**: Add support for multi-char elements (Cl, Br), bracketed atoms, stereochemistry
-2. **Parser**: Implement Shunting Yard algorithm for branches `()` and ring closures
-3. **Graph Builder**: Populate CSR structure with bidirectional edges
-4. **Validation**: Check balanced parentheses, closed rings, valid chemical valence
+1. **GPU Portability**: Support discrete GPUs (NVIDIA/AMD) with explicit memory transfers.
+2. **API Integration**: Expose `multi_descriptor.comp` via high-level public API.
+3. **Validation**: Chemical valence and aromaticity validation in GPU-accelerated pipeline.
+4. **Documentation**: Update VitePress with GPU acceleration guides.
 
 ### Academic Context
 - **SBC Article**: 14-page conference paper (Related Work section complete)

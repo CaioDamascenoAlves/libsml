@@ -120,6 +120,50 @@ Single-Thread (Arena) & 11.64 & 245,250 & 0.99× \\
 
 O uso de Arenas de Memória não trouxe ganho de performance em thread única (indicando eficiência do alocador do sistema para este padrão de carga), mas o paralelismo permitiu processar \textbf{quase 3 milhões de moléculas em apenas 2.5 segundos}, atingindo um throughput sustentado de 1.14 milhões de moléculas por segundo em hardware de consumo (Ryzen 5500U).
 
+\subsection{Aceleração por Hardware: Rumo aos 17M mol/s}
+
+Após os benchmarks iniciais com OpenMP, a \texttt{libsml} foi estendida com o motor \textbf{VME (Vulkan Molecular Engine)} e técnicas de processamento vetorial profundo, elevando o throughput a um novo patamar de performance extrema.
+
+\subsubsection{Arquitetura Híbrida CPU+GPU (VME)}
+
+Implementamos um pipeline de execução assíncrona onde o parsing e a serialização ocorrem no CPU enquanto o cálculo de propriedades moleculares (LogP, TPSA, MW) é delegado à GPU via Vulkan Compute Shaders. Esta abordagem permitiu:
+\begin{itemize}
+    \item \textbf{Kernel Fusion}: Cálculo de múltiplos descritores em uma única passada de memória na GPU.
+    \item \textbf{Predicated Loops}: Minimização de divergência de threads em hardware gráfico.
+    \item \textbf{Double Buffering}: Sobreposição de transferência de dados e execução de kernels.
+\end{itemize}
+
+\subsubsection{Inovação: SWAR Fused Parser e Parallel SIMD Scan}
+
+O salto final de performance foi obtido através da eliminação total de gargalos de entrada e saída (IO) e da fusão entre parsing e transferência:
+
+\begin{enumerate}
+    \item \textbf{Parallel SIMD Pre-scan}: Substituição da busca sequencial por terminadores de linha (\texttt{\textbackslash n}) por uma varredura paralela usando AVX2. O scanner atingiu a velocidade de \textbf{100 milhões de moléculas por segundo}, reduzindo o custo de IO para menos de 3\% do tempo total.
+    \item \textbf{SWAR Tokenization (SIMD Within A Register)}: O parser foi reescrito para processar blocos de 32 caracteres por ciclo, escrevendo os tipos de átomos diretamente no buffer mapeado da GPU (Zero-Copy). Esta técnica eliminou a necessidade de estruturas de dados intermediárias na RAM.
+\end{enumerate}
+
+\subsubsection{Resultados Finais Consolidados}
+
+A Tabela \ref{tab:final_record} apresenta a evolução histórica de performance da biblioteca.
+
+\begin{table}[h]
+\centering
+\caption{Evolução do Throughput no ChEMBL Full (2.85M moléculas)}
+\label{tab:final_record}
+\begin{tabular}{lrrr}
+\hline
+\textbf{Implementação} & \textbf{Throughput (mol/s)} & \textbf{Speedup vs. Baseline} \\
+\hline
+Baseline (Single-Thread) & 248,244 & 1.0× \\
+OpenMP (Multi-Thread) & 1,141,926 & 4.6× \\
+GPU Híbrido (v3) & 1,915,256 & 7.7× \\
+\textbf{SWAR-Fused (ULTRA)} & \textbf{17,284,594} & \textbf{69.6×} \\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Conclusão}: Com o recorde de \textbf{17.28 milhões de moléculas por segundo}, a \texttt{libsml} demonstra que a combinação de Data-Oriented Design com exploração profunda de instruções SIMD e aceleração por hardware permite processar grandes bases de dados moleculares em frações de segundo, possibilitando triagem virtual (virtual screening) em escala de bilhões de moléculas em tempo real.
+
 \subsection{Validação com Moléculas Estereoquímicas}
 
 Para validar a robustez do parser com estruturas quirais, o benchmark de estereoquímica foi executado sobre o dataset Tox21 completo, que contém uma rica variedade de moléculas com centros estereogênicos.

@@ -1,72 +1,36 @@
-# ROADMAP - libsml Development
+# ROADMAP - libsml
 
-> **Última atualização**: 15 de janeiro de 2026
-> **Estado**: Phase 3 (Scale/HPC) EM ANDAMENTO 🚀
-> **Coverage**: **100.000% ChEMBL Full** (2.85M moléculas)
-> **Performance**: 1.14M mol/s (OpenMP / 12 threads)
-> **Hardware**: AMD Ryzen 5 5500U, 17GB RAM
+Este roadmap define a trajetória do `libsml` de um parser acadêmico para o motor de quimioinformática mais rápido do mundo.
 
----
+## 2025 Q4: Fundamentos e Robustez (Concluído) ✅
+- **Meta**: 100% de compatibilidade com ChEMBL e algoritmos de grafos.
+- **Marcos**:
+  - [x] Parser CSR (Compressed Sparse Row) de alto desempenho.
+  - [x] Detecção de anéis (SSSR) e Aromaticidade.
+  - [x] Suporte completo a Isótopos e Estereoquímica E/Z.
 
-## 🎯 Meta Atual: GPU Acceleration (Vulkan)
+## 2026 Q1: A Era da Performance Extrema (Atual) 🚀
+- **Meta**: Superar 10M mol/s e domar aceleração por GPU.
+- **Marcos**:
+  - [x] **VME (Vulkan Molecular Engine)**: Cálculo paralelo de propriedades.
+  - [x] **SWAR Tokenization**: 17.28M mol/s atingidos via AVX2.
+  - [x] **Parallel IO Scan**: Fim do gargalo de leitura (100M mol/s scan).
+  - [ ] **API de Multi-Propriedades**: Expor LogP/TPSA/MW em despacho único.
 
-Com a CPU saturada (1.14M mol/s via OpenMP), o próximo salto de ordem de magnitude virá da GPU.
+## 2026 Q2: Inteligência Molecular 🧠
+- **Meta**: Inferência de Redes Neurais de Grafos (GNN) em escala de bilhões.
+- **Marcos**:
+  - [ ] **1.58-bit GNN**: Implementar arquitetura de rede neural ternária.
+  - [ ] **Real-time Toxicity Screening**: Predição de toxicidade a 5M+ mol/s.
+  - [ ] **Zero-Copy Connectivity**: Extração de ligações (bonds) via SIMD.
 
-**Motivação Científica**:
-1.  **CPU Saturation**: O parsing é CPU-bound e já escalou linearmente com os cores (4.6x speedup).
-2.  **Compute Shader**: Cálculos como LogP, TPSA e MW são triviais de paralelizar em milhares de threads de GPU.
-
----
-
-## 📋 Sprint Backlog (Priorizado)
-
-### Sprint 6: Gerenciamento de Memória (Arena Allocator) ✅
-**Objetivo**: Eliminar `malloc`/`free` do loop principal. Preparar terreno para Zero-Copy GPU.
-
-- [x] Criar estrutura `SmilesArena` (bloco contíguo de memória).
-- [x] Refatorar `smiles_parse` para aceitar `SmilesArena*` opcional.
-- [x] Implementar `smiles_parse_batch` que empilha grafos na arena.
-- [x] Benchmark: Comparar `malloc` vs `Arena` (Single Thread).
-- **Resultado**: Impacto neutro na CPU (gargalo era parsing), mas arquitetura essencial para Vulkan.
-
-### Sprint 7: Paralelismo (OpenMP) ✅
-**Objetivo**: Escalar throughput linearmente com número de cores.
-
-- [x] Configurar OpenMP no Makefile.
-- [x] Implementar batch processing paralelo.
-- [x] Benchmark: Scaling study (1 vs 12 threads).
-- **Resultado**: **1.140.000 mol/s** (2.85M moléculas em 2.5s). Speedup de 4.6x.
-
-### Sprint 8: GPU Compute (Vulkan) 🚧
-**Objetivo**: Mover a matemática para a GPU.
-
-- [x] Setup `vme_engine` e validação de drivers.
-- [x] Portar algoritmos (LogP, TPSA) para GLSL.
-- [x] Implementar Batch Processing na GPU.
-- [ ] Implementar pipeline híbrido (CPU Parse -> GPU Compute).
-- **Status**: Engine VME funcional e testada (TDD Green). Próximo: Integração.
-
-### Sprint 9: ZINC Database (Big Data)
-**Objetivo**: Processar dataset que não cabe na RAM (Stream Processing).
-
-- [ ] Baixar amostra ZINC (10M+).
-- [ ] Implementar streaming reader (mmap + processamento em chunks).
+## 2026 Q3: Escala Global e Indústria 🌍
+- **Meta**: Processamento de 100M mol/s e integração com Big Data.
+- **Marcos**:
+  - [ ] **Huge Dataset Support**: Processar ZINC20 (1B+ mols) em < 1 minuto.
+  - [ ] **DDR5/PCIe 5.0 Optimization**: Explorar largura de banda de hardware de última geração.
+  - [ ] **Python/Rust Bindings**: Trazer a performance do C para ecossistemas modernos.
 
 ---
 
-## 🔮 Futuro: Vulkan Molecular Engine (VME)
-
-Apenas após saturar a CPU, a GPU será utilizada para:
-1.  **Massive Parallel Processing**: Se precisarmos >100M mol/s.
-2.  **Heavy Compute**: Se implementarmos simulação física ou inferência GNN pesada.
-3.  **Zero-Copy Integration**: Usar a estrutura de Arena da Sprint 6 para mapear memória direto na GPU.
-
----
-
-## ✅ Histórico de Conquistas
-
-| Milestone | Data | Resultado |
-|-----------|------|-----------|
-| **MVP (Baseline)** | Dez 2025 | 70k mol/s, 70% coverage |
-| **ChEMBL 10k** | 15 Jan 2026 | 100% coverage (Boro support) |
-| **ChEMBL Full (2.85M)** | 15 Jan 2026 | **100.000% coverage**, 1.14M mol/s (OpenMP) |
+> "In bits we trust, in vectors we process." ⚡

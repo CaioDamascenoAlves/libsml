@@ -38,19 +38,21 @@ A validação segue 4 fases progressivas \cite{ramakrishnan2014qm9,gaulton2017ch
     \item[Fase 4 - Comparação] Benchmark direto vs. RDKit: tempo de parsing (speedup esperado: 5-10x), uso de memória (redução: 10x), concordância de canonical SMILES (>99.9\%).
 \end{description}
 
+### Ambiente Experimental e Eficiência de Hardware
+
+Diferente de abordagens tradicionais que dependem de clusters de computação ou GPUs de datacenter, os experimentos da `libsml` focam na **extração do limite prático de hardware de consumo**. Utilizamos como plataforma alvo a APU **AMD Ryzen 5 5500U (Zen 3)**.
+
+A escolha deste hardware justifica-se por sua arquitetura de **Memória Unificada (UMA)**, onde CPU e GPU compartilham o mesmo barramento físico. Esta configuração foi explorada para implementar técnicas de **Zero-Copy real**, onde os dados convertidos via SWAR no CPU são imediatamente visíveis para os kernels de computação da GPU, eliminando o overhead de transferência via barramento PCIe.
+
+O objetivo metodológico é demonstrar que o gargalo da quimioinformática moderna não é a escassez de hardware, mas a ineficiência das abstrações de software. Ao "varrer o bit" e alinhar o algoritmo às portas de execução do processador, atingimos throughputs de classe servidor em um chip de laptop.
+
 ### Métricas de Validação
-
-Definimos 5 métricas quantitativas para avaliação:
-
+...
 \begin{enumerate}
-    \item \textbf{Taxa de Parsing}: Moléculas parseadas por segundo por core (mol/s/core)
-    \item \textbf{Footprint de Memória}: Bytes médios por molécula alocados
-    \item \textbf{Taxa de Erro}: Porcentagem de SMILES rejeitados incorretamente
-    \item \textbf{Concordância Canônica}: Similaridade de Canonical SMILES vs. RDKit
-    \item \textbf{Cache Miss Rate}: L1/L2 cache misses medidos via \texttt{perf}
+    \item \textbf{Throughput Efetivo}: Milhões de moléculas processadas por segundo (M mol/s).
+    \item \textbf{Eficiência de Instrução}: IPC (Instructions Per Cycle) medido durante o parsing SWAR.
+    \item \textbf{Latência de Despacho}: Tempo entre o pre-scan de IO e a disponibilidade do resultado na GPU.
 \end{enumerate}
-
-Todos os experimentos serão executados em máquina padrão (Intel i7-12700K, 32GB RAM DDR4-3200) para reprodutibilidade \cite{irwin2020zinc20}.
 
 ### Justificativa dos Datasets Selecionados
 

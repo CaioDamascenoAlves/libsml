@@ -64,6 +64,7 @@ export default {
             text: 'Performance',
             items: [
               { text: 'Benchmarks', link: '/benchmarks/performance' },
+              { text: 'Hardware Acceleration', link: '/guide/gpu-acceleration' },
               { text: 'Tox21 Dataset', link: '/benchmarks/performance#dataset-tox21' },
               { text: 'Memory Usage', link: '/benchmarks/performance#memory-usage' }
             ]
@@ -138,6 +139,7 @@ export default {
             text: 'Performance',
             items: [
               { text: 'Benchmarks', link: '/pt-BR/benchmarks/performance' },
+              { text: 'Aceleração por Hardware', link: '/guide/gpu-acceleration' },
               { text: 'Dataset Tox21', link: '/pt-BR/benchmarks/performance#dataset-tox21' },
               { text: 'Uso de Memória', link: '/pt-BR/benchmarks/performance#memory-usage' }
             ]
@@ -220,6 +222,7 @@ export default {
             text: 'Rendimiento',
             items: [
               { text: 'Benchmarks', link: '/es/benchmarks/performance' },
+              { text: 'Aceleración por Hardware', link: '/guide/gpu-acceleration' },
               { text: 'Dataset Tox21', link: '/es/benchmarks/performance#dataset-tox21' },
               { text: 'Uso de Memoria', link: '/es/benchmarks/performance#memory-usage' }
             ]

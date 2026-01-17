@@ -32,7 +32,6 @@ typedef struct {
 
 typedef struct {
     const char* input;
-    const CharClass* classes;
     int len;
     int max_atoms;
     int max_edges;
@@ -176,10 +175,10 @@ const char* vme_swar_extract_bonds(
     } else {
         memset(stack_classes, 0, len * sizeof(CharClass));
     }
-    s.classes = classes;
 
     classify_chars_avx2(input, classes, len);
 
+    // SWITCH DISPATCH (Faster than Function Pointers)
     for (int i = 0; i < len; i++) {
         CharClass cls = classes[i];
         switch(cls) {

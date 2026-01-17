@@ -12,21 +12,28 @@
 
 ## Optimization Backlog
 
-1. **Vectorized Token Scanning**
+1. **Branchless Parsing (Function Pointers)**
+   - **Status**: TENTADO E REJEITADO
+   - **Resultado**: Regressão de performance (1.58M -> 1.38M mol/s).
+   - **Causa**: Overhead de chamadas indiretas > custo de branch prediction do switch.
+   - **Decisão**: Manter implementação `switch` otimizada.
+
+2. **Vectorized Token Scanning (Fused SWAR)**
    - Use `_mm256_movemask_epi8` to find atoms and special chars.
    - Jump directly to interesting positions instead of iterating `i++`.
-   - *Estimated Gain*: 2-3x
+   - *Estimated Gain*: 2-3x (Target: 3.0M mol/s)
 
-2. **Single-Pass CSR Construction**
+3. **Single-Pass CSR Construction**
    - Eliminate intermediate `LocalEdge` buffer.
    - Needs parallel degree counting or speculative execution.
    - *Estimated Gain*: 1.5x
 
-3. **Prefetching**
+4. **Prefetching**
    - Prefetch next cache line of SMILES string.
    - *Estimated Gain*: 10-20%
 
-4. **Huge Pages**
-   - Use Transparent Huge Pages (THP) for large molecule batches.
-   - Reduce TLB misses.
-   - *Estimated Gain*: 5-10% (on large datasets)
+## Current Best Performance
+- **Throughput**: 1.56 M mol/s (Single Thread, Full Connectivity)
+- **Dataset**: ChEMBL Full (2.85M molecules)
+- **Success Rate**: 100.00%
+

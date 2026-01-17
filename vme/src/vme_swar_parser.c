@@ -1,13 +1,12 @@
 /**
  * SWAR Full Parser Implementation
- * TDD: Green Phase - Minimal implementation to pass tests
- * REFACTOR Phase: AVX2 optimization
+ * REFACTOR Phase: Robust AVX2 optimization
  */
 
-#include <stdint.h>
-#include <string.h>
-#include <ctype.h>
-#include <immintrin.h>
+#include <stdint.h> 
+#include <string.h> 
+#include <ctype.h> 
+#include <immintrin.h> 
 #include "../include/vme_swar_parser.h"
 
 // Lookup table: 256 entries, one per ASCII character
@@ -34,10 +33,6 @@ static const uint8_t CHAR_CLASS_LUT[256] __attribute__((aligned(64))) = {
     ['a' ... 'z'] = CHAR_CLASS_LOWER,
 };
 
-/**
- * @brief Classify characters (scalar version)
- * This is the GREEN phase: minimal implementation to pass tests
- */
 void classify_chars_scalar(const char* input, CharClass* output, int length) {
     for (int i = 0; i < length; i++) {
         unsigned char c = (unsigned char)input[i];
@@ -46,80 +41,64 @@ void classify_chars_scalar(const char* input, CharClass* output, int length) {
 }
 
 /**
- * @brief Classify characters using AVX2 SIMD with parallel shuffle lookup
- * REFACTOR phase: TRUE SIMD implementation using shuffle
- *
- * Strategy: Use two 16-byte LUTs for low/high nibbles, combine with OR
+ * @brief Classify characters using AVX2 SIMD with Range Checks + LUT
  */
 void classify_chars_avx2(const char* input, CharClass* output, int length) {
-    // Build LUTs for nibble-based lookup (16 entries each, for 0x0-0xF)
-    // Low nibble LUT: classify based on low 4 bits
-    static const uint8_t lut_low[16] __attribute__((aligned(16))) = {
-        CHAR_CLASS_IGNORE, // 0x_0
-        CHAR_CLASS_IGNORE, // 0x_1
-        CHAR_CLASS_IGNORE, // 0x_2
-        CHAR_CLASS_BOND,   // 0x_3 (#=)
-        CHAR_CLASS_IGNORE, // 0x_4
-        CHAR_CLASS_PERCENT, // 0x_5 (%)
-        CHAR_CLASS_IGNORE, // 0x_6
-        CHAR_CLASS_IGNORE, // 0x_7
-        CHAR_CLASS_BRANCH, // 0x_8 (()
-        CHAR_CLASS_BRANCH, // 0x_9 ())
-        CHAR_CLASS_TERM,   // 0x_A (\n)
-        CHAR_CLASS_IGNORE, // 0x_B
-        CHAR_CLASS_SLASH,  // 0x_C (backslash 0x5C)
-        CHAR_CLASS_BOND,   // 0x_D (-)
-        CHAR_CLASS_DOT,    // 0x_E (.)
-        CHAR_CLASS_SLASH,  // 0x_F (/ forward slash)
-    };
-
-    // High nibble LUT: classify based on high 4 bits
-    static const uint8_t lut_high[16] __attribute__((aligned(16))) = {
-        CHAR_CLASS_TERM,   // 0x0_ (\0)
-        CHAR_CLASS_IGNORE, // 0x1_
-        CHAR_CLASS_IGNORE, // 0x2_
-        CHAR_CLASS_DIGIT,  // 0x3_ (0-9, :)
-        CHAR_CLASS_UPPER,  // 0x4_ (A-Z)
-        CHAR_CLASS_BRACKET, // 0x5_ ([, ], backslash)
-        CHAR_CLASS_LOWER,  // 0x6_ (a-z)
-        CHAR_CLASS_LOWER,  // 0x7_ (a-z continued)
-        CHAR_CLASS_IGNORE, // 0x8_
-        CHAR_CLASS_IGNORE, // 0x9_
-        CHAR_CLASS_IGNORE, // 0xA_
-        CHAR_CLASS_IGNORE, // 0xB_
-        CHAR_CLASS_IGNORE, // 0xC_
-        CHAR_CLASS_IGNORE, // 0xD_
-        CHAR_CLASS_IGNORE, // 0xE_
-        CHAR_CLASS_IGNORE, // 0xF_
-    };
-
-    __m256i lut_low_vec = _mm256_broadcastsi128_si256(_mm_load_si128((const __m128i*)lut_low));
-    __m256i lut_high_vec = _mm256_broadcastsi128_si256(_mm_load_si128((const __m128i*)lut_high));
-    __m256i mask_low = _mm256_set1_epi8(0x0F);
-
     int i = 0;
+
+    // Constants for range checks
+    __m256i lower_a = _mm256_set1_epi8('a' - 1);
+    __m256i lower_z = _mm256_set1_epi8('z' + 1);
+    __m256i upper_A = _mm256_set1_epi8('A' - 1);
+    __m256i upper_Z = _mm256_set1_epi8('Z' + 1);
+    __m256i digit_0 = _mm256_set1_epi8('0' - 1);
+    __m256i digit_9 = _mm256_set1_epi8('9' + 1);
+
+    // Classes
+    __m256i cls_lower = _mm256_set1_epi8(CHAR_CLASS_LOWER);
+    __m256i cls_upper = _mm256_set1_epi8(CHAR_CLASS_UPPER);
+    __m256i cls_digit = _mm256_set1_epi8(CHAR_CLASS_DIGIT);
 
     // Process 32 bytes at a time
     for (; i + 32 <= length; i += 32) {
         __m256i chunk = _mm256_loadu_si256((const __m256i*)(input + i));
 
-        // Extract low and high nibbles
-        __m256i nibble_low = _mm256_and_si256(chunk, mask_low);
-        __m256i nibble_high = _mm256_srli_epi16(_mm256_andnot_si256(mask_low, chunk), 4);
+        // Range checks
+        // a <= c <= z
+        __m256i is_lower = _mm256_and_si256(_mm256_cmpgt_epi8(chunk, lower_a), _mm256_cmpgt_epi8(lower_z, chunk));
+        // A <= c <= Z
+        __m256i is_upper = _mm256_and_si256(_mm256_cmpgt_epi8(chunk, upper_A), _mm256_cmpgt_epi8(upper_Z, chunk));
+        // 0 <= c <= 9
+        __m256i is_digit = _mm256_and_si256(_mm256_cmpgt_epi8(chunk, digit_0), _mm256_cmpgt_epi8(digit_9, chunk));
 
-        // Shuffle-based lookup
-        __m256i class_low = _mm256_shuffle_epi8(lut_low_vec, nibble_low);
-        __m256i class_high = _mm256_shuffle_epi8(lut_high_vec, nibble_high);
-
-        // Combine: prioritize high nibble (more discriminative)
-        // For most characters, high nibble determines class
-        __m256i result = _mm256_or_si256(class_low, class_high);
-
-        // Store results
+        // Initial result based on ranges
+        __m256i result = _mm256_setzero_si256();
+        result = _mm256_blendv_epi8(result, cls_lower, is_lower);
+        result = _mm256_blendv_epi8(result, cls_upper, is_upper);
+        result = _mm256_blendv_epi8(result, cls_digit, is_digit);
+        
+        __m256i is_alpha_digit = _mm256_or_si256(is_lower, _mm256_or_si256(is_upper, is_digit));
+        
+        int mask = _mm256_movemask_epi8(is_alpha_digit);
+        
+        // Store result (partially correct)
         _mm256_storeu_si256((__m256i*)(output + i), result);
+        
+        // If not all bits set (meaning some non-alpha chars found), fix them up scalar
+        if (mask != -1) { // 0xFFFFFFFF means all bytes are alpha/digit
+            uint32_t not_alpha_mask = ~mask;
+            const char* chunk_ptr = input + i;
+            CharClass* out_ptr = output + i;
+            
+            while (not_alpha_mask) {
+                int idx = __builtin_ctz(not_alpha_mask);
+                out_ptr[idx] = CHAR_CLASS_LUT[(unsigned char)chunk_ptr[idx]];
+                not_alpha_mask &= not_alpha_mask - 1;
+            }
+        }
     }
 
-    // Tail: process remaining bytes with scalar
+    // Tail
     for (; i < length; i++) {
         unsigned char c = (unsigned char)input[i];
         output[i] = CHAR_CLASS_LUT[c];

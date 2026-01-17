@@ -84,10 +84,10 @@ const char* vme_swar_extract_bonds(
             edges = (LocalEdge*)malloc(edge_capacity * sizeof(LocalEdge));
         }
     } else {
-        // Initialize stack buffer to prevent use of uninitialized values
-        memset(stack_classes, 0, sizeof(stack_classes));
+        // Zero only what we use (avg ~50 bytes) instead of full 2048 bytes
+        memset(stack_classes, 0, len * sizeof(CharClass));
     }
-    
+
     classify_chars_avx2(input, classes, len);
 
     for (int i = 0; i < len; i++) {
@@ -180,9 +180,10 @@ const char* vme_swar_extract_bonds(
     if (atom_count + 1 > 2048) {
          local_row_ptr = (uint32_t*)calloc(atom_count + 1, sizeof(uint32_t));
     } else {
+         // Zero only used portion instead of full 2048 buffer
          memset(stack_row_ptr, 0, (atom_count + 1) * sizeof(uint32_t));
     }
-    
+
     for (int i = 0; i < edge_count; i++) {
         local_row_ptr[edges[i].u + 1]++;
         local_row_ptr[edges[i].v + 1]++;

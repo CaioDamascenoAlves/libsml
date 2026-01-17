@@ -244,15 +244,26 @@ class TernaryLinear(nn.Module):
 
 ### Sprint 1: Connectivity Extraction (1 semana)
 
+**Status: EM PROGRESSO**
+- ✅ **Fase 1: Integração com smiles.h (Wrapper)**: 1.47M mol/s (Scalar) - *CONCLUÍDO*
+- 🔄 **Fase 2: Extração de Bonds SWAR**: Implementar `vme_swar_extract_bonds()` com SIMD
+
 **Objetivo**: Extrair bonds no modo SWAR sem perda de performance
 
 **Tasks**:
-1. Implementar `vme_swar_extract_bonds()` com SIMD bit-scanning para `()` e `1-9`
-2. Gerar matriz de adjacência comprimida (Bit-Adjacency Matrix)
-3. Validar em ChEMBL (2.85M moléculas)
-4. Benchmark: manter >15M mol/s
+1. ✅ Integrar smiles.h via wrapper (`vme_parse_with_connectivity`) - **DONE**
+2. Implementar `vme_swar_extract_bonds()` com SIMD bit-scanning para `()` e `1-9`
+3. Gerar matriz de adjacência comprimida (Bit-Adjacency Matrix)
+4. Validar em ChEMBL (2.85M moléculas)
+5. Benchmark: manter >15M mol/s (atualmente 1.47M mol/s no modo wrapper)
 
-**Arquivo**: `vme/src/vme_connectivity.c`
+**Resultados Fase 1**:
+- **Throughput**: 1.47 M mol/s (Ibuprofen/Aspirin/Benzene mix)
+- **Validação ChEMBL (10K)**: 100% Success Rate
+- **Métricas Reais**: ~38 atoms/mol, ~82 edges/mol (directed)
+- **Bottleneck**: Alocação temporária e parsing escalar no smiles.h
+
+**Arquivo**: `vme/src/vme_connectivity.c` / `vme/src/vme_parser.c`
 
 **Deliverables**:
 - `vme_connectivity.c` (200 LOC)

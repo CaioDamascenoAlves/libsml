@@ -35,6 +35,8 @@
 ### P0: Graph Neural Networks (GNN) - Sprint 1-4 (6 semanas)
 
 **Sprint 1: Connectivity Extraction (1 semana)**
+- [x] Integrar smiles.h via wrapper funcional (`vme_parse_with_connectivity`) ✅
+- [x] Validar parser em ChEMBL 10K (100% sucesso, 1.47M mol/s) ✅
 - [ ] Implementar `vme_swar_extract_bonds()` com SIMD bit-scanning
 - [ ] Detecção de `()` e `1-9` via parallel bit-scanning
 - [ ] Gerar matriz de adjacência comprimida (Bit-Adjacency)

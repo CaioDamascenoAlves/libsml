@@ -33,7 +33,8 @@
    - *Estimated Gain*: 10-20%
 
 ## Current Best Performance
-- **Throughput**: 1.56 M mol/s (Single Thread, Full Connectivity)
+- **Throughput (Single-Thread)**: 1.57 M mol/s (Full Connectivity)
+- **Throughput (12 Threads)**: 9.58 M mol/s (OpenMP)
 - **Dataset**: ChEMBL Full (2.85M molecules)
 - **Success Rate**: 100.00%
 

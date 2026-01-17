@@ -14,9 +14,10 @@ TEST_CONNECTIVITY = test_connectivity.c
 BENCH_VME_PARSER = benchmark_vme_parser.c
 BENCH_SWAR = benchmark_swar_parser.c
 BENCH_CHEMBL = benchmark_chembl_real.c
+BENCH_CHEMBL_OMP = benchmark_chembl_omp.c
 VALIDATE_CHEMBL = validate_chembl.c
 
-all: test_connectivity test_swar_parser benchmark_char_classification test_vme_parser benchmark_vme_parser validate_chembl benchmark_swar_parser benchmark_chembl_real
+all: test_connectivity test_swar_parser benchmark_char_classification test_vme_parser benchmark_vme_parser validate_chembl benchmark_swar_parser benchmark_chembl_real benchmark_chembl_omp
 
 test_connectivity: $(TEST_CONNECTIVITY) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o test_connectivity $(TEST_CONNECTIVITY) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC) $(LDFLAGS)
@@ -26,6 +27,9 @@ benchmark_swar_parser: $(BENCH_SWAR) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC)
 
 benchmark_chembl_real: $(BENCH_CHEMBL) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o benchmark_chembl_real $(BENCH_CHEMBL) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC) $(LDFLAGS)
+
+benchmark_chembl_omp: $(BENCH_CHEMBL_OMP) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC)
+	$(CC) $(CFLAGS) -fopenmp $(INCLUDES) -o benchmark_chembl_omp $(BENCH_CHEMBL_OMP) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC) $(LDFLAGS)
 
 test_swar_parser: $(TEST_SWAR) $(SWAR_PARSER_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o test_swar_parser $(TEST_SWAR) $(SWAR_PARSER_SRC) $(LDFLAGS)

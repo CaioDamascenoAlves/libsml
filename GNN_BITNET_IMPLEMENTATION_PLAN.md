@@ -259,10 +259,11 @@ class TernaryLinear(nn.Module):
 5. Benchmark: atingir >15M mol/s (atualmente 7.79M mol/s)
 
 **Resultados Fase 2 (Opção B)**:
-- **Throughput**: 7.79 M mol/s (vs 1.47 M mol/s Wrapper)
-- **Speedup**: 5.3x sobre o wrapper, ~150x sobre RDKit
-- **Implementação**: Stack-based buffers, AVX2 classification, Scalar logic loop
-- **Próximos Passos**: Vectorized scanning para dobrar performance
+- **Throughput Single-Thread**: 1.57 M mol/s (Full Connectivity)
+- **Throughput Multi-Thread**: 9.58 M mol/s (12 Threads OpenMP)
+- **Speedup**: 6.1x scaling com 6 cores físicos
+- **Implementação**: Stack-based buffers, AVX2 classification, Switch dispatch
+- **Próximos Passos**: Vectorized scanning para dobrar performance single-core
 
 **Arquivo**: `vme/src/vme_connectivity.c` / `vme/src/vme_parser.c`
 

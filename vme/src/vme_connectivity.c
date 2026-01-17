@@ -178,7 +178,6 @@ const char* vme_swar_extract_bonds(
 
     classify_chars_avx2(input, classes, len);
 
-    // SWITCH DISPATCH (Faster than Function Pointers)
     for (int i = 0; i < len; i++) {
         CharClass cls = classes[i];
         switch(cls) {

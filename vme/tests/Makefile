@@ -14,8 +14,10 @@ TEST_SWAR = test_swar_parser.c
 BENCH_CHAR = benchmark_char_classification.c
 VME_PARSER_SRC = ../src/vme_parser.c
 TEST_VME_PARSER = test_vme_parser.c
+BENCH_VME_PARSER = benchmark_vme_parser.c
+VALIDATE_CHEMBL = validate_chembl.c
 
-all: test_connectivity test_swar_parser benchmark_char_classification test_vme_parser
+all: test_connectivity test_swar_parser benchmark_char_classification test_vme_parser benchmark_vme_parser validate_chembl
 
 test_connectivity: $(TEST_CONNECTIVITY) $(CONNECTIVITY_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o test_connectivity $(TEST_CONNECTIVITY) $(CONNECTIVITY_SRC) $(LDFLAGS)
@@ -29,8 +31,14 @@ benchmark_char_classification: $(BENCH_CHAR) $(SWAR_PARSER_SRC)
 test_vme_parser: $(TEST_VME_PARSER) $(VME_PARSER_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o test_vme_parser $(TEST_VME_PARSER) $(VME_PARSER_SRC) $(LDFLAGS)
 
+benchmark_vme_parser: $(BENCH_VME_PARSER) $(VME_PARSER_SRC)
+	$(CC) $(CFLAGS) $(INCLUDES) -o benchmark_vme_parser $(BENCH_VME_PARSER) $(VME_PARSER_SRC) $(LDFLAGS)
+
+validate_chembl: $(VALIDATE_CHEMBL) $(VME_PARSER_SRC)
+	$(CC) $(CFLAGS) $(INCLUDES) -o validate_chembl $(VALIDATE_CHEMBL) $(VME_PARSER_SRC) $(LDFLAGS)
+
 clean:
-	rm -f test_connectivity test_swar_parser benchmark_char_classification test_vme_parser
+	rm -f test_connectivity test_swar_parser benchmark_char_classification test_vme_parser benchmark_vme_parser validate_chembl
 
 run: test_connectivity
 	./test_connectivity

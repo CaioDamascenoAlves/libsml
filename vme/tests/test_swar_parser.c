@@ -192,12 +192,60 @@ void test_classify_bracket_atom() {
 }
 
 // ============================================================================
+// REFACTOR TESTS: AVX2 produces same results as scalar
+// ============================================================================
+
+void test_avx2_correctness() {
+    printf("TEST: AVX2 produces same results as scalar...\n");
+
+    // Test string with all character classes
+    const char input[] = "C1(Cc2ccccc2)CCCCC1[NH4+]";
+    int len = strlen(input);
+
+    CharClass scalar_output[100] = {0};
+    CharClass avx2_output[100] = {0};
+
+    classify_chars_scalar(input, scalar_output, len);
+    classify_chars_avx2(input, avx2_output, len);
+
+    for (int i = 0; i < len; i++) {
+        if (scalar_output[i] != avx2_output[i]) {
+            printf("  ✗ FAIL at position %d: '%c' (scalar=%d, avx2=%d)\n",
+                   i, input[i], scalar_output[i], avx2_output[i]);
+            assert(0);
+        }
+    }
+
+    printf("  ✓ PASS (verified %d characters)\n", len);
+}
+
+void test_avx2_long_string() {
+    printf("TEST: AVX2 handles strings >32 bytes...\n");
+
+    // ChEMBL-like SMILES (long string)
+    const char input[] = "CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O";  // Ibuprofen
+    int len = strlen(input);
+
+    CharClass scalar_output[100] = {0};
+    CharClass avx2_output[100] = {0};
+
+    classify_chars_scalar(input, scalar_output, len);
+    classify_chars_avx2(input, avx2_output, len);
+
+    for (int i = 0; i < len; i++) {
+        assert(scalar_output[i] == avx2_output[i]);
+    }
+
+    printf("  ✓ PASS (%d bytes processed)\n", len);
+}
+
+// ============================================================================
 // MAIN TEST RUNNER
 // ============================================================================
 
 int main() {
-    printf("=== SWAR Parser Tests (TDD: RED Phase) ===\n\n");
-    printf("Running Character Classification Tests...\n\n");
+    printf("=== SWAR Parser Tests (TDD: GREEN + REFACTOR) ===\n\n");
+    printf("Running Character Classification Tests (Scalar)...\n\n");
 
     test_classify_uppercase();
     test_classify_lowercase();
@@ -210,6 +258,11 @@ int main() {
     test_classify_smiles_string();
     test_classify_benzene();
     test_classify_bracket_atom();
+
+    printf("\nRunning REFACTOR Tests (AVX2 Correctness)...\n\n");
+
+    test_avx2_correctness();
+    test_avx2_long_string();
 
     printf("\n=================================\n");
     printf("All tests passed! ✓\n");

@@ -17,12 +17,41 @@ Este roadmap define a trajetória do `libsml` de um parser acadêmico para o mot
   - [x] **Parallel IO Scan**: Fim do gargalo de leitura (100M mol/s scan).
   - [ ] **API de Multi-Propriedades**: Expor LogP/TPSA/MW em despacho único.
 
-## 2026 Q2: Inteligência Molecular 🧠
+## 2026 Q1-Q2: Inteligência Molecular 🧠
+
+### Por Que BitNet 1.58-bit?
+
+**Problema**: Modelos tradicionais (RDKit + TensorFlow FP32) processam apenas ~50K moléculas/segundo, 340x mais lento que nosso parser.
+
+**Solução**: BitNet 1.58-bit (Microsoft Research, 2024-2026) usa pesos ternários `{-1, 0, +1}`, substituindo multiplicação-acumulação FP32 por operações XNOR+Popcount, atingindo:
+- **16x redução de memória** (4 bytes → 2 bits/peso)
+- **20-100x speedup** via vetorização AVX2
+- **50x energia eficiente** (eliminação de FPUs)
+- **AUC-ROC >0.83** em Tox21 (vs 0.85 FP32, trade-off aceitável)
+
+**Oportunidade Única**: Nenhuma biblioteca combina parsing SIMD (17M mol/s) + GNN ternária. Potencial de publicação SBC 2026 e liderança em high-performance cheminformatics.
+
+### Marcos de Implementação
+
 - **Meta**: Inferência de Redes Neurais de Grafos (GNN) em escala de bilhões.
+- **Status**: **EM ANDAMENTO** (Plano detalhado: `GNN_BITNET_IMPLEMENTATION_PLAN.md`)
+- **Timeline**: 9 semanas (2026-01-20 a 2026-03-23)
 - **Marcos**:
-  - [ ] **1.58-bit GNN**: Implementar arquitetura de rede neural ternária.
-  - [ ] **Real-time Toxicity Screening**: Predição de toxicidade a 5M+ mol/s.
-  - [ ] **Zero-Copy Connectivity**: Extração de ligações (bonds) via SIMD.
+  - [ ] **Sprint 1 (1 sem)**: Zero-Copy Connectivity - Extração de bonds via SIMD bit-scanning
+  - [ ] **Sprint 2 (1 sem)**: Message Passing Shader - Agregação de grafos em Vulkan compute
+  - [ ] **Sprint 3 (2 sem)**: 1.58-bit GNN - Ternary MatMul com AVX2 XNOR/Popcount
+  - [ ] **Sprint 4 (2 sem)**: End-to-End Pipeline - Tox21 training + validação (AUC-ROC >0.85)
+  - [ ] **Sprint 5 (1 sem)**: Real-time Toxicity Screening - 5M+ predições/s em ZINC20
+  - [ ] **Buffer (2 sem)**: Paper writing para SBC 2026
+
+### Arquitetura Híbrida CPU-GPU
+
+**Decisão**: Combinar Vulkan compute (message passing paralelo) + AVX2 CPU (ternary matmul).
+
+**Rationale**:
+- GPU ideal para agregação de grafos (milhares de nós/segundo)
+- CPU superior para popcount (AVX2 `_mm256_popcnt_epi64()` > GPU warp divergence)
+- APU Ryzen 5500U com unified memory elimina overhead de transferência PCIe
 
 ## 2026 Q3: Escala Global e Indústria 🌍
 - **Meta**: Processamento de 100M mol/s e integração com Big Data.

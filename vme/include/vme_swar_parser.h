@@ -28,4 +28,13 @@ typedef enum {
  */
 void classify_chars_scalar(const char* input, CharClass* output, int length);
 
+/**
+ * @brief Classify characters using AVX2 SIMD (32 bytes at a time)
+ * @param input Input string (should be 32-byte aligned for best performance)
+ * @param output Output character classes
+ * @param length Length of input (will process in chunks of 32)
+ * @note Falls back to scalar for tail (<32 bytes)
+ */
+void classify_chars_avx2(const char* input, CharClass* output, int length);
+
 #endif // VME_SWAR_PARSER_H

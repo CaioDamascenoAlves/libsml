@@ -28,20 +28,52 @@
 
 ## Phase 4: Intelligence & Scale (IN PROGRESS) 🚧
 
-### P0: Graph Neural Networks (GNN)
-Inferência de toxicidade e propriedades ADME em tempo real.
-- [ ] Implementar **1.58-bit Ternary GNN** (XNOR/Popcount based).
-- [ ] Integrar pesos de rede neural em Shaders Vulkan.
-- [ ] Benchmark: 10M predições por segundo.
+> **Plano Detalhado**: Ver `GNN_BITNET_IMPLEMENTATION_PLAN.md` (9 semanas, 5 sprints)
+> **Início Previsto**: 2026-01-20
+> **Deadline SBC 2026**: Março 2026
 
-### P1: SIMD Connectivity (Bonds)
-Extração completa do grafo sem perda de performance.
-- [ ] Implementar detecção de `()` e `1-9` via bit-scanning paralelo.
-- [ ] Gerar matriz de adjacência comprimida (Bit-Adjacency).
+### P0: Graph Neural Networks (GNN) - Sprint 1-4 (6 semanas)
 
-### P2: Huge Scale Validation
-- [ ] **ZINC20/Enamine**: Processar datasets de >1 bilhão de moléculas.
-- [ ] **100M mol/s Goal**: Otimizar para memória DDR5 e PCIe 5.0.
+**Sprint 1: Connectivity Extraction (1 semana)**
+- [ ] Implementar `vme_swar_extract_bonds()` com SIMD bit-scanning
+- [ ] Detecção de `()` e `1-9` via parallel bit-scanning
+- [ ] Gerar matriz de adjacência comprimida (Bit-Adjacency)
+- [ ] Validar em ChEMBL mantendo >15M mol/s
+- [ ] **Deliverable**: `vme/src/vme_connectivity.c` + unit tests
+
+**Sprint 2: Message Passing Shader (1 semana)**
+- [ ] Criar `vme/shaders/gnn_message_passing.comp` (Vulkan GLSL)
+- [ ] Estender `VmeMoleculeMeta` com `bond_offset`
+- [ ] Upload de CSR adjacency para GPU
+- [ ] Benchmark: <1ms para batch de 10K moléculas
+- [ ] **Deliverable**: `vme_gnn.c` + validation script (Python)
+
+**Sprint 3: Ternary MatMul AVX2 (2 semanas)**
+- [ ] Implementar **1.58-bit Ternary GNN** (XNOR/Popcount based)
+- [ ] Criar `gnn/include/bitnet.h` (API pública)
+- [ ] Implementar lookup table para popcount acelerado
+- [ ] Vetorização AVX2: `_mm256_popcnt_epi64()`
+- [ ] Benchmark: >10M predições por segundo
+- [ ] **Deliverable**: `gnn/src/ternary_matmul.c` + benchmarks
+
+**Sprint 4: End-to-End Pipeline (2 semanas)**
+- [ ] Treinar GNN ternária em Tox21 (PyTorch + QAT)
+- [ ] Exportar pesos para formato C (`gnn/weights/tox21_ternary.h`)
+- [ ] Integrar pipeline completo: Parse → Bonds → GPU → Inference
+- [ ] Validar AUC-ROC >0.85 (state-of-the-art Tox21)
+- [ ] **Deliverable**: `benchmark_gnn_full.c` + accuracy report
+
+### P1: Huge Scale Validation - Sprint 5 (1 semana)
+- [ ] Download ZINC20 subset (100M moléculas, ~50GB)
+- [ ] Processar datasets de >100M moléculas
+- [ ] Monitorar memory footprint (<32GB RAM)
+- [ ] Benchmark: **5M predições/segundo** (target)
+- [ ] **Deliverable**: Performance report + scalability analysis
+
+### P2: Otimizações Futuras (Post-Sprint 5)
+- [ ] **100M mol/s Goal**: Otimizar para memória DDR5 e PCIe 5.0
+- [ ] Energy efficiency analysis (Watts/prediction)
+- [ ] Python/Rust bindings para GNN inference
 
 ---
 

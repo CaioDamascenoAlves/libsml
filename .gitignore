@@ -90,3 +90,15 @@ user_message.txt
 
 # Docs
 docs/doxygen/
+
+# VME tests - binários e resultados temporários
+vme/tests/benchmark_*
+vme/tests/validate_*
+vme/tests/test_*
+vme/tests/debug_*
+vme/tests/profile_*
+vme/tests/find_*
+vme/tests/*.txt
+!vme/tests/*.c
+vme/tests/perf.data
+vme/tests/perf.data.old

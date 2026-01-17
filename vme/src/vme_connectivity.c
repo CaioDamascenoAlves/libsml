@@ -180,7 +180,7 @@ const char* vme_swar_extract_bonds(
     if (atom_count + 1 > 2048) {
          local_row_ptr = (uint32_t*)calloc(atom_count + 1, sizeof(uint32_t));
     } else {
-         // Zero only used portion instead of full 2048 buffer
+         // Zero only used portion (avg ~40 atoms) instead of full 2048
          memset(stack_row_ptr, 0, (atom_count + 1) * sizeof(uint32_t));
     }
 

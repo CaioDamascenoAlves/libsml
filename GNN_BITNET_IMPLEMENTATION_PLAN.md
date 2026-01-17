@@ -246,22 +246,23 @@ class TernaryLinear(nn.Module):
 
 **Status: EM PROGRESSO**
 - ✅ **Fase 1: Integração com smiles.h (Wrapper)**: 1.47M mol/s (Scalar) - *CONCLUÍDO*
-- 🔄 **Fase 2: Extração de Bonds SWAR**: Implementar `vme_swar_extract_bonds()` com SIMD
+- ✅ **Fase 2: Extração de Bonds SWAR**: 7.79M mol/s (5.3x speedup) - *CONCLUÍDO (v1)*
+- 🔄 **Fase 3: Otimização**: Vetorizar scanning para atingir 15M mol/s
 
 **Objetivo**: Extrair bonds no modo SWAR sem perda de performance
 
 **Tasks**:
 1. ✅ Integrar smiles.h via wrapper (`vme_parse_with_connectivity`) - **DONE**
-2. Implementar `vme_swar_extract_bonds()` com SIMD bit-scanning para `()` e `1-9`
+2. ✅ Implementar `vme_swar_extract_bonds()` com SIMD classification - **DONE**
 3. Gerar matriz de adjacência comprimida (Bit-Adjacency Matrix)
 4. Validar em ChEMBL (2.85M moléculas)
-5. Benchmark: manter >15M mol/s (atualmente 1.47M mol/s no modo wrapper)
+5. Benchmark: atingir >15M mol/s (atualmente 7.79M mol/s)
 
-**Resultados Fase 1**:
-- **Throughput**: 1.47 M mol/s (Ibuprofen/Aspirin/Benzene mix)
-- **Validação ChEMBL (10K)**: 100% Success Rate
-- **Métricas Reais**: ~38 atoms/mol, ~82 edges/mol (directed)
-- **Bottleneck**: Alocação temporária e parsing escalar no smiles.h
+**Resultados Fase 2 (Opção B)**:
+- **Throughput**: 7.79 M mol/s (vs 1.47 M mol/s Wrapper)
+- **Speedup**: 5.3x sobre o wrapper, ~150x sobre RDKit
+- **Implementação**: Stack-based buffers, AVX2 classification, Scalar logic loop
+- **Próximos Passos**: Vectorized scanning para dobrar performance
 
 **Arquivo**: `vme/src/vme_connectivity.c` / `vme/src/vme_parser.c`
 

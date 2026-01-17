@@ -67,13 +67,15 @@ const char* vme_parse_with_connectivity(
         out_atoms[base_atom_offset + i] = graph->atoms[i].type;
     }
 
-    // Extract CSR structure (row_ptr is LOCAL, col_idx is GLOBAL)
-    // Copy row_ptr as-is (local offsets)
-    memcpy(out_row_ptr, graph->row_ptr, (graph->num_atoms + 1) * sizeof(uint32_t));
+    // Extract CSR structure (TRANSFORM TO GLOBAL INDEXING)
+    // row_ptr: cada entrada recebe base_edge_offset
+    for (int i = 0; i <= graph->num_atoms; i++) {
+        out_row_ptr[i] = graph->row_ptr[i] + base_edge_offset;
+    }
 
-    // Copy col_idx and bond_types to global buffer
+    // col_idx: cada entrada recebe base_atom_offset
     for (int i = 0; i < graph->num_edges; i++) {
-        out_col_idx[base_edge_offset + i] = graph->col_indices[i];
+        out_col_idx[base_edge_offset + i] = graph->col_indices[i] + base_atom_offset;
         out_bond_types[base_edge_offset + i] = graph->bond_types[i];
     }
 

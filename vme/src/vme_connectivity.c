@@ -1,242 +1,219 @@
-#include <immintrin.h>
+#include "../include/vme_connectivity.h"
+#include "../include/vme_swar_parser.h"
+#include "../../include/smiles.h" // For enums
 #include <string.h>
-#include <ctype.h>
-#include <alloca.h>
-#include "../../vme/include/vme_connectivity.h"
-#include "../../include/smiles.h"
+#include <stdlib.h>
+#include <immintrin.h>
 
-// Stack for branch processing
-#define MAX_STACK_DEPTH 64
-// Max ring closures (0-99)
-#define MAX_RINGS 100
+// Minimal Atom LUT (expand later)
+static int32_t ATOM_LUT[256];
+static int lut_initialized = 0;
+
+static void init_lut() {
+    if (lut_initialized) return;
+    memset(ATOM_LUT, SMILES_ATOM_UNKNOWN, sizeof(ATOM_LUT));
+    ATOM_LUT['C'] = SMILES_ATOM_C;
+    ATOM_LUT['c'] = SMILES_ATOM_C; // Aromatic C is still C type usually, or separate? smiles.h uses SMILES_ATOM_C
+    ATOM_LUT['N'] = SMILES_ATOM_N;
+    ATOM_LUT['n'] = SMILES_ATOM_N;
+    ATOM_LUT['O'] = SMILES_ATOM_O;
+    ATOM_LUT['o'] = SMILES_ATOM_O;
+    ATOM_LUT['S'] = SMILES_ATOM_S;
+    ATOM_LUT['s'] = SMILES_ATOM_S;
+    ATOM_LUT['F'] = SMILES_ATOM_F;
+    ATOM_LUT['P'] = SMILES_ATOM_P;
+    ATOM_LUT['I'] = SMILES_ATOM_I;
+    ATOM_LUT['B'] = SMILES_ATOM_B;
+    // Add others as needed
+    lut_initialized = 1;
+}
 
 typedef struct {
-    int atom_idx;
-    // We might need to store bond type if ring closure bond is specified at opening
-    // But simplified SMILES usually puts it at closure or both.
-} RingClosure;
+    int u;
+    int v;
+    uint8_t type;
+} LocalEdge;
 
-static inline int is_atom(char c) {
-    // Simplified check: alphabetic characters (except H inside brackets?)
-    // Note: This must match the logic in vme_swar_parse_fused
-    return isalpha(c) && c != 'H'; // Very basic approximation, refine as needed
-}
-
-static inline int get_bond_type(char c) {
-    switch (c) {
-        case '-': return 1; // Single
-        case '=': return 2; // Double
-        case '#': return 3; // Triple
-        case ':': return 4; // Aromatic
-        // slash/backslash are directional single bonds, usually treated as single for graph connectivity
-        case '/': return 1;
-        case '\\': return 1; // Backslash (double escape required)
-        default: return 1; // Implicit single
-    }
-}
-
-// SIMD helper to find next structural character
-// Structural chars: ( ) 0-9 % - = # : / (backslash)
-// We can use a lookup table or range check.
-// For AVX2, we can't easily check arbitrary sets without multiple cmps.
-// But we can check for "not atom".
-
-int vme_swar_extract_bonds(
-    const char* input,
-    size_t length,
-    int atom_count,
-    int base_bond_offset,
-    uint32_t* out_row_ptr,
-    uint32_t* out_col_idx,
+const char* vme_swar_extract_bonds(
+    const char* restrict input,
+    int32_t* restrict out_atoms,
+    uint32_t* restrict out_row_ptr,
+    uint32_t* restrict out_col_idx,
+    uint8_t* restrict out_bond_types,
+    VmeMoleculeMeta* restrict meta,
+    int base_atom_offset,
+    int base_edge_offset,
+    int max_atoms,
     int max_edges
 ) {
-    int stack[MAX_STACK_DEPTH];
-    int stack_top = -1;
-    
-    // Ring state: -1 means unused, >=0 means atom index
-    int rings[MAX_RINGS];
-    for(int i=0; i<MAX_RINGS; i++) rings[i] = -1;
+    if (!lut_initialized) init_lut();
 
-    int current_atom = -1; // Index relative to this molecule (0 to atom_count-1)
-    int previous_atom = -1;
-    
-    // Reset row pointers (local range)
-    // Note: out_row_ptr is global, but we write for the range [0, atom_count]
-    // The caller is responsible for adjusting for base_atom_offset if needed?
-    // The prototype says `out_row_ptr` size is `atom_count + 1`.
-    // So this function produces a local CSR.
-    memset(out_row_ptr, 0, (atom_count + 1) * sizeof(uint32_t));
+    // Local state
+    LocalEdge edges[2048]; // Sufficient for most molecules
+    int edge_count = 0;
+    int branch_stack[128];
+    int branch_sp = 0;
+    int rings[100];
+    for(int k=0; k<100; k++) rings[k] = -1;
 
-    // We need a temporary edge list because CSR requires sorting or knowing degrees first.
-    // Or we can do two passes.
-    // Pass 1: Count degrees.
-    // Pass 2: Fill edges.
-    // For high performance, 2 passes over string might be better than reallocating.
-    // Let's assume we can do it in one pass if we use a dynamic structure or upper bound?
-    // No, CSR requires `row_ptr` to be cumulative. 
+    int last_atom = -1;
+    uint8_t pending_bond = SMILES_BOND_SINGLE; // Default
     
-    // Let's implement a 2-pass approach for correct CSR generation.
-    // Pass 1: Logic to determine connectivity and count degrees.
-    // Pass 2: Fill adjacency.
-    
-    // Actually, to avoid code duplication, maybe we can write to a temporary Edge List and then convert?
-    // An edge list is easier to append to.
-    typedef struct {
-        uint32_t u;
-        uint32_t v;
-    } Edge;
-    // Stack alloc if small enough? 
-    // atom_count <= 1024 usually. Max edges ~ 4 * atoms.
-    // 4096 edges * 8 bytes = 32KB. Safe for stack? Maybe. 
-    // Let's use heap or scratch memory if possible. 
-    // For now, let's use a fixed size buffer on stack for speed if small, else malloc.
-    
-    Edge local_edges[4096]; // Capacity for ~1000 atoms
-    int local_edge_count = 0;
+    int32_t* atoms = out_atoms + base_atom_offset;
+    int atom_count = 0;
 
-    const char* ptr = input;
-    const char* end = input + length;
+    // Find length
+    const char* end = input;
+    while (*end != '\0' && *end != '\n' && *end != '\r') end++;
+    int len = end - input;
 
-    // TODO: Add bond_types[] output for GNN features
-    // int bond_type = 1; // Default single
-    
-    // Parser loop
-    // Note: This logic must perfectly sync with the atom counter in the parser!
-    // The parser consumes: [A-Za-z] and [Bracket] as one atom.
-    
-    int atom_idx = 0;
-    
-    while (ptr < end && *ptr != ' ' && *ptr != '\t' && *ptr != '\n' && *ptr != '\0') {
-        char c = *ptr;
-        
-        if (c == '[') {
-            // Bracket atom
-            previous_atom = (stack_top >= 0) ? stack[stack_top] : current_atom;
-            current_atom = atom_idx++;
-            
-            // Connect to previous
-            if (previous_atom != -1) {
-                if (local_edge_count < 4096) {
-                    local_edges[local_edge_count++] = (Edge){(uint32_t)previous_atom, (uint32_t)current_atom};
-                    local_edges[local_edge_count++] = (Edge){(uint32_t)current_atom, (uint32_t)previous_atom};
-                }
-            }
-            
-            // Skip to ]
-            while (ptr < end && *ptr != ']') ptr++;
-            if (ptr < end) ptr++; // Skip ]
-            continue;
-        }
-        
-        if (isalpha(c) && c != 'H') { // Organic subset, H is usually virtual unless [H]
-             // Organic atom
-             // Logic for two-char atoms (Cl, Br)
-             // Simplified: assume 1 char unless Cl/Br
-             bool two_char = false;
-             if (c == 'C' && ptr+1 < end && *(ptr+1) == 'l') two_char = true;
-             if (c == 'B' && ptr+1 < end && *(ptr+1) == 'r') two_char = true;
-             
-             previous_atom = (stack_top >= 0) ? stack[stack_top] : current_atom;
-             current_atom = atom_idx++;
-             
-             if (previous_atom != -1) {
-                if (local_edge_count < 4096) {
-                    local_edges[local_edge_count++] = (Edge){(uint32_t)previous_atom, (uint32_t)current_atom};
-                    local_edges[local_edge_count++] = (Edge){(uint32_t)current_atom, (uint32_t)previous_atom};
-                }
-             }
-
-             ptr += two_char ? 2 : 1;
-             continue;
-        }
-        
-        if (c == '(') {
-            if (stack_top < MAX_STACK_DEPTH - 1) {
-                stack[++stack_top] = current_atom;
-            }
-            ptr++;
-            continue;
-        }
-        
-        if (c == ')') {
-            if (stack_top >= 0) {
-                 // But wait, the loop variable 'current_atom' was meant to be the 'active' one.
-                 // Let's change variable names to be clear.
-                 // We need to restore 'current_atom' (the active one) when popping.
-                 current_atom = stack[stack_top--];
-            }
-            ptr++;
-            continue;
-        }
-        
-        if (isdigit(c) || c == '%') {
-            // Ring closure
-            int ring_id = 0;
-            if (c == '%') {
-                if (ptr+2 < end && isdigit(*(ptr+1)) && isdigit(*(ptr+2))) {
-                    ring_id = (*(ptr+1)-'0')*10 + (*(ptr+2)-'0');
-                    ptr += 3;
-                } else {
-                    ptr++; // Error or single digit? 
-                }
-            } else {
-                ring_id = c - '0';
-                ptr++;
-            }
-            
-            if (rings[ring_id] == -1) {
-                rings[ring_id] = current_atom;
-            } else {
-                int target = rings[ring_id];
-                if (local_edge_count < 4096) {
-                    local_edges[local_edge_count++] = (Edge){(uint32_t)current_atom, (uint32_t)target};
-                    local_edges[local_edge_count++] = (Edge){(uint32_t)target, (uint32_t)current_atom};
-                }
-                rings[ring_id] = -1;
-            }
-            continue;
-        }
-        
-        // Bonds (currently ignored, will be used for bond_types[] output)
-        // int type = get_bond_type(c);
-        // if (type > 1) bond_type = type; // Store for next connection
-        ptr++;
+    if (len == 0) {
+        if (*end == '\0') return NULL;
+        return end + 1;
     }
 
-    // CSR Construction
-    // 1. Calculate degrees
-    for (int i = 0; i < local_edge_count; i++) {
-        out_row_ptr[local_edges[i].u + 1]++;
+    CharClass stack_classes[2048];
+    CharClass* classes = stack_classes;
+    if (len > 2048) {
+        classes = (CharClass*)malloc((len + 32) * sizeof(CharClass));
     }
     
-    // 2. Prefix sum (Row Pointers)
+    classify_chars_avx2(input, classes, len);
+
+    for (int i = 0; i < len; i++) {
+        char c = input[i];
+        CharClass cls = classes[i];
+
+        if (cls == CHAR_CLASS_UPPER || cls == CHAR_CLASS_LOWER) {
+            // Check capacity
+            if (atom_count >= max_atoms) { 
+                if (len > 2048) free(classes); 
+                return NULL; 
+            }
+
+            // Atom
+            int32_t type = ATOM_LUT[(unsigned char)c];
+            if (type == SMILES_ATOM_UNKNOWN) type = SMILES_ATOM_C; // Fallback
+
+            atoms[atom_count] = type;
+            int current_atom = atom_count++;
+
+            // Connect
+            if (last_atom != -1) {
+                if (edge_count >= 2048) { 
+                    if (len > 2048) free(classes); 
+                    return NULL; 
+                } // Overflow
+                edges[edge_count++] = (LocalEdge){last_atom, current_atom, pending_bond};
+            }
+
+            last_atom = current_atom;
+            // Reset bond to single (or aromatic if both are aromatic? Simplify to single for now)
+            pending_bond = SMILES_BOND_SINGLE; 
+        }
+        else if (cls == CHAR_CLASS_BRANCH) {
+            if (c == '(') {
+                if (branch_sp < 128) branch_stack[branch_sp++] = last_atom;
+            } else if (c == ')') {
+                if (branch_sp > 0) last_atom = branch_stack[--branch_sp];
+            }
+        }
+        else if (cls == CHAR_CLASS_BOND) {
+            if (c == '=') pending_bond = SMILES_BOND_DOUBLE;
+            else if (c == '#') pending_bond = SMILES_BOND_TRIPLE;
+            // else single
+        }
+        else if (cls == CHAR_CLASS_DIGIT) {
+            int ring_idx = c - '0'; // 0-9
+            if (rings[ring_idx] == -1) {
+                // Open ring
+                rings[ring_idx] = last_atom;
+            } else {
+                // Close ring
+                int target = rings[ring_idx];
+                if (last_atom != -1 && target != -1) {
+                     if (edge_count >= 2048) { 
+                        if (len > 2048) free(classes); 
+                        return NULL; 
+                     }
+                     edges[edge_count++] = (LocalEdge){last_atom, target, pending_bond};
+                }
+                rings[ring_idx] = -1; // Reset
+            }
+        }
+    }
+
+    if (len > 2048) free(classes);
+    
+    // Build CSR
+    
+    uint32_t stack_row_ptr[1024];
+    uint32_t* local_row_ptr = stack_row_ptr;
+    if (atom_count + 1 > 1024) {
+         local_row_ptr = (uint32_t*)calloc(atom_count + 1, sizeof(uint32_t));
+    } else {
+         memset(stack_row_ptr, 0, (atom_count + 1) * sizeof(uint32_t));
+    }
+    
+    // Count degrees (undirected graph = 2 directed edges per bond)
+    for (int i = 0; i < edge_count; i++) {
+        local_row_ptr[edges[i].u + 1]++;
+        local_row_ptr[edges[i].v + 1]++;
+    }
+
+    // Prefix sum
     for (int i = 0; i < atom_count; i++) {
-        out_row_ptr[i+1] += out_row_ptr[i];
+        local_row_ptr[i+1] += local_row_ptr[i];
     }
     
-    // 3. Shift Row Pointers by base_bond_offset (Global Addressing)
+    // Total edges (directed)
+    int num_directed_edges = local_row_ptr[atom_count];
+    if (base_edge_offset + num_directed_edges > max_edges) {
+        if (atom_count + 1 > 1024) free(local_row_ptr);
+        return NULL; // Overflow
+    }
+
+    // Fill col_idx (Scatter)
+    // Need temporary current pointers
+    uint32_t stack_current_pos[1024];
+    uint32_t* current_pos = stack_current_pos;
+    if (atom_count > 1024) {
+        current_pos = (uint32_t*)malloc(atom_count * sizeof(uint32_t));
+    }
+    
+    for(int i=0; i<atom_count; i++) current_pos[i] = local_row_ptr[i];
+
+    for (int i = 0; i < edge_count; i++) {
+        int u = edges[i].u;
+        int v = edges[i].v;
+        uint8_t type = edges[i].type;
+
+        // u -> v
+        int pos_u = current_pos[u]++;
+        out_col_idx[base_edge_offset + pos_u] = base_atom_offset + v; // Global ID
+        out_bond_types[base_edge_offset + pos_u] = type;
+
+        // v -> u
+        int pos_v = current_pos[v]++;
+        out_col_idx[base_edge_offset + pos_v] = base_atom_offset + u; // Global ID
+        out_bond_types[base_edge_offset + pos_v] = type;
+    }
+
+    // Copy row_ptr to output (Global Offsets)
     for (int i = 0; i <= atom_count; i++) {
-        out_row_ptr[i] += base_bond_offset;
+        out_row_ptr[base_atom_offset + i] = local_row_ptr[i] + base_edge_offset;
     }
-    
-    // 4. Fill Column Indices
-    // We need a running offset for each row
-    uint32_t* current_offset = (uint32_t*)alloca(atom_count * sizeof(uint32_t));
-    memset(current_offset, 0, atom_count * sizeof(uint32_t));
-    
-    // Check global buffer limit
-    if (base_bond_offset + local_edge_count > max_edges) {
-        return -1; // Overflow
-    }
-    
-    for (int i = 0; i < local_edge_count; i++) {
-        uint32_t u = local_edges[i].u;
-        uint32_t v = local_edges[i].v;
-        
-        int pos = base_bond_offset + out_row_ptr[u] + current_offset[u];
-        out_col_idx[pos] = v;
-        current_offset[u]++;
-    }
-    
-    return local_edge_count;
+
+    // Fill Meta
+    meta->atom_count = atom_count;
+    meta->atom_offset = base_atom_offset;
+    meta->bond_offset = base_edge_offset;
+
+    if (atom_count + 1 > 1024) free(local_row_ptr);
+    if (atom_count > 1024) free(current_pos);
+
+    // Return next
+    if (*end == '\0') return NULL;
+    if (*end == '\r' && *(end+1) == '\n') return end + 2;
+    return end + 1;
 }

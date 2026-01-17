@@ -7,20 +7,21 @@ LDFLAGS = -lm
 
 # Source files
 CONNECTIVITY_SRC = ../src/vme_connectivity.c
+SWAR_PARSER_SRC = ../src/vme_swar_parser.c
+
 TEST_CONNECTIVITY = test_connectivity.c
 
-SWAR_PARSER_SRC = ../src/vme_swar_parser.c
-TEST_SWAR = test_swar_parser.c
-BENCH_CHAR = benchmark_char_classification.c
-VME_PARSER_SRC = ../src/vme_parser.c
-TEST_VME_PARSER = test_vme_parser.c
 BENCH_VME_PARSER = benchmark_vme_parser.c
+BENCH_SWAR = benchmark_swar_parser.c
 VALIDATE_CHEMBL = validate_chembl.c
 
-all: test_connectivity test_swar_parser benchmark_char_classification test_vme_parser benchmark_vme_parser validate_chembl
+all: test_connectivity test_swar_parser benchmark_char_classification test_vme_parser benchmark_vme_parser validate_chembl benchmark_swar_parser
 
-test_connectivity: $(TEST_CONNECTIVITY) $(CONNECTIVITY_SRC)
-	$(CC) $(CFLAGS) $(INCLUDES) -o test_connectivity $(TEST_CONNECTIVITY) $(CONNECTIVITY_SRC) $(LDFLAGS)
+test_connectivity: $(TEST_CONNECTIVITY) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC)
+	$(CC) $(CFLAGS) $(INCLUDES) -o test_connectivity $(TEST_CONNECTIVITY) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC) $(LDFLAGS)
+
+benchmark_swar_parser: $(BENCH_SWAR) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC)
+	$(CC) $(CFLAGS) $(INCLUDES) -o benchmark_swar_parser $(BENCH_SWAR) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC) $(LDFLAGS)
 
 test_swar_parser: $(TEST_SWAR) $(SWAR_PARSER_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o test_swar_parser $(TEST_SWAR) $(SWAR_PARSER_SRC) $(LDFLAGS)

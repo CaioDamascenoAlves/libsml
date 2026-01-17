@@ -148,19 +148,19 @@ void test_compare_with_smiles_h() {
     assert(next != NULL);
 
     // Compare atom counts
-    assert(meta.atom_count == graph->num_atoms);
+    assert(meta.atom_count == (uint32_t)graph->num_atoms);
 
     // Compare atom types
-    for (int i = 0; i < meta.atom_count; i++) {
-        assert(atoms[i] == graph->atoms[i].type);
+    for (uint32_t i = 0; i < meta.atom_count; i++) {
+        assert(atoms[i] == (int32_t)graph->atoms[i].type);
     }
 
     // Compare edge counts
-    assert(row_ptr[meta.atom_count] == graph->num_edges);
+    assert(row_ptr[meta.atom_count] == (uint32_t)graph->num_edges);
 
     // Compare CSR structure
-    for (int i = 0; i <= meta.atom_count; i++) {
-        assert(row_ptr[i] == graph->row_ptr[i]);
+    for (uint32_t i = 0; i <= meta.atom_count; i++) {
+        assert(row_ptr[i] == (uint32_t)graph->row_ptr[i]);
     }
 
     smiles_graph_free(graph);
@@ -174,7 +174,7 @@ void test_multiple_molecules() {
     const char* input = "CCC\nCC(C)C\nc1ccccc1\n";
 
     int32_t atoms[100] = {0};
-    uint32_t row_ptr_batch[30] = {0}; // For 3 molecules
+    // uint32_t row_ptr_batch[30] = {0}; // REMOVED unused variable
     uint32_t col_idx[200] = {0};
     uint8_t bond_types[200] = {0};
 

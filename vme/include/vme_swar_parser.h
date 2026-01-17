@@ -6,7 +6,8 @@
 /**
  * Character classification for SMILES parsing
  */
-typedef enum {
+typedef uint8_t CharClass;
+enum {
     CHAR_CLASS_UPPER    = 0,  // A-Z
     CHAR_CLASS_LOWER    = 1,  // a-z
     CHAR_CLASS_DIGIT    = 2,  // 0-9
@@ -18,7 +19,7 @@ typedef enum {
     CHAR_CLASS_DOT      = 8,  // .
     CHAR_CLASS_TERM     = 9,  // newline and null
     CHAR_CLASS_IGNORE   = 10, // whitespace
-} CharClass;
+};
 
 /**
  * @brief Classify characters in input string (scalar version)

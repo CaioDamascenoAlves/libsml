@@ -1,20 +1,19 @@
 #include "../include/vme_connectivity.h"
 #include "../include/vme_swar_parser.h"
-#include "../../include/smiles.h" // For enums
+#include "../../include/smiles.h"
 #include <string.h>
 #include <stdlib.h>
 #include <immintrin.h>
 #include <ctype.h>
-#include <stdio.h> // For debug prints if needed
+#include <stdio.h>
 
-// Minimal Atom LUT
+// Pre-computed Atom LUT
 static int32_t ATOM_LUT[256];
 static int lut_initialized = 0;
 
 static void init_lut() {
     if (lut_initialized) return;
     for(int i=0; i<256; i++) ATOM_LUT[i] = SMILES_ATOM_UNKNOWN;
-    
     ATOM_LUT['C'] = SMILES_ATOM_C; ATOM_LUT['c'] = SMILES_ATOM_C;
     ATOM_LUT['N'] = SMILES_ATOM_N; ATOM_LUT['n'] = SMILES_ATOM_N;
     ATOM_LUT['O'] = SMILES_ATOM_O; ATOM_LUT['o'] = SMILES_ATOM_O;
@@ -27,10 +26,111 @@ static void init_lut() {
 }
 
 typedef struct {
-    int u;
-    int v;
+    int u, v;
     uint8_t type;
 } LocalEdge;
+
+typedef struct {
+    const char* input;
+    const CharClass* classes;
+    int len;
+    int max_atoms;
+    int max_edges;
+    int edge_capacity;
+    int32_t* atoms;
+    LocalEdge* edges;
+    int atom_count;
+    int edge_count;
+    int branch_stack[256];
+    int branch_sp;
+    int rings[100];
+    int last_atom;
+    uint8_t pending_bond;
+    int error;
+} ParseState;
+
+static inline void handle_atom(ParseState* s, int* i) {
+    if (s->atom_count >= s->max_atoms) { s->error = 1; return; }
+    char c = s->input[*i];
+    int32_t type = SMILES_ATOM_C;
+
+    if (c == '[') {
+        int j = *i + 1;
+        while (j < s->len && s->input[j] != ']') {
+            if (isalpha(s->input[j])) {
+                type = ATOM_LUT[(unsigned char)s->input[j]];
+                if (type == SMILES_ATOM_UNKNOWN) type = SMILES_ATOM_C;
+                break;
+            }
+            j++;
+        }
+        while (*i < s->len && s->input[*i] != ']') (*i)++;
+    } else {
+        type = ATOM_LUT[(unsigned char)c];
+        if (type == SMILES_ATOM_UNKNOWN) type = SMILES_ATOM_C;
+        if (*i + 1 < s->len) {
+            char next_c = s->input[*i + 1];
+            if (c == 'C' && next_c == 'l') { type = SMILES_ATOM_Cl; (*i)++; }
+            else if (c == 'B' && next_c == 'r') { type = SMILES_ATOM_Br; (*i)++; }
+        }
+    }
+
+    s->atoms[s->atom_count] = type;
+    int current_atom = s->atom_count++;
+    if (s->last_atom != -1) {
+        if (s->edge_count >= s->edge_capacity) { s->error = 1; return; }
+        s->edges[s->edge_count++] = (LocalEdge){s->last_atom, current_atom, s->pending_bond};
+    }
+    s->last_atom = current_atom;
+    s->pending_bond = SMILES_BOND_SINGLE;
+}
+
+static inline void handle_branch(ParseState* s, int* i) {
+    char c = s->input[*i];
+    if (c == '(') {
+        if (s->branch_sp < 256) s->branch_stack[s->branch_sp++] = s->last_atom;
+    } else if (c == ')') {
+        if (s->branch_sp > 0) s->last_atom = s->branch_stack[--s->branch_sp];
+    }
+}
+
+static inline void handle_bond(ParseState* s, int* i) {
+    char c = s->input[*i];
+    if (c == '=') s->pending_bond = SMILES_BOND_DOUBLE;
+    else if (c == '#') s->pending_bond = SMILES_BOND_TRIPLE;
+}
+
+static inline void handle_digit(ParseState* s, int* i) {
+    int ring_idx = s->input[*i] - '0';
+    if (s->rings[ring_idx] == -1) {
+        s->rings[ring_idx] = s->last_atom;
+    } else {
+        int target = s->rings[ring_idx];
+        if (s->last_atom != -1 && target != -1) {
+            if (s->edge_count >= s->edge_capacity) { s->error = 1; return; }
+            s->edges[s->edge_count++] = (LocalEdge){s->last_atom, target, s->pending_bond};
+        }
+        s->rings[ring_idx] = -1;
+    }
+}
+
+static inline void handle_percent(ParseState* s, int* i) {
+    if (*i + 2 < s->len && isdigit(s->input[*i+1]) && isdigit(s->input[*i+2])) {
+        int r = (s->input[*i+1] - '0') * 10 + (s->input[*i+2] - '0');
+        *i += 2;
+        if (r < 100) {
+            if (s->rings[r] == -1) s->rings[r] = s->last_atom;
+            else {
+                int target = s->rings[r];
+                if (s->last_atom != -1 && target != -1) {
+                    if (s->edge_count >= s->edge_capacity) { s->error = 1; return; }
+                    s->edges[s->edge_count++] = (LocalEdge){s->last_atom, target, s->pending_bond};
+                }
+                s->rings[r] = -1;
+            }
+        }
+    }
+}
 
 const char* vme_swar_extract_bonds(
     const char* restrict input,
@@ -46,203 +146,120 @@ const char* vme_swar_extract_bonds(
 ) {
     if (!lut_initialized) init_lut();
 
-    // Local state
-    // Use dynamic allocation for large molecules, stack for small
-    LocalEdge stack_edges[2048];
-    LocalEdge* edges = stack_edges;
-    int edge_capacity = 2048;
-    int edge_count = 0;
-    
-    int branch_stack[256];
-    int branch_sp = 0;
-    
-    int rings[100];
-    for(int k=0; k<100; k++) rings[k] = -1;
-
-    int last_atom = -1;
-    uint8_t pending_bond = SMILES_BOND_SINGLE; 
-    
-    int32_t* atoms = out_atoms + base_atom_offset;
-    int atom_count = 0;
-
     const char* end = input;
     while (*end != '\0' && *end != '\n' && *end != '\r') end++;
     int len = end - input;
+    if (len == 0) return (*end == '\0') ? NULL : end + 1;
 
-    if (len == 0) {
-        if (*end == '\0') return NULL;
-        return end + 1;
+    ParseState s = {0};
+    s.input = input;
+    s.len = len;
+    s.max_atoms = max_atoms;
+    s.max_edges = max_edges;
+    s.atoms = out_atoms + base_atom_offset;
+    s.last_atom = -1;
+    s.pending_bond = SMILES_BOND_SINGLE;
+    for(int k=0; k<100; k++) s.rings[k] = -1;
+
+    LocalEdge stack_edges[2048];
+    s.edges = stack_edges;
+    s.edge_capacity = 2048;
+    if (len > 1024) {
+        s.edge_capacity = len * 4;
+        s.edges = (LocalEdge*)malloc(s.edge_capacity * sizeof(LocalEdge));
     }
 
     CharClass stack_classes[2048];
     CharClass* classes = stack_classes;
     if (len > 2048) {
-        // Use calloc to zero-initialize and prevent use of uninitialized values
         classes = (CharClass*)calloc(len + 32, sizeof(CharClass));
-        if (len > 1024) {
-            edge_capacity = len * 4;
-            edges = (LocalEdge*)malloc(edge_capacity * sizeof(LocalEdge));
-        }
     } else {
-        // Zero only what we use (avg ~50 bytes) instead of full 2048 bytes
         memset(stack_classes, 0, len * sizeof(CharClass));
     }
+    s.classes = classes;
 
     classify_chars_avx2(input, classes, len);
 
     for (int i = 0; i < len; i++) {
-        char c = input[i];
         CharClass cls = classes[i];
-
-        if (cls == CHAR_CLASS_UPPER || cls == CHAR_CLASS_LOWER || cls == CHAR_CLASS_BRACKET) {
-            if (atom_count >= max_atoms) { goto error; }
-
-            int32_t type = SMILES_ATOM_C; 
-            
-            if (c == '[') {
-                int j = i + 1;
-                while (j < len && input[j] != ']') {
-                    if (isalpha(input[j])) {
-                        type = ATOM_LUT[(unsigned char)input[j]];
-                        if (type == SMILES_ATOM_UNKNOWN) type = SMILES_ATOM_C;
-                        break; 
-                    }
-                    j++;
-                }
-                while (i < len && input[i] != ']') i++;
-            } else {
-                type = ATOM_LUT[(unsigned char)c];
-                if (type == SMILES_ATOM_UNKNOWN) type = SMILES_ATOM_C;
-
-                if (i + 1 < len) {
-                    char next_c = input[i+1];
-                    if (c == 'C' && next_c == 'l') { type = SMILES_ATOM_Cl; i++; }
-                    else if (c == 'B' && next_c == 'r') { type = SMILES_ATOM_Br; i++; }
-                }
-            }
-
-            atoms[atom_count] = type;
-            int current_atom = atom_count++;
-
-            if (last_atom != -1) {
-                if (edge_count >= edge_capacity) { goto error; }
-                edges[edge_count++] = (LocalEdge){last_atom, current_atom, pending_bond};
-            }
-
-            last_atom = current_atom;
-            pending_bond = SMILES_BOND_SINGLE; 
+        switch(cls) {
+            case CHAR_CLASS_UPPER:
+            case CHAR_CLASS_LOWER:
+            case CHAR_CLASS_BRACKET:
+                handle_atom(&s, &i); break;
+            case CHAR_CLASS_BRANCH:
+                handle_branch(&s, &i); break;
+            case CHAR_CLASS_BOND:
+                handle_bond(&s, &i); break;
+            case CHAR_CLASS_DIGIT:
+                handle_digit(&s, &i); break;
+            case CHAR_CLASS_PERCENT:
+                handle_percent(&s, &i); break;
+            default: break;
         }
-        else if (cls == CHAR_CLASS_BRANCH) {
-            if (c == '(') {
-                if (branch_sp < 256) branch_stack[branch_sp++] = last_atom;
-            } else if (c == ')') {
-                if (branch_sp > 0) last_atom = branch_stack[--branch_sp];
-            }
-        }
-        else if (cls == CHAR_CLASS_BOND) {
-            if (c == '=') pending_bond = SMILES_BOND_DOUBLE;
-            else if (c == '#') pending_bond = SMILES_BOND_TRIPLE;
-        }
-        else if (cls == CHAR_CLASS_DIGIT) {
-            int ring_idx = c - '0'; // 0-9
-            if (rings[ring_idx] == -1) {
-                rings[ring_idx] = last_atom;
-            } else {
-                int target = rings[ring_idx];
-                if (last_atom != -1 && target != -1) {
-                     if (edge_count >= edge_capacity) { goto error; }
-                     edges[edge_count++] = (LocalEdge){last_atom, target, pending_bond};
-                }
-                rings[ring_idx] = -1;
-            }
-        }
-        else if (c == '%') {
-             if (i + 2 < len && isdigit(input[i+1]) && isdigit(input[i+2])) {
-                 int r = (input[i+1] - '0') * 10 + (input[i+2] - '0');
-                 i += 2; 
-                 if (r < 100) {
-                     if (rings[r] == -1) rings[r] = last_atom;
-                     else {
-                         int target = rings[r];
-                         if (last_atom != -1 && target != -1) {
-                             if (edge_count >= edge_capacity) { goto error; }
-                             edges[edge_count++] = (LocalEdge){last_atom, target, pending_bond};
-                         }
-                         rings[r] = -1;
-                     }
-                 }
-             }
-        }
+        if (s.error) goto error;
     }
 
+    // CSR Construction
     uint32_t stack_row_ptr[2048];
     uint32_t* local_row_ptr = stack_row_ptr;
-    if (atom_count + 1 > 2048) {
-         local_row_ptr = (uint32_t*)calloc(atom_count + 1, sizeof(uint32_t));
+    if (s.atom_count + 1 > 2048) {
+        local_row_ptr = (uint32_t*)calloc(s.atom_count + 1, sizeof(uint32_t));
     } else {
-         // Zero only used portion (avg ~40 atoms) instead of full 2048
-         memset(stack_row_ptr, 0, (atom_count + 1) * sizeof(uint32_t));
+        memset(stack_row_ptr, 0, (s.atom_count + 1) * sizeof(uint32_t));
     }
 
-    for (int i = 0; i < edge_count; i++) {
-        local_row_ptr[edges[i].u + 1]++;
-        local_row_ptr[edges[i].v + 1]++;
+    for (int i = 0; i < s.edge_count; i++) {
+        local_row_ptr[s.edges[i].u + 1]++;
+        local_row_ptr[s.edges[i].v + 1]++;
     }
 
-    for (int i = 0; i < atom_count; i++) {
+    for (int i = 0; i < s.atom_count; i++) {
         local_row_ptr[i+1] += local_row_ptr[i];
     }
-    
-    int num_directed_edges = local_row_ptr[atom_count];
+
+    int num_directed_edges = local_row_ptr[s.atom_count];
     if (base_edge_offset + num_directed_edges > max_edges) {
-        if (atom_count + 1 > 2048) free(local_row_ptr);
+        if (s.atom_count + 1 > 2048) free(local_row_ptr);
         goto error;
     }
 
     uint32_t stack_current_pos[2048];
     uint32_t* current_pos = stack_current_pos;
-    if (atom_count > 2048) {
-        current_pos = (uint32_t*)malloc(atom_count * sizeof(uint32_t));
+    if (s.atom_count > 2048) {
+        current_pos = (uint32_t*)malloc(s.atom_count * sizeof(uint32_t));
     }
-    
-    for(int i=0; i<atom_count; i++) current_pos[i] = local_row_ptr[i];
+    for(int i=0; i<s.atom_count; i++) current_pos[i] = local_row_ptr[i];
 
-    for (int i = 0; i < edge_count; i++) {
-        int u = edges[i].u;
-        int v = edges[i].v;
-        uint8_t type = edges[i].type;
-
+    for (int i = 0; i < s.edge_count; i++) {
+        int u = s.edges[i].u;
+        int v = s.edges[i].v;
+        uint8_t type = s.edges[i].type;
         int pos_u = current_pos[u]++;
-        out_col_idx[base_edge_offset + pos_u] = base_atom_offset + v; 
+        out_col_idx[base_edge_offset + pos_u] = base_atom_offset + v;
         out_bond_types[base_edge_offset + pos_u] = type;
-
         int pos_v = current_pos[v]++;
-        out_col_idx[base_edge_offset + pos_v] = base_atom_offset + u; 
+        out_col_idx[base_edge_offset + pos_v] = base_atom_offset + u;
         out_bond_types[base_edge_offset + pos_v] = type;
     }
 
-    for (int i = 0; i <= atom_count; i++) {
+    for (int i = 0; i <= s.atom_count; i++) {
         out_row_ptr[base_atom_offset + i] = local_row_ptr[i] + base_edge_offset;
     }
 
-    meta->atom_count = atom_count;
+    meta->atom_count = s.atom_count;
     meta->atom_offset = base_atom_offset;
     meta->bond_offset = base_edge_offset;
 
-    if (atom_count + 1 > 2048) free(local_row_ptr);
-    if (atom_count > 2048) free(current_pos);
+    if (s.atom_count + 1 > 2048) free(local_row_ptr);
+    if (s.atom_count > 2048) free(current_pos);
     if (len > 2048) free(classes);
-    if (edges != stack_edges) free(edges);
+    if (s.edges != stack_edges) free(s.edges);
 
-    if (*end == '\0') return NULL;
-    if (*end == '\r' && *(end+1) == '\n') return end + 2;
-    return end + 1;
+    return (*end == '\0') ? NULL : (*end == '\r' && *(end+1) == '\n') ? end + 2 : end + 1;
 
 error:
-    // Free all potentially allocated buffers to prevent memory leaks
     if (len > 2048) free(classes);
-    if (edges != stack_edges) free(edges);
-    // Note: local_row_ptr and current_pos might not be allocated yet depending on where error occurred
-    // They are stack-allocated by default, so safe to ignore here
+    if (s.edges != stack_edges) free(s.edges);
     return NULL;
 }

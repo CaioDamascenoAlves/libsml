@@ -271,7 +271,7 @@ Tutoriais:     8 exemplos práticos
 | Parsing SMILES           | ✅     | ✅    | ✅         |
 | Canonicalização          | ✅     | ✅    | ✅         |
 | Estereoquímica @/@@      | ✅     | ✅    | ✅         |
-| Estereoquímica E/Z       | 🔄     | ✅    | ✅         |
+| Estereoquímica E/Z       | 📅     | ✅    | ✅         |
 | SSSR (Ring Perception)   | ✅     | ✅    | ✅         |
 | Aromaticidade            | ✅     | ✅    | ✅         |
 | Validação de Valência    | ✅     | ✅    | ✅         |

@@ -47,7 +47,7 @@ SmilesGraph (imutável)
 - **LogP** (Wildman-Crippen): Coeficiente de partição octanol/água (r²=0.80)
 - **TPSA** (Ertl): Área de superfície polar topológica (r²=0.9455 vs ChEMBL)
 - **Molecular Weight**: Massas atômicas NIST 2023
-- **H-Bond Donors/Acceptors**: Contagem de grupos doadores/aceptores
+- **H-Bond Donors/Acceptors**: Contagem de grupos doadores/aceitadores
 - **Lipinski Rule of Five**: Validação automatizada de drug-likeness
 - **Hibridização Atômica**: sp³, sp², sp (VSEPR Theory)
 - **CIP Stereochemistry**: Regras de Cahn-Ingold-Prelog (R/S)
@@ -142,7 +142,7 @@ typedef struct {
 ### Casos de Uso
 
 1. **Drug Discovery**: Filtros Lipinski, cálculo de propriedades ADME (LogP, TPSA)
-2. **Virtual Screening**: Processing de milhões de moléculas para identificar candidatos a fármacos
+2. **Virtual Screening**: Processamento de milhões de moléculas para identificar candidatos a fármacos
 3. **Análise Topológica**: Algoritmos de grafos para entender estrutura molecular
 4. **Educação**: Ferramenta acessível para ensino de química computacional em português
 5. **Embedding em Sistemas**: Zero dependências facilita uso em ambientes restritos

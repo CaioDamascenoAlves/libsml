@@ -26,9 +26,13 @@
 
 ---
 
+  - [x] **SWAR Tokenization**: 17.28M mol/s atingidos via AVX2.
+  - [x] **Parallel IO Scan**: Fim do gargalo de leitura (100M mol/s scan).
+  - [x] **API de Multi-Propriedades**: Expor LogP/TPSA/MW em despacho único (3.32M mol/s).
+
 ## Phase 4: Intelligence & Scale (IN PROGRESS) 🚧
 
-> **Plano Detalhado**: Ver `GNN_BITNET_IMPLEMENTATION_PLAN.md` (9 semanas, 5 sprints)
+> **Plano Detalhado**: Ver `archive/planning/GNN_BITNET_IMPLEMENTATION_PLAN.md` (9 semanas, 5 sprints)
 > **Início Previsto**: 2026-01-20
 > **Deadline SBC 2026**: Março 2026
 

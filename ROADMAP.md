@@ -15,7 +15,7 @@ Este roadmap define a trajetória do `libsml` de um parser acadêmico para o mot
   - [x] **VME (Vulkan Molecular Engine)**: Cálculo paralelo de propriedades.
   - [x] **SWAR Tokenization**: 17.28M mol/s atingidos via AVX2.
   - [x] **Parallel IO Scan**: Fim do gargalo de leitura (100M mol/s scan).
-  - [ ] **API de Multi-Propriedades**: Expor LogP/TPSA/MW em despacho único.
+  - [x] **API de Multi-Propriedades**: Expor LogP/TPSA/MW em despacho único.
 
 ## 2026 Q1-Q2: Inteligência Molecular 🧠
 
@@ -34,7 +34,7 @@ Este roadmap define a trajetória do `libsml` de um parser acadêmico para o mot
 ### Marcos de Implementação
 
 - **Meta**: Inferência de Redes Neurais de Grafos (GNN) em escala de bilhões.
-- **Status**: **EM ANDAMENTO** (Plano detalhado: `GNN_BITNET_IMPLEMENTATION_PLAN.md`)
+- **Status**: **EM ANDAMENTO** (Plano detalhado: `archive/planning/GNN_BITNET_IMPLEMENTATION_PLAN.md`)
 - **Timeline**: 9 semanas (2026-01-20 a 2026-03-23)
 - **Marcos**:
   - [ ] **Sprint 1 (1 sem)**: Zero-Copy Connectivity - Extração de bonds via SIMD bit-scanning

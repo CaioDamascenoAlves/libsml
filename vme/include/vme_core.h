@@ -138,6 +138,13 @@ size_t vme_buffer_get_size(VmeBuffer* buffer);
 bool vme_is_ready(VmeEngine* engine);
 
 /**
+ * @brief Get the name of the physical device (GPU)
+ * @param engine Pointer to engine instance
+ * @return String containing GPU name or NULL
+ */
+const char* vme_get_gpu_name(VmeEngine* engine);
+
+/**
  * @brief Cleanup and destroy the engine
  * Releases all Vulkan resources and memory.
  * @param engine Pointer to engine instance

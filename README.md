@@ -58,14 +58,14 @@ Uma biblioteca C99 de alta performance para parsing SMILES e análise avançada 
 |---------------------------|--------------------|----------------------------|----------------------|
 | Baseline (Single-Thread)  | 248,244            | Escalar (malloc)           | 1.0×                 |
 | CPU Multi-Core (OpenMP)   | 1,141,926          | Paralelismo Escalar        | 4.6×                 |
-| **GPU Híbrido (VME)**     | **1,915,256**      | **Vulkan Compute**         | **7.7×**             |
+| **GPU Híbrido (VME)**     | **3,320,000**      | **Vulkan Compute + OMP**   | **13.4×**            |
 | **libsml ULTRA-SPEED**    | **17,284,594**     | **SWAR Fusion + SIMD Scan**| **69.6×**            |
 
 ### Por que tão rápido?
 1. **Zero-Copy real**: Leitura direta do `mmap` para registradores YMM (AVX2).
 2. **Parallel SIMD Pre-scan**: Busca de moléculas a 100M mol/s.
 3. **SWAR Tokenization**: Processamento de 32 caracteres SMILES em paralelo por ciclo.
-4. **Hardware Fusion**: Parsing no CPU e cálculo de propriedades na GPU em pipeline assíncrono.
+4. **Hardware Fusion**: Parsing no CPU (OpenMP) e cálculo de propriedades na GPU em pipeline assíncrono.
 
 ## Features Completas
 
@@ -289,6 +289,15 @@ python3 tools/benchmarks/benchmark.py
 - [ ] Benchmark paper vs RDKit/Open Babel (performance + accuracy)
 
 Para roadmap detalhado, veja [TODO.md](TODO.md).
+
+## Documentação
+
+A documentação completa do projeto é mantida no diretório `docs/`.
+
+- [Guia de Início Rápido](docs/pt-BR/getting-started.md)
+- [Limitações Conhecidas](docs/pt-BR/guide/limitacoes.md)
+- [Acessibilidade e Inclusão](docs/pt-BR/guide/acessibilidade.md)
+- [Referência da API](docs/api/reference.md)
 
 ## Contribuindo
 

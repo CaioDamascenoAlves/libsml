@@ -113,7 +113,8 @@ export default {
             items: [
               { text: 'Uso Básico', link: '/pt-BR/getting-started#início-rápido' },
               { text: 'Tratamento de Erros', link: '/pt-BR/getting-started#tratamento-de-erros' },
-              { text: 'Acessibilidade', link: '/pt-BR/guide/acessibilidade' }
+              { text: 'Acessibilidade', link: '/pt-BR/guide/acessibilidade' },
+              { text: 'Limitações Conhecidas', link: '/pt-BR/guide/limitacoes' }
             ]
           },
           {

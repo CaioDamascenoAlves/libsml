@@ -1,0 +1,174 @@
+═══════════════════════════════════════════════════════════════════════
+  MISSION: Internationalization & Accessibility for libsml
+  TARGET: FAPEMIG, CNPq, Serrapilheira, CZI EOSS funding eligibility
+═══════════════════════════════════════════════════════════════════════
+
+ROLE: Senior C Systems Engineer implementing i18n/a11y features
+
+CONTEXT:
+- Project: libsml (high-performance SMILES parser in pure C99)
+- Current state: Fully functional parser with 123× speedup over RDKit
+- Gap: No multilingual support, no accessibility features
+- Goal: Make the library competitive for scientific funding by adding:
+  1. Multilingual error messages (en, pt-BR, es)
+  2. Semantic structure descriptions for screen readers
+  3. Trilingual documentation
+
+CONSTRAINTS (CRITICAL):
+✓ Zero external dependencies (pure C99 + stdlib only)
+✓ No runtime overhead when i18n is not used
+✓ No gettext, no ICU - only compile-time string arrays
+✓ Error codes are stable API (never change enum values)
+✓ Maintain existing performance benchmarks
+
+═══════════════════════════════════════════════════════════════════════
+IMPLEMENTATION PLAN
+═══════════════════════════════════════════════════════════════════════
+
+PHASE 1: Enum-based Error Handling
+-----------------------------------
+CREATE: include/smiles_errors.h
+
+typedef enum {
+    SMILES_SUCCESS = 0,
+    SMILES_ERR_INVALID_CHARACTER = 100,
+    SMILES_ERR_UNBALANCED_PARENTHESES = 200,
+    SMILES_ERR_VALENCE_EXCEEDED = 300,
+    SMILES_ERR_OUT_OF_MEMORY = 400
+} SmilesError;
+
+const char* smiles_strerror(SmilesError error, const char* lang);
+void smiles_format_error(SmilesError error, const char* input, 
+                         size_t position, char* buffer, size_t buffer_size);
+
+CREATE: src/smiles_errors.c
+- Implement ERROR_MESSAGES_EN[] array
+- Implement ERROR_MESSAGES_PT_BR[] array  
+- Implement ERROR_MESSAGES_ES[] array
+- Implement smiles_strerror() with language selection
+- Implement smiles_format_error() with context
+
+UPDATE: include/smiles.h
+- Change all functions to return SmilesError or accept SmilesError* param
+- Add backward compatibility with _ex() suffix for new API
+
+PHASE 2: Semantic Descriptions (Accessibility)
+-----------------------------------------------
+CREATE: include/smiles_describe.h
+
+size_t smiles_describe_structure(const SmilesGraph* graph, const char* lang,
+                                  char* buffer, size_t buffer_size);
+
+CREATE: src/smiles_describe.c
+- Count atoms by type
+- Generate human-readable description:
+  * "c1ccccc1" → "Aromatic ring with 6 carbon atoms" (en)
+  * "c1ccccc1" → "Anel aromático com 6 átomos de carbono" (pt-BR)
+  * "c1ccccc1" → "Anillo aromático con 6 átomos de carbono" (es)
+
+PHASE 3: Trilingual Documentation
+----------------------------------
+UPDATE: docs/.vitepress/config.ts
+- Configure locales: root (en), pt-BR, es
+
+CREATE: docs/guide/accessibility.md
+CREATE: docs/pt-BR/guide/acessibilidade.md
+CREATE: docs/es/guide/accesibilidad.md
+
+Content: Explain screen reader support, usage examples
+
+PHASE 4: Testing & Integration
+-------------------------------
+CREATE: tests/test_i18n.c
+- Test error messages in 3 languages
+- Test semantic descriptions in 3 languages
+- Test edge cases (NULL pointers, buffer overflow)
+
+UPDATE: Makefile
+- Add smiles_errors.o to OBJS
+- Add smiles_describe.o to OBJS
+- Add test_i18n to test targets
+
+UPDATE: README.md
+- Add "Accessibility Features" section
+- Mention multilingual support
+- Add code example with smiles_describe_structure()
+
+═══════════════════════════════════════════════════════════════════════
+EXECUTION COMMANDS
+═══════════════════════════════════════════════════════════════════════
+
+# Step 1: Create file structure
+touch include/smiles_errors.h src/smiles_errors.c
+touch include/smiles_describe.h src/smiles_describe.c
+touch tests/test_i18n.c
+mkdir -p docs/pt-BR/guide docs/es/guide
+
+# Step 2: Implement code (follow PHASE 1-4 above)
+
+# Step 3: Update build system
+# Edit Makefile: OBJS = ... smiles_errors.o smiles_describe.o
+
+# Step 4: Validate
+make clean && make test
+make memcheck  # Must show 0 memory leaks
+
+# Step 5: Manual test
+gcc -o test_manual tests/test_i18n.c -I./include -L. -lsml
+./test_manual
+
+# Step 6: Commit with funding-focused message
+git add .
+git commit -m "feat(i18n): Add multilingual support and accessibility features
+
+Implements:
+- Enum-based error handling with messages in en/pt-BR/es
+- Semantic structure descriptions for screen readers
+- Trilingual documentation (VitePress)
+
+Target funding: FAPEMIG, CNPq, Serrapilheira, CZI EOSS
+Rationale: Democratize access to cheminformatics tools for 
+non-English speakers and visually impaired researchers"
+
+═══════════════════════════════════════════════════════════════════════
+EXAMPLE OUTPUT (Validation)
+═══════════════════════════════════════════════════════════════════════
+
+$ ./test_i18n
+Testing error messages (English)... ✓
+Testing error messages (Portuguese)... ✓
+Testing error messages (Spanish)... ✓
+Testing semantic descriptions (English)... ✓
+Testing semantic descriptions (Portuguese)... ✓
+Testing semantic descriptions (Spanish)... ✓
+All i18n tests passed!
+
+$ echo "CCO" | ./smiles_describe --lang=pt-BR
+Molécula com 3 átomos: 2 carbonos e 1 oxigênio
+
+═══════════════════════════════════════════════════════════════════════
+FUNDING PITCH (for documentation)
+═══════════════════════════════════════════════════════════════════════
+
+"libsml is the first high-performance cheminformatics library designed 
+with accessibility and inclusivity as core principles. By providing 
+semantic structure descriptions in multiple languages, we enable:
+
+✓ Visually impaired researchers to understand molecular structures 
+  through screen readers
+✓ Non-English speaking students to learn computational chemistry in 
+  their native language
+✓ Resource-constrained institutions to deploy modern cheminformatics 
+  without expensive proprietary software
+
+This aligns with UNESCO's Open Science principles and supports 
+scientific capacity building in the Global South."
+
+═══════════════════════════════════════════════════════════════════════
+START IMPLEMENTATION
+═══════════════════════════════════════════════════════════════════════
+
+Begin with PHASE 1. Implement smiles_errors.h and smiles_errors.c first.
+Show me the code for review before proceeding to PHASE 2.
+
+Confirm understanding and ready to start with: "Roger. Starting PHASE 1."

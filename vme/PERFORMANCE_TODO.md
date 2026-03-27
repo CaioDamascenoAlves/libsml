@@ -1,10 +1,15 @@
 # VME Performance To-Do List
 
-## Current Status (2026-01-17)
+## Current Status (2026-03-26)
 
 ### Parsers
 - **Legacy Wrapper (smiles.h)**: 1.47 M mol/s
-- **SWAR Connectivity (v1)**: 7.79 M mol/s (Opção B implementation)
+- **SWAR Connectivity (v1)**: 7.79 M mol/s (Opcao B implementation)
+- **SWAR Connectivity (v2 - Hybrid)**: 6.5 M mol/s single-thread (LUT inline for <=32 chars, SIMD bit-scan for >32 chars)
+
+### Hybrid CPU+GPU (Full Pipeline)
+- **Throughput**: 12.6-13.1 M mol/s (ChEMBL 2.85M molecules)
+- **Hardware**: Ryzen 5500U APU + Vulkan compute
 
 ### Targets
 - **Sprint 2 Target**: >15 M mol/s
@@ -14,14 +19,17 @@
 
 1. **Branchless Parsing (Function Pointers)**
    - **Status**: TENTADO E REJEITADO
-   - **Resultado**: Regressão de performance (1.58M -> 1.38M mol/s).
+   - **Resultado**: Regressao de performance (1.58M -> 1.38M mol/s).
    - **Causa**: Overhead de chamadas indiretas > custo de branch prediction do switch.
-   - **Decisão**: Manter implementação `switch` otimizada.
+   - **Decisao**: Manter implementacao `switch` otimizada.
 
-2. **Vectorized Token Scanning (Fused SWAR)**
-   - Use `_mm256_movemask_epi8` to find atoms and special chars.
-   - Jump directly to interesting positions instead of iterating `i++`.
-   - *Estimated Gain*: 2-3x (Target: 3.0M mol/s)
+2. **Vectorized Token Scanning (Two-Pass Bit-Scan)**
+   - **Status**: IMPLEMENTADO (2026-03-26)
+   - Uses `generate_chunk_masks_fused()` with AVX2 to produce atom/struct bitmasks per 32-byte chunk.
+   - Pass 2 uses `__builtin_ctz()` to jump to relevant positions.
+   - **Resultado**: Regressao para moleculas curtas (overhead de mask generation > iteracao direta).
+   - **Decisao**: Hybrid approach -- LUT inline para <=32 chars, bit-scan para >32 chars.
+   - **Impacto no pipeline completo**: Negligivel (GPU dispatch domina).
 
 3. **Single-Pass CSR Construction**
    - Eliminate intermediate `LocalEdge` buffer.
@@ -33,8 +41,7 @@
    - *Estimated Gain*: 10-20%
 
 ## Current Best Performance
-- **Throughput (Single-Thread)**: 1.57 M mol/s (Full Connectivity)
-- **Throughput (12 Threads)**: 9.58 M mol/s (OpenMP)
+- **Throughput (Single-Thread)**: 6.5 M mol/s (Hybrid Pipeline)
+- **Throughput (Hybrid CPU+GPU)**: 13.1 M mol/s
 - **Dataset**: ChEMBL Full (2.85M molecules)
 - **Success Rate**: 100.00%
-

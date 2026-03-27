@@ -155,7 +155,7 @@ When completing a feature:
 
 ### Key Gaps to Address
 1. **GNN Inference**: Implement 1.58-bit Graph Neural Networks for toxicity prediction.
-2. **Connectivity**: Re-implement ring/branch connectivity using parallel SIMD bitmasking.
+2. **Connectivity**: SIMD bitmask generation implemented (generate_chunk_masks_fused). Hybrid pipeline: LUT inline for short molecules, bit-scan for long. Full parallelization limited by sequential ring/branch dependencies.
 3. **Huge Scale**: Validate on 1B+ molecule datasets (ZINC20/Enamine).
 
 ### Academic Context

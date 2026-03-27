@@ -53,4 +53,14 @@ void classify_chars_avx2(const char* input, CharClass* output, int length);
 void generate_chunk_masks(const char* input, int len,
                           uint32_t* out_atom_mask, uint32_t* out_struct_mask);
 
+/**
+ * @brief Fused bitmask generation - single AVX2 pass without intermediate classification
+ * @param input Raw input characters
+ * @param len Number of valid characters (<=32)
+ * @param out_atom_mask Output bitmask for atom positions (upper/lower/bracket)
+ * @param out_struct_mask Output bitmask for structure positions (digit/bond/branch/percent)
+ */
+void generate_chunk_masks_fused(const char* input, int len,
+                                uint32_t* out_atom_mask, uint32_t* out_struct_mask);
+
 #endif // VME_SWAR_PARSER_H

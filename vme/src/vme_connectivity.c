@@ -184,8 +184,8 @@ const char* vme_swar_extract_bonds(
 
     for (int c = 0; c < num_chunks; c++) {
         int chunk_len = (c < num_chunks - 1) ? 32 : (len - c * 32);
-        generate_chunk_masks(s.input + c * 32, chunk_len,
-                             &atom_masks[c], &struct_masks[c]);
+        generate_chunk_masks_fused(s.input + c * 32, chunk_len,
+                                   &atom_masks[c], &struct_masks[c]);
     }
 
     // Pass 2: Consume bitmasks sequentially, jumping to relevant positions

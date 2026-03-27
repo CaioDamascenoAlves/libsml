@@ -145,3 +145,70 @@ void generate_chunk_masks(const char* input, int len,
     *out_atom_mask = amask;
     *out_struct_mask = smask;
 }
+
+void generate_chunk_masks_fused(const char* input, int len,
+                                uint32_t* out_atom_mask, uint32_t* out_struct_mask) {
+    /* Load input (pad with zeros for short chunks) */
+    __m256i chunk;
+    if (len >= 32) {
+        chunk = _mm256_loadu_si256((const __m256i*)input);
+    } else {
+        uint8_t buf[32] __attribute__((aligned(32)));
+        memset(buf, 0, 32);
+        memcpy(buf, input, len);
+        chunk = _mm256_load_si256((const __m256i*)buf);
+    }
+
+    /* Range check constants */
+    __m256i lower_a = _mm256_set1_epi8('a' - 1);
+    __m256i lower_z = _mm256_set1_epi8('z' + 1);
+    __m256i upper_A = _mm256_set1_epi8('A' - 1);
+    __m256i upper_Z = _mm256_set1_epi8('Z' + 1);
+    __m256i digit_0 = _mm256_set1_epi8('0' - 1);
+    __m256i digit_9 = _mm256_set1_epi8('9' + 1);
+
+    /* Range checks (same as classify_chars_avx2) */
+    __m256i is_lower = _mm256_and_si256(
+        _mm256_cmpgt_epi8(chunk, lower_a),
+        _mm256_cmpgt_epi8(lower_z, chunk));
+    __m256i is_upper = _mm256_and_si256(
+        _mm256_cmpgt_epi8(chunk, upper_A),
+        _mm256_cmpgt_epi8(upper_Z, chunk));
+    __m256i is_digit = _mm256_and_si256(
+        _mm256_cmpgt_epi8(chunk, digit_0),
+        _mm256_cmpgt_epi8(digit_9, chunk));
+
+    /* Exact char comparisons for special characters */
+    __m256i is_open_bracket  = _mm256_cmpeq_epi8(chunk, _mm256_set1_epi8('['));
+    __m256i is_close_bracket = _mm256_cmpeq_epi8(chunk, _mm256_set1_epi8(']'));
+    __m256i is_open_paren    = _mm256_cmpeq_epi8(chunk, _mm256_set1_epi8('('));
+    __m256i is_close_paren   = _mm256_cmpeq_epi8(chunk, _mm256_set1_epi8(')'));
+    __m256i is_eq            = _mm256_cmpeq_epi8(chunk, _mm256_set1_epi8('='));
+    __m256i is_hash          = _mm256_cmpeq_epi8(chunk, _mm256_set1_epi8('#'));
+    __m256i is_dash          = _mm256_cmpeq_epi8(chunk, _mm256_set1_epi8('-'));
+    __m256i is_colon         = _mm256_cmpeq_epi8(chunk, _mm256_set1_epi8(':'));
+    __m256i is_percent       = _mm256_cmpeq_epi8(chunk, _mm256_set1_epi8('%'));
+
+    /* Atom mask: upper OR lower OR '[' OR ']' */
+    __m256i bracket = _mm256_or_si256(is_open_bracket, is_close_bracket);
+    __m256i atom_vec = _mm256_or_si256(is_upper, _mm256_or_si256(is_lower, bracket));
+
+    /* Struct mask: digit OR bonds OR parens OR percent */
+    __m256i bonds = _mm256_or_si256(_mm256_or_si256(is_eq, is_hash),
+                                     _mm256_or_si256(is_dash, is_colon));
+    __m256i parens = _mm256_or_si256(is_open_paren, is_close_paren);
+    __m256i struct_vec = _mm256_or_si256(_mm256_or_si256(is_digit, bonds),
+                                         _mm256_or_si256(parens, is_percent));
+
+    uint32_t amask = (uint32_t)_mm256_movemask_epi8(atom_vec);
+    uint32_t smask = (uint32_t)_mm256_movemask_epi8(struct_vec);
+
+    if (len < 32) {
+        uint32_t valid = (1U << len) - 1;
+        amask &= valid;
+        smask &= valid;
+    }
+
+    *out_atom_mask = amask;
+    *out_struct_mask = smask;
+}

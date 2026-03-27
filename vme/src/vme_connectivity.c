@@ -7,6 +7,8 @@
 #include <ctype.h>
 #include <stdio.h>
 
+extern const uint8_t CHAR_CLASS_LUT[256];
+
 // Pre-computed Atom LUT
 static int32_t ATOM_LUT[256];
 static int lut_initialized = 0;
@@ -168,34 +170,71 @@ const char* vme_swar_extract_bonds(
         s.edges = (LocalEdge*)malloc(s.edge_capacity * sizeof(LocalEdge));
     }
 
-    CharClass stack_classes[2048];
-    CharClass* classes = stack_classes;
-    if (len > 2048) {
-        classes = (CharClass*)calloc(len + 32, sizeof(CharClass));
-    } else {
-        memset(stack_classes, 0, len * sizeof(CharClass));
+    // === TWO-PASS BIT-SCAN PIPELINE ===
+    // Pass 1: Generate bitmasks per 32-byte chunk
+    int num_chunks = (len + 31) / 32;
+    uint32_t stack_atom_masks[64];
+    uint32_t stack_struct_masks[64];
+    uint32_t* atom_masks = stack_atom_masks;
+    uint32_t* struct_masks = stack_struct_masks;
+    if (num_chunks > 64) {
+        atom_masks = (uint32_t*)malloc(num_chunks * sizeof(uint32_t));
+        struct_masks = (uint32_t*)malloc(num_chunks * sizeof(uint32_t));
     }
 
-    classify_chars_avx2(input, classes, len);
+    for (int c = 0; c < num_chunks; c++) {
+        int chunk_len = (c < num_chunks - 1) ? 32 : (len - c * 32);
+        generate_chunk_masks(s.input + c * 32, chunk_len,
+                             &atom_masks[c], &struct_masks[c]);
+    }
 
-    for (int i = 0; i < len; i++) {
-        CharClass cls = classes[i];
-        switch(cls) {
-            case CHAR_CLASS_UPPER:
-            case CHAR_CLASS_LOWER:
-            case CHAR_CLASS_BRACKET:
-                handle_atom(&s, &i); break;
-            case CHAR_CLASS_BRANCH:
-                handle_branch(&s, &i); break;
-            case CHAR_CLASS_BOND:
-                handle_bond(&s, &i); break;
-            case CHAR_CLASS_DIGIT:
-                handle_digit(&s, &i); break;
-            case CHAR_CLASS_PERCENT:
-                handle_percent(&s, &i); break;
-            default: break;
+    // Pass 2: Consume bitmasks sequentially, jumping to relevant positions
+    for (int c = 0; c < num_chunks; c++) {
+        int base = c * 32;
+        uint32_t amask = atom_masks[c];
+        uint32_t smask = struct_masks[c];
+
+        // Interleave atom and struct processing in position order
+        uint32_t combined = amask | smask;
+        while (combined) {
+            int bit = __builtin_ctz(combined);
+            int i = base + bit;
+            if (i >= len) break;
+
+            if (amask & (1U << bit)) {
+                handle_atom(&s, &i);
+                // handle_atom may advance i (brackets, two-char atoms)
+                // Invalidate bits we skipped over
+                if (i > base + bit) {
+                    int skip_to = i - base;
+                    if (skip_to < 32) {
+                        uint32_t clear = (skip_to < 31) ? ((1U << (skip_to + 1)) - 1) : 0xFFFFFFFF;
+                        amask &= ~clear;
+                        smask &= ~clear;
+                        combined &= ~clear;
+                    } else {
+                        break; // Skipped past this chunk
+                    }
+                }
+            } else {
+                // Structure character
+                CharClass cls = CHAR_CLASS_LUT[(unsigned char)s.input[i]];
+                switch(cls) {
+                    case CHAR_CLASS_BRANCH:  handle_branch(&s, &i); break;
+                    case CHAR_CLASS_BOND:    handle_bond(&s, &i); break;
+                    case CHAR_CLASS_DIGIT:   handle_digit(&s, &i); break;
+                    case CHAR_CLASS_PERCENT: handle_percent(&s, &i); break;
+                    default: break;
+                }
+            }
+            if (s.error) goto error;
+            combined &= combined - 1; // Clear lowest bit
         }
-        if (s.error) goto error;
+    }
+
+    if (num_chunks > 64) {
+        free(atom_masks);
+        free(struct_masks);
     }
 
     // CSR Construction
@@ -251,13 +290,15 @@ const char* vme_swar_extract_bonds(
 
     if (s.atom_count + 1 > 2048) free(local_row_ptr);
     if (s.atom_count > 2048) free(current_pos);
-    if (len > 2048) free(classes);
     if (s.edges != stack_edges) free(s.edges);
 
     return (*end == '\0') ? NULL : (*end == '\r' && *(end+1) == '\n') ? end + 2 : end + 1;
 
 error:
-    if (len > 2048) free(classes);
+    if (num_chunks > 64) {
+        free(atom_masks);
+        free(struct_masks);
+    }
     if (s.edges != stack_edges) free(s.edges);
     return NULL;
 }

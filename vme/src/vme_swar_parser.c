@@ -10,7 +10,7 @@
 #include "../include/vme_swar_parser.h"
 
 // Lookup table: 256 entries, one per ASCII character
-static const uint8_t CHAR_CLASS_LUT[256] __attribute__((aligned(64))) = {
+const uint8_t CHAR_CLASS_LUT[256] __attribute__((aligned(64))) = {
     ['\0'] = CHAR_CLASS_TERM,
     ['\n'] = CHAR_CLASS_TERM,
     ['\r'] = CHAR_CLASS_IGNORE,

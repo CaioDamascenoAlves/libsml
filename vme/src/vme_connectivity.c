@@ -170,71 +170,94 @@ const char* vme_swar_extract_bonds(
         s.edges = (LocalEdge*)malloc(s.edge_capacity * sizeof(LocalEdge));
     }
 
-    // === TWO-PASS BIT-SCAN PIPELINE ===
-    // Pass 1: Generate bitmasks per 32-byte chunk
-    int num_chunks = (len + 31) / 32;
-    uint32_t stack_atom_masks[64];
-    uint32_t stack_struct_masks[64];
-    uint32_t* atom_masks = stack_atom_masks;
-    uint32_t* struct_masks = stack_struct_masks;
-    if (num_chunks > 64) {
-        atom_masks = (uint32_t*)malloc(num_chunks * sizeof(uint32_t));
-        struct_masks = (uint32_t*)malloc(num_chunks * sizeof(uint32_t));
-    }
+    // === HYBRID PIPELINE: inline for short, bit-scan for long ===
+    int num_chunks = 0;
+    uint32_t* atom_masks = NULL;
+    uint32_t* struct_masks = NULL;
+    int used_bitscan = 0;
 
-    for (int c = 0; c < num_chunks; c++) {
-        int chunk_len = (c < num_chunks - 1) ? 32 : (len - c * 32);
-        generate_chunk_masks_fused(s.input + c * 32, chunk_len,
-                                   &atom_masks[c], &struct_masks[c]);
-    }
-
-    // Pass 2: Consume bitmasks sequentially, jumping to relevant positions
-    for (int c = 0; c < num_chunks; c++) {
-        int base = c * 32;
-        uint32_t amask = atom_masks[c];
-        uint32_t smask = struct_masks[c];
-
-        // Interleave atom and struct processing in position order
-        uint32_t combined = amask | smask;
-        while (combined) {
-            int bit = __builtin_ctz(combined);
-            int i = base + bit;
-            if (i >= len) break;
-
-            if (amask & (1U << bit)) {
-                handle_atom(&s, &i);
-                // handle_atom may advance i (brackets, two-char atoms)
-                // Invalidate bits we skipped over
-                if (i > base + bit) {
-                    int skip_to = i - base;
-                    if (skip_to < 32) {
-                        uint32_t clear = (skip_to < 31) ? ((1U << (skip_to + 1)) - 1) : 0xFFFFFFFF;
-                        amask &= ~clear;
-                        smask &= ~clear;
-                        combined &= ~clear;
-                    } else {
-                        break; // Skipped past this chunk
-                    }
-                }
-            } else {
-                // Structure character
-                CharClass cls = CHAR_CLASS_LUT[(unsigned char)s.input[i]];
-                switch(cls) {
-                    case CHAR_CLASS_BRANCH:  handle_branch(&s, &i); break;
-                    case CHAR_CLASS_BOND:    handle_bond(&s, &i); break;
-                    case CHAR_CLASS_DIGIT:   handle_digit(&s, &i); break;
-                    case CHAR_CLASS_PERCENT: handle_percent(&s, &i); break;
-                    default: break;
-                }
+    if (len <= 32) {
+        // Fast path: direct LUT-based single-pass (no SIMD overhead for short strings)
+        for (int i = 0; i < len; i++) {
+            CharClass cls = CHAR_CLASS_LUT[(unsigned char)s.input[i]];
+            switch(cls) {
+                case CHAR_CLASS_UPPER:
+                case CHAR_CLASS_LOWER:
+                case CHAR_CLASS_BRACKET:
+                    handle_atom(&s, &i); break;
+                case CHAR_CLASS_BRANCH:
+                    handle_branch(&s, &i); break;
+                case CHAR_CLASS_BOND:
+                    handle_bond(&s, &i); break;
+                case CHAR_CLASS_DIGIT:
+                    handle_digit(&s, &i); break;
+                case CHAR_CLASS_PERCENT:
+                    handle_percent(&s, &i); break;
+                default: break;
             }
             if (s.error) goto error;
-            combined &= combined - 1; // Clear lowest bit
         }
-    }
+    } else {
+        // Long molecules: two-pass bit-scan pipeline
+        used_bitscan = 1;
+        num_chunks = (len + 31) / 32;
+        uint32_t stack_atom_masks[64];
+        uint32_t stack_struct_masks[64];
+        atom_masks = stack_atom_masks;
+        struct_masks = stack_struct_masks;
+        if (num_chunks > 64) {
+            atom_masks = (uint32_t*)malloc(num_chunks * sizeof(uint32_t));
+            struct_masks = (uint32_t*)malloc(num_chunks * sizeof(uint32_t));
+        }
 
-    if (num_chunks > 64) {
-        free(atom_masks);
-        free(struct_masks);
+        for (int c = 0; c < num_chunks; c++) {
+            int chunk_len = (c < num_chunks - 1) ? 32 : (len - c * 32);
+            generate_chunk_masks_fused(s.input + c * 32, chunk_len,
+                                       &atom_masks[c], &struct_masks[c]);
+        }
+
+        for (int c = 0; c < num_chunks; c++) {
+            int base = c * 32;
+            uint32_t amask = atom_masks[c];
+            uint32_t smask = struct_masks[c];
+            uint32_t combined = amask | smask;
+            while (combined) {
+                int bit = __builtin_ctz(combined);
+                int i = base + bit;
+                if (i >= len) break;
+
+                if (amask & (1U << bit)) {
+                    handle_atom(&s, &i);
+                    if (i > base + bit) {
+                        int skip_to = i - base;
+                        if (skip_to < 32) {
+                            uint32_t clear = (skip_to < 31) ? ((1U << (skip_to + 1)) - 1) : 0xFFFFFFFF;
+                            amask &= ~clear;
+                            smask &= ~clear;
+                            combined &= ~clear;
+                        } else {
+                            break;
+                        }
+                    }
+                } else {
+                    CharClass cls = CHAR_CLASS_LUT[(unsigned char)s.input[i]];
+                    switch(cls) {
+                        case CHAR_CLASS_BRANCH:  handle_branch(&s, &i); break;
+                        case CHAR_CLASS_BOND:    handle_bond(&s, &i); break;
+                        case CHAR_CLASS_DIGIT:   handle_digit(&s, &i); break;
+                        case CHAR_CLASS_PERCENT: handle_percent(&s, &i); break;
+                        default: break;
+                    }
+                }
+                if (s.error) goto error;
+                combined &= combined - 1;
+            }
+        }
+
+        if (num_chunks > 64) {
+            free(atom_masks);
+            free(struct_masks);
+        }
     }
 
     // CSR Construction
@@ -295,7 +318,7 @@ const char* vme_swar_extract_bonds(
     return (*end == '\0') ? NULL : (*end == '\r' && *(end+1) == '\n') ? end + 2 : end + 1;
 
 error:
-    if (num_chunks > 64) {
+    if (used_bitscan && num_chunks > 64) {
         free(atom_masks);
         free(struct_masks);
     }

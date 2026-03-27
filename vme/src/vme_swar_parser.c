@@ -104,3 +104,44 @@ void classify_chars_avx2(const char* input, CharClass* output, int length) {
         output[i] = CHAR_CLASS_LUT[c];
     }
 }
+
+void generate_chunk_masks(const char* input, int len,
+                          uint32_t* out_atom_mask, uint32_t* out_struct_mask) {
+    CharClass classes[32] __attribute__((aligned(32)));
+    memset(classes, CHAR_CLASS_IGNORE, 32);
+
+    if (len >= 32) {
+        classify_chars_avx2(input, classes, 32);
+    } else {
+        classify_chars_avx2(input, classes, len);
+    }
+
+    __m256i cls_vec = _mm256_loadu_si256((const __m256i*)classes);
+
+    /* Atom mask: class == UPPER(0) OR class == LOWER(1) OR class == BRACKET(6) */
+    __m256i is_upper   = _mm256_cmpeq_epi8(cls_vec, _mm256_set1_epi8(CHAR_CLASS_UPPER));
+    __m256i is_lower   = _mm256_cmpeq_epi8(cls_vec, _mm256_set1_epi8(CHAR_CLASS_LOWER));
+    __m256i is_bracket = _mm256_cmpeq_epi8(cls_vec, _mm256_set1_epi8(CHAR_CLASS_BRACKET));
+    __m256i atom_vec   = _mm256_or_si256(is_upper, _mm256_or_si256(is_lower, is_bracket));
+
+    /* Struct mask: class == DIGIT(2) OR BOND(3) OR BRANCH(4) OR PERCENT(7) */
+    __m256i is_digit   = _mm256_cmpeq_epi8(cls_vec, _mm256_set1_epi8(CHAR_CLASS_DIGIT));
+    __m256i is_bond    = _mm256_cmpeq_epi8(cls_vec, _mm256_set1_epi8(CHAR_CLASS_BOND));
+    __m256i is_branch  = _mm256_cmpeq_epi8(cls_vec, _mm256_set1_epi8(CHAR_CLASS_BRANCH));
+    __m256i is_pct     = _mm256_cmpeq_epi8(cls_vec, _mm256_set1_epi8(CHAR_CLASS_PERCENT));
+    __m256i struct_vec = _mm256_or_si256(_mm256_or_si256(is_digit, is_bond),
+                                          _mm256_or_si256(is_branch, is_pct));
+
+    uint32_t amask = (uint32_t)_mm256_movemask_epi8(atom_vec);
+    uint32_t smask = (uint32_t)_mm256_movemask_epi8(struct_vec);
+
+    /* Mask off bits beyond len */
+    if (len < 32) {
+        uint32_t valid = (1U << len) - 1;
+        amask &= valid;
+        smask &= valid;
+    }
+
+    *out_atom_mask = amask;
+    *out_struct_mask = smask;
+}

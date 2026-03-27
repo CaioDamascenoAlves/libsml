@@ -24,13 +24,16 @@ BENCH_CHEMBL_GPU_MULTI = benchmark_chembl_gpu_multi.c
 VERIFY_CORRECTNESS = verify_correctness_chembl.c
 VALIDATE_CHEMBL = validate_chembl.c
 
-all: test_connectivity test_swar_parser benchmark_char_classification test_vme_parser benchmark_vme_parser validate_chembl benchmark_swar_parser benchmark_chembl_real benchmark_chembl_omp verify_correctness_chembl test_multi_dispatch
+all: test_connectivity test_swar_parser benchmark_char_classification test_vme_parser benchmark_vme_parser validate_chembl benchmark_swar_parser benchmark_chembl_real benchmark_chembl_omp verify_correctness_chembl test_multi_dispatch test_bitscan
 
 test_connectivity: $(TEST_CONNECTIVITY) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o test_connectivity $(TEST_CONNECTIVITY) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC) $(LDFLAGS)
 
 verify_correctness_chembl: $(VERIFY_CORRECTNESS) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o verify_correctness_chembl $(VERIFY_CORRECTNESS) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC) $(LDFLAGS)
+
+test_bitscan: test_bitscan.c $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC)
+	$(CC) $(CFLAGS) $(INCLUDES) -o test_bitscan test_bitscan.c $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC) $(LDFLAGS)
 
 benchmark_swar_parser: $(BENCH_SWAR) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o benchmark_swar_parser $(BENCH_SWAR) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC) $(LDFLAGS)
@@ -63,7 +66,7 @@ benchmark_chembl_gpu_multi: $(BENCH_CHEMBL_GPU_MULTI) $(VME_CORE_SRC) $(VME_DISP
 	$(CC) $(CFLAGS) -fopenmp $(INCLUDES) -o benchmark_chembl_gpu_multi $(BENCH_CHEMBL_GPU_MULTI) $(VME_CORE_SRC) $(VME_DISPATCH_SRC) $(VME_PROPS_SRC) $(CONNECTIVITY_SRC) $(SWAR_PARSER_SRC) $(LDFLAGS) $(VULKAN_FLAGS)
 
 clean:
-	rm -f test_connectivity test_swar_parser benchmark_char_classification test_vme_parser benchmark_vme_parser validate_chembl test_multi_dispatch benchmark_chembl_gpu_multi
+	rm -f test_connectivity test_swar_parser benchmark_char_classification test_vme_parser benchmark_vme_parser validate_chembl test_multi_dispatch benchmark_chembl_gpu_multi test_bitscan
 
 run: test_connectivity
 	./test_connectivity

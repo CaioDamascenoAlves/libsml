@@ -152,6 +152,52 @@ void test_dot_avx2_identity() {
     ASSERT_EQ(result, 64, "dot(all_1, all_1) = 64");
 }
 
+void test_matvec_identity_matrix() {
+    printf("\n--- MatVec: Identity-like (64x64) ---\n");
+    int8_t w_row[64];
+    uint32_t packed[4 * 4]; /* 4 rows * 4 packed words */
+    memset(packed, 0, sizeof(packed));
+
+    for (int row = 0; row < 4; row++) {
+        memset(w_row, 0, 64);
+        w_row[row * 16] = 1;
+        for (int k = 0; k < 4; k++) {
+            packed[row * 4 + k] = bitnet_pack16(w_row + k * 16);
+        }
+    }
+
+    int8_t input[64];
+    for (int i = 0; i < 64; i++) input[i] = (i % 3) - 1;
+
+    int32_t output[4];
+    bitnet_matvec_avx2(packed, input, output, 4, 64);
+
+    ASSERT_EQ(output[0], input[0], "row 0 selects input[0]");
+    ASSERT_EQ(output[1], input[16], "row 1 selects input[16]");
+    ASSERT_EQ(output[2], input[32], "row 2 selects input[32]");
+    ASSERT_EQ(output[3], input[48], "row 3 selects input[48]");
+}
+
+void test_matvec_all_ones() {
+    printf("\n--- MatVec: All +1 weights (2x64) ---\n");
+    int8_t w_row[64];
+    for (int i = 0; i < 64; i++) w_row[i] = 1;
+    uint32_t packed[2 * 4];
+    for (int row = 0; row < 2; row++) {
+        for (int k = 0; k < 4; k++) {
+            packed[row * 4 + k] = bitnet_pack16(w_row + k * 16);
+        }
+    }
+
+    int8_t input[64];
+    for (int i = 0; i < 64; i++) input[i] = 1;
+    int32_t output[2];
+    bitnet_matvec_avx2(packed, input, output, 2, 64);
+
+    ASSERT_EQ(output[0], 64, "all 1 * all 1 = 64");
+    ASSERT_EQ(output[1], 64, "all 1 * all 1 = 64 (row 2)");
+}
+
 int main() {
     printf("========================================\n");
     printf("  BitNet Ternary MatMul Tests\n");
@@ -169,6 +215,8 @@ int main() {
     test_dot_avx2_matches_scalar();
     test_dot_avx2_large();
     test_dot_avx2_identity();
+    test_matvec_identity_matrix();
+    test_matvec_all_ones();
     printf("\n========================================\n");
     printf("  Results: %d/%d tests passed\n", tests_passed, tests_total);
     printf("========================================\n");

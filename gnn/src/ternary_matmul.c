@@ -87,6 +87,16 @@ int32_t bitnet_dot_avx2(const uint32_t* packed_weights,
     return total;
 }
 
+void bitnet_matvec_avx2(const uint32_t* packed_weights,
+                        const int8_t* input, int32_t* output,
+                        size_t rows, size_t cols) {
+    size_t packed_cols = cols / BITNET_WEIGHTS_PER_U32;
+    for (size_t r = 0; r < rows; r++) {
+        output[r] = bitnet_dot_avx2(
+            packed_weights + r * packed_cols, input, cols);
+    }
+}
+
 void bitnet_pack_input(const int8_t* input,
                        uint64_t* pos_mask, uint64_t* neg_mask, size_t n) {
     for (size_t i = 0; i < n; i += 64) {

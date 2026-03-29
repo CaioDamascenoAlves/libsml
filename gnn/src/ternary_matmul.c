@@ -35,3 +35,16 @@ int32_t bitnet_dot_scalar(const uint32_t* packed_weights,
     }
     return sum;
 }
+
+void bitnet_pack_input(const int8_t* input,
+                       uint64_t* pos_mask, uint64_t* neg_mask, size_t n) {
+    for (size_t i = 0; i < n; i += 64) {
+        uint64_t pmask = 0, nmask = 0;
+        for (int j = 0; j < 64 && (i + j) < n; j++) {
+            if (input[i + j] > 0) pmask |= (1ULL << j);
+            else if (input[i + j] < 0) nmask |= (1ULL << j);
+        }
+        pos_mask[i / 64] = pmask;
+        neg_mask[i / 64] = nmask;
+    }
+}

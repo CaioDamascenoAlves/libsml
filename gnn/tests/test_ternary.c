@@ -90,6 +90,27 @@ void test_dot_scalar_anti() {
     ASSERT_EQ(result, -16, "dot(all_1, all_-1) = -16");
 }
 
+void test_pack_input_basic() {
+    printf("\n--- Pack Input Basic ---\n");
+    int8_t input[64];
+    memset(input, 0, 64);
+    input[0] = 1; input[1] = -1; input[2] = 0; input[3] = 1;
+    uint64_t pos_mask[1], neg_mask[1];
+    bitnet_pack_input(input, pos_mask, neg_mask, 64);
+    ASSERT_EQ((int)(pos_mask[0] & 0xF), 0x9, "pos_mask bits 0,3");
+    ASSERT_EQ((int)(neg_mask[0] & 0xF), 0x2, "neg_mask bit 1");
+}
+
+void test_pack_input_all_positive() {
+    printf("\n--- Pack Input All +1 ---\n");
+    int8_t input[64];
+    for (int i = 0; i < 64; i++) input[i] = 1;
+    uint64_t pos_mask[1], neg_mask[1];
+    bitnet_pack_input(input, pos_mask, neg_mask, 64);
+    ASSERT_EQ(pos_mask[0] == 0xFFFFFFFFFFFFFFFFULL, 1, "all pos");
+    ASSERT_EQ(neg_mask[0] == 0ULL, 1, "no neg");
+}
+
 int main() {
     printf("========================================\n");
     printf("  BitNet Ternary MatMul Tests\n");
@@ -102,6 +123,8 @@ int main() {
     test_dot_scalar_identity();
     test_dot_scalar_orthogonal();
     test_dot_scalar_anti();
+    test_pack_input_basic();
+    test_pack_input_all_positive();
     printf("\n========================================\n");
     printf("  Results: %d/%d tests passed\n", tests_passed, tests_total);
     printf("========================================\n");

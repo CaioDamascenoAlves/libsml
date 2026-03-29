@@ -36,6 +36,57 @@ int32_t bitnet_dot_scalar(const uint32_t* packed_weights,
     return sum;
 }
 
+static inline void extract_weight_masks_32(uint64_t packed_bits,
+                                            uint32_t* pos_mask,
+                                            uint32_t* neg_mask) {
+    uint32_t lo_bits = 0, hi_bits = 0;
+    for (int i = 0; i < 32; i++) {
+        uint32_t code = (packed_bits >> (i * 2)) & 0x3;
+        if (code & 1) lo_bits |= (1U << i);
+        if (code & 2) hi_bits |= (1U << i);
+    }
+    *pos_mask = hi_bits & ~lo_bits;
+    *neg_mask = ~hi_bits & ~lo_bits;
+}
+
+int32_t bitnet_dot_avx2(const uint32_t* packed_weights,
+                        const int8_t* input, size_t n) {
+    size_t n64 = (n + 63) / 64;
+    uint64_t input_pos[64], input_neg[64]; /* up to 4096 features */
+    (void)n64;
+    bitnet_pack_input(input, input_pos, input_neg, n);
+
+    int32_t total = 0;
+
+    for (size_t i = 0; i < n; i += 32) {
+        uint64_t packed_bits = (uint64_t)packed_weights[i / 16]
+                             | ((uint64_t)packed_weights[i / 16 + 1] << 32);
+
+        uint32_t w_pos, w_neg;
+        extract_weight_masks_32(packed_bits, &w_pos, &w_neg);
+
+        size_t word = i / 64;
+        int shift = (i % 64);
+        uint32_t x_pos, x_neg;
+        if (shift == 0) {
+            x_pos = (uint32_t)(input_pos[word]);
+            x_neg = (uint32_t)(input_neg[word]);
+        } else {
+            x_pos = (uint32_t)(input_pos[word] >> shift);
+            x_neg = (uint32_t)(input_neg[word] >> shift);
+        }
+
+        int pp = __builtin_popcount(w_pos & x_pos);
+        int nn = __builtin_popcount(w_neg & x_neg);
+        int pn = __builtin_popcount(w_pos & x_neg);
+        int np = __builtin_popcount(w_neg & x_pos);
+
+        total += (pp + nn) - (pn + np);
+    }
+
+    return total;
+}
+
 void bitnet_pack_input(const int8_t* input,
                        uint64_t* pos_mask, uint64_t* neg_mask, size_t n) {
     for (size_t i = 0; i < n; i += 64) {

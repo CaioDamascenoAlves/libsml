@@ -111,6 +111,47 @@ void test_pack_input_all_positive() {
     ASSERT_EQ(neg_mask[0] == 0ULL, 1, "no neg");
 }
 
+void test_dot_avx2_matches_scalar() {
+    printf("\n--- AVX2 Dot vs Scalar (64 elements) ---\n");
+    int8_t w[64], x[64];
+    for (int i = 0; i < 64; i++) {
+        w[i] = (i % 3) - 1;
+        x[i] = ((i + 1) % 3) - 1;
+    }
+    uint32_t packed[4];
+    for (int i = 0; i < 4; i++) packed[i] = bitnet_pack16(w + i * 16);
+
+    int32_t scalar_result = bitnet_dot_scalar(packed, x, 64);
+    int32_t avx2_result = bitnet_dot_avx2(packed, x, 64);
+    ASSERT_EQ(avx2_result, scalar_result, "AVX2 == scalar (64 elems)");
+}
+
+void test_dot_avx2_large() {
+    printf("\n--- AVX2 Dot Large (256 elements) ---\n");
+    int8_t w[256], x[256];
+    for (int i = 0; i < 256; i++) {
+        w[i] = (i % 3) - 1;
+        x[i] = (i % 2 == 0) ? 1 : -1;
+    }
+    uint32_t packed[16];
+    for (int i = 0; i < 16; i++) packed[i] = bitnet_pack16(w + i * 16);
+
+    int32_t scalar_result = bitnet_dot_scalar(packed, x, 256);
+    int32_t avx2_result = bitnet_dot_avx2(packed, x, 256);
+    ASSERT_EQ(avx2_result, scalar_result, "AVX2 == scalar (256 elems)");
+}
+
+void test_dot_avx2_identity() {
+    printf("\n--- AVX2 Dot Identity (64 elements) ---\n");
+    int8_t w[64], x[64];
+    for (int i = 0; i < 64; i++) { w[i] = 1; x[i] = 1; }
+    uint32_t packed[4];
+    for (int i = 0; i < 4; i++) packed[i] = bitnet_pack16(w + i * 16);
+
+    int32_t result = bitnet_dot_avx2(packed, x, 64);
+    ASSERT_EQ(result, 64, "dot(all_1, all_1) = 64");
+}
+
 int main() {
     printf("========================================\n");
     printf("  BitNet Ternary MatMul Tests\n");
@@ -125,6 +166,9 @@ int main() {
     test_dot_scalar_anti();
     test_pack_input_basic();
     test_pack_input_all_positive();
+    test_dot_avx2_matches_scalar();
+    test_dot_avx2_large();
+    test_dot_avx2_identity();
     printf("\n========================================\n");
     printf("  Results: %d/%d tests passed\n", tests_passed, tests_total);
     printf("========================================\n");

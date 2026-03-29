@@ -1,0 +1,65 @@
+#version 450
+layout(local_size_x = 64) in;
+
+// ============================================================================
+// GNN MESSAGE PASSING - Neighbor Feature Aggregation over CSR Graph
+//
+// One thread per atom. Each thread reads its neighbor list from CSR,
+// aggregates neighbor features via learned embedding lookup, and writes
+// the aggregated message including a self-loop.
+// ============================================================================
+
+// Binding 0: Atom types (flattened int array)
+layout(std430, set = 0, binding = 0) readonly buffer AtomTypes {
+    int types[];
+} atomTypes;
+
+// Binding 1: CSR row pointers (total_atoms + 1 entries)
+layout(std430, set = 0, binding = 1) readonly buffer RowPtr {
+    uint row_ptr[];
+} csr;
+
+// Binding 2: CSR column indices (total_directed_edges entries)
+layout(std430, set = 0, binding = 2) readonly buffer ColIdx {
+    uint col_idx[];
+} edges;
+
+// Binding 3: Embedding weights (num_atom_types * feat_dim floats)
+layout(std430, set = 0, binding = 3) readonly buffer Weights {
+    float weights[];
+} embedWeights;
+
+// Binding 4: Output messages (total_atoms * feat_dim floats)
+layout(std430, set = 0, binding = 4) writeonly buffer Messages {
+    float msg[];
+} msgOutput;
+
+// Binding 5: Parameters (total_atoms, feat_dim)
+layout(std430, set = 0, binding = 5) readonly buffer Params {
+    uint total_atoms;
+    uint feat_dim;
+} params;
+
+void main() {
+    uint atomIdx = gl_GlobalInvocationID.x;
+    if (atomIdx >= params.total_atoms) return;
+
+    uint edge_start = csr.row_ptr[atomIdx];
+    uint edge_end = csr.row_ptr[atomIdx + 1];
+    uint fd = params.feat_dim;
+
+    // Self atom type
+    int self_type = atomTypes.types[atomIdx];
+    uint out_base = atomIdx * fd;
+
+    // Aggregate: self-loop + sum of neighbor embeddings
+    for (uint f = 0; f < fd; f++) {
+        float sum = embedWeights.weights[self_type * fd + f];
+        for (uint e = edge_start; e < edge_end; e++) {
+            uint neighbor = edges.col_idx[e];
+            int ntype = atomTypes.types[neighbor];
+            sum += embedWeights.weights[ntype * fd + f];
+        }
+        msgOutput.msg[out_base + f] = sum;
+    }
+}

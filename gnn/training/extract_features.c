@@ -30,7 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define FEAT_DIM 8
+#define FEAT_DIM 12
 #define MAX_LINE 8192
 #define MAX_ATOMS 256
 
@@ -88,6 +88,49 @@ static int count_multi_bonds(const SmilesGraph* g, int atom_idx) {
         }
     }
     return count;
+}
+
+/* Smallest ring containing this atom (0 if not in ring) */
+static int smallest_ring_size(const SmilesGraph* g, int atom_idx) {
+    int smallest = 999;
+    for (int r = 0; r < g->ring_count; r++) {
+        for (int j = 0; j < g->ring_sizes[r]; j++) {
+            if (g->ring_atoms[r][j] == atom_idx) {
+                if (g->ring_sizes[r] < smallest) smallest = g->ring_sizes[r];
+                break;
+            }
+        }
+    }
+    return (smallest == 999) ? 0 : smallest;
+}
+
+/* Count aromatic neighbors */
+static int count_aromatic_neighbors(const SmilesGraph* g, int atom_idx) {
+    int count = 0;
+    int start = g->row_ptr[atom_idx];
+    int end = g->row_ptr[atom_idx + 1];
+    for (int e = start; e < end; e++) {
+        int neighbor = g->col_indices[e];
+        if (g->atoms[neighbor].is_aromatic == SMILES_AROMATIC_TRUE) count++;
+    }
+    return count;
+}
+
+/* Count bond types for an atom: single, double, triple, aromatic */
+static void count_bond_types(const SmilesGraph* g, int atom_idx,
+                              int* n_single, int* n_double, int* n_triple, int* n_arom) {
+    *n_single = *n_double = *n_triple = *n_arom = 0;
+    int start = g->row_ptr[atom_idx];
+    int end = g->row_ptr[atom_idx + 1];
+    for (int e = start; e < end; e++) {
+        switch (g->bond_types[e]) {
+            case SMILES_BOND_SINGLE: (*n_single)++; break;
+            case SMILES_BOND_DOUBLE: (*n_double)++; break;
+            case SMILES_BOND_TRIPLE: (*n_triple)++; break;
+            case SMILES_BOND_AROMATIC: (*n_arom)++; break;
+            default: break;
+        }
+    }
 }
 
 int main(int argc, char** argv) {
@@ -199,6 +242,20 @@ int main(int argc, char** argv) {
             /* [7] multi-bond count */
             int mb = count_multi_bonds(g, i);
             feat[7] = (float)(mb < 3 ? mb : 3);
+
+            /* [8] smallest ring size (0 if not in ring, capped at 8) */
+            int srs = smallest_ring_size(g, i);
+            feat[8] = (float)(srs < 8 ? srs : 8);
+
+            /* [9] num aromatic neighbors */
+            int an = count_aromatic_neighbors(g, i);
+            feat[9] = (float)(an < 4 ? an : 4);
+
+            /* [10] num single bonds, [11] num aromatic bonds */
+            int ns, nd, nt, na;
+            count_bond_types(g, i, &ns, &nd, &nt, &na);
+            feat[10] = (float)(ns < 4 ? ns : 4);
+            feat[11] = (float)(na < 4 ? na : 4);
 
             fwrite(feat, sizeof(float), FEAT_DIM, out);
         }

@@ -41,8 +41,13 @@ NUM_DEGREE = 7      # 0-6
 NUM_CHARGE = 5      # -2..+2
 NUM_HYBRID = 5      # SP3, SP2, SP, AROMATIC, UNKNOWN
 NUM_HS = 5          # 0-4
-# Total one-hot: 32 + 7 + 5 + 5 + 5 + 3 booleans = 57
-EXPANDED_DIM = NUM_ATOM_TYPES + NUM_DEGREE + NUM_CHARGE + NUM_HYBRID + NUM_HS + 3
+NUM_RING_SIZE = 9   # 0-8 (0=no ring)
+NUM_AROM_NEIGH = 5  # 0-4
+NUM_SINGLE_BONDS = 5  # 0-4
+NUM_AROM_BONDS = 5    # 0-4
+# Total: 32 + 7 + 5 + 5 + 5 + 9 + 5 + 5 + 5 + 3 booleans = 86
+EXPANDED_DIM = (NUM_ATOM_TYPES + NUM_DEGREE + NUM_CHARGE + NUM_HYBRID + NUM_HS +
+                NUM_RING_SIZE + NUM_AROM_NEIGH + NUM_SINGLE_BONDS + NUM_AROM_BONDS + 3)
 
 # ============================================================================
 # LOAD BINARY FEATURES (extracted by libsml C program)
@@ -126,16 +131,40 @@ def expand_features(raw):
             x[i, offset + hs] = 1.0
         offset += NUM_HS
 
-        # [3] aromatic (bool)
-        x[i, offset] = raw[i, 3]
-        offset += 1
+        # [8] smallest ring size one-hot (9: 0=no ring, 3-8)
+        if raw.shape[1] > 8:
+            srs = int(raw[i, 8])
+            if 0 <= srs < NUM_RING_SIZE:
+                x[i, offset + srs] = 1.0
+        offset += NUM_RING_SIZE
 
-        # [6] in ring (bool)
-        x[i, offset] = raw[i, 6]
-        offset += 1
+        # [9] num aromatic neighbors one-hot (5: 0-4)
+        if raw.shape[1] > 9:
+            an = int(raw[i, 9])
+            if 0 <= an < NUM_AROM_NEIGH:
+                x[i, offset + an] = 1.0
+        offset += NUM_AROM_NEIGH
 
-        # [7] multi-bond count (float, normalized)
-        x[i, offset] = raw[i, 7] / 3.0
+        # [10] num single bonds one-hot (5: 0-4)
+        if raw.shape[1] > 10:
+            ns = int(raw[i, 10])
+            if 0 <= ns < NUM_SINGLE_BONDS:
+                x[i, offset + ns] = 1.0
+        offset += NUM_SINGLE_BONDS
+
+        # [11] num aromatic bonds one-hot (5: 0-4)
+        if raw.shape[1] > 11:
+            nab = int(raw[i, 11])
+            if 0 <= nab < NUM_AROM_BONDS:
+                x[i, offset + nab] = 1.0
+        offset += NUM_AROM_BONDS
+
+        # Booleans
+        x[i, offset] = raw[i, 3]  # aromatic
+        offset += 1
+        x[i, offset] = raw[i, 6]  # in ring
+        offset += 1
+        x[i, offset] = raw[i, 7] / 3.0  # multi-bond normalized
         offset += 1
 
     return x

@@ -22,3 +22,16 @@ void bitnet_unpack16(uint32_t packed, int8_t* out) {
         else out[i] = 1;
     }
 }
+
+int32_t bitnet_dot_scalar(const uint32_t* packed_weights,
+                          const int8_t* input, size_t n) {
+    int32_t sum = 0;
+    int8_t w_buf[16];
+    for (size_t i = 0; i < n; i += 16) {
+        bitnet_unpack16(packed_weights[i / 16], w_buf);
+        for (int j = 0; j < 16 && (i + j) < n; j++) {
+            sum += (int32_t)w_buf[j] * (int32_t)input[i + j];
+        }
+    }
+    return sum;
+}

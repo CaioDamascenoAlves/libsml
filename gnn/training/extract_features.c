@@ -19,7 +19,9 @@
  *   Per molecule:
  *     num_atoms (uint16), label (int8), padding (uint8)
  *     atom_features (num_atoms * feat_dim * float32)
- *     adjacency CSR: row_ptr (num_atoms+1 * uint32), col_idx (num_edges * uint32)
+ *     adjacency CSR: num_edges (uint32), row_ptr (num_atoms+1 * uint32),
+ *                    col_idx (num_edges * uint32),
+ *                    bond_types (num_edges * uint8) -- 0=single 1=double 2=triple 3=aromatic
  *
  * Usage: ./extract_features <tox21.csv> <output.bin> [endpoint]
  */
@@ -33,6 +35,13 @@
 #define FEAT_DIM 12
 #define MAX_LINE 8192
 #define MAX_ATOMS 256
+#define NUM_ENDPOINTS 12
+
+static const char* ENDPOINT_NAMES[NUM_ENDPOINTS] = {
+    "NR-AR", "NR-AR-LBD", "NR-AhR", "NR-Aromatase",
+    "NR-ER", "NR-ER-LBD", "NR-PPAR-gamma",
+    "SR-ARE", "SR-ATAD5", "SR-HSE", "SR-MMP", "SR-p53"
+};
 
 /* Find column index by name in CSV header */
 static int find_column(const char* header, const char* name) {
@@ -143,6 +152,7 @@ int main(int argc, char** argv) {
     const char* csv_path = argv[1];
     const char* out_path = argv[2];
     const char* endpoint = (argc > 3) ? argv[3] : "NR-AhR";
+    int multitask = (strcmp(endpoint, "ALL") == 0);
 
     FILE* csv = fopen(csv_path, "r");
     if (!csv) { fprintf(stderr, "Cannot open %s\n", csv_path); return 1; }
@@ -151,17 +161,36 @@ int main(int argc, char** argv) {
     char header[MAX_LINE];
     if (!fgets(header, MAX_LINE, csv)) { fclose(csv); return 1; }
 
-    int label_col = find_column(header, endpoint);
+    int label_col = -1;
+    int endpoint_cols[NUM_ENDPOINTS];
     int smiles_col = find_column(header, "smiles");
-    if (label_col < 0 || smiles_col < 0) {
-        fprintf(stderr, "Cannot find columns: endpoint=%s(%d) smiles(%d)\n",
-                endpoint, label_col, smiles_col);
+    if (smiles_col < 0) {
+        fprintf(stderr, "Cannot find smiles column\n");
         fclose(csv);
         return 1;
     }
-    printf("Columns: %s=%d, smiles=%d\n", endpoint, label_col, smiles_col);
 
-    /* First pass: count valid molecules */
+    if (multitask) {
+        for (int k = 0; k < NUM_ENDPOINTS; k++) {
+            endpoint_cols[k] = find_column(header, ENDPOINT_NAMES[k]);
+            if (endpoint_cols[k] < 0) {
+                fprintf(stderr, "Cannot find endpoint column: %s\n", ENDPOINT_NAMES[k]);
+                fclose(csv);
+                return 1;
+            }
+        }
+        printf("Mode: multitask (%d endpoints), smiles=%d\n", NUM_ENDPOINTS, smiles_col);
+    } else {
+        label_col = find_column(header, endpoint);
+        if (label_col < 0) {
+            fprintf(stderr, "Cannot find columns: endpoint=%s smiles=%d\n",
+                    endpoint, smiles_col);
+            fclose(csv);
+            return 1;
+        }
+        printf("Columns: %s=%d, smiles=%d\n", endpoint, label_col, smiles_col);
+    }
+
     FILE* out = fopen(out_path, "wb");
     if (!out) { fprintf(stderr, "Cannot create %s\n", out_path); fclose(csv); return 1; }
 
@@ -170,6 +199,10 @@ int main(int argc, char** argv) {
     uint32_t feat_dim = FEAT_DIM;
     fwrite(&num_mols, sizeof(uint32_t), 1, out);
     fwrite(&feat_dim, sizeof(uint32_t), 1, out);
+    if (multitask) {
+        uint32_t ne = NUM_ENDPOINTS;
+        fwrite(&ne, sizeof(uint32_t), 1, out);
+    }
 
     char line[MAX_LINE], field[MAX_LINE];
     int total = 0, parsed = 0, skipped = 0;
@@ -177,10 +210,29 @@ int main(int argc, char** argv) {
     while (fgets(line, MAX_LINE, csv)) {
         total++;
 
-        /* Get label */
-        if (!get_field(line, label_col, field, sizeof(field))) continue;
-        if (field[0] != '0' && field[0] != '1') { skipped++; continue; }
-        int8_t label = field[0] - '0';
+        int8_t labels[NUM_ENDPOINTS];
+        int8_t label = 0;
+
+        if (multitask) {
+            int any_valid = 0;
+            for (int k = 0; k < NUM_ENDPOINTS; k++) {
+                if (!get_field(line, endpoint_cols[k], field, sizeof(field))) {
+                    labels[k] = -1;
+                    continue;
+                }
+                if (field[0] == '0' || field[0] == '1') {
+                    labels[k] = field[0] - '0';
+                    any_valid = 1;
+                } else {
+                    labels[k] = -1;
+                }
+            }
+            if (!any_valid) { skipped++; continue; }
+        } else {
+            if (!get_field(line, label_col, field, sizeof(field))) continue;
+            if (field[0] != '0' && field[0] != '1') { skipped++; continue; }
+            label = field[0] - '0';
+        }
 
         /* Get SMILES */
         if (!get_field(line, smiles_col, field, sizeof(field))) continue;
@@ -200,12 +252,18 @@ int main(int argc, char** argv) {
 
         int n = g->num_atoms;
 
-        /* Write molecule: num_atoms (u16) + label (i8) + padding (u8) */
+        /* Write molecule header */
         uint16_t na = (uint16_t)n;
-        uint8_t pad = 0;
         fwrite(&na, sizeof(uint16_t), 1, out);
-        fwrite(&label, sizeof(int8_t), 1, out);
-        fwrite(&pad, sizeof(uint8_t), 1, out);
+        if (multitask) {
+            uint16_t pad16 = 0;
+            fwrite(&pad16, sizeof(uint16_t), 1, out);
+            fwrite(labels, sizeof(int8_t), NUM_ENDPOINTS, out);
+        } else {
+            uint8_t pad = 0;
+            fwrite(&label, sizeof(int8_t), 1, out);
+            fwrite(&pad, sizeof(uint8_t), 1, out);
+        }
 
         /* Extract and write atom features */
         for (int i = 0; i < n; i++) {
@@ -228,12 +286,14 @@ int main(int argc, char** argv) {
             /* [3] is aromatic */
             feat[3] = (a->is_aromatic == SMILES_AROMATIC_TRUE) ? 1.0f : 0.0f;
 
-            /* [4] hybridization */
+            /* [4] hybridization -- map AROMATIC to SP2 since aromatic atoms
+             * are geometrically sp2; aromaticity is already captured in feat[3] */
             SmilesHybridization hyb = smiles_atom_hybridization(g, i);
-            feat[4] = (float)hyb;  /* 0=SP3, 1=SP2, 2=SP, 3=AROMATIC, 4=UNKNOWN */
+            if (hyb == SMILES_AROMATIC) hyb = SMILES_SP2;
+            feat[4] = (float)hyb;
 
-            /* [5] hydrogen count (capped at 4) */
-            int hs = a->hydrogen_count;
+            /* [5] hydrogen count -- total (explicit + implicit) */
+            int hs = smiles_atom_total_hydrogens(g, i);
             feat[5] = (float)(hs < 4 ? hs : 4);
 
             /* [6] is in ring */
@@ -272,6 +332,17 @@ int main(int argc, char** argv) {
             uint32_t ci = (uint32_t)g->col_indices[i];
             fwrite(&ci, sizeof(uint32_t), 1, out);
         }
+        for (int i = 0; i < num_edges; i++) {
+            uint8_t bt;
+            switch (g->bond_types[i]) {
+                case SMILES_BOND_SINGLE:   bt = 0; break;
+                case SMILES_BOND_DOUBLE:   bt = 1; break;
+                case SMILES_BOND_TRIPLE:   bt = 2; break;
+                case SMILES_BOND_AROMATIC: bt = 3; break;
+                default:                   bt = 0; break;
+            }
+            fwrite(&bt, sizeof(uint8_t), 1, out);
+        }
 
         smiles_graph_free(g);
         parsed++;
@@ -291,6 +362,7 @@ int main(int argc, char** argv) {
     fclose(out);
 
     printf("\n\nDone!\n");
+    printf("  Mode:         %s\n", multitask ? "multitask (12 endpoints)" : endpoint);
     printf("  Total lines:  %d\n", total);
     printf("  Parsed:       %d\n", parsed);
     printf("  Skipped:      %d\n", skipped);

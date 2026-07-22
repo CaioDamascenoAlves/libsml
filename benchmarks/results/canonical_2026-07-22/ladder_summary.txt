@@ -1,0 +1,40 @@
+libsml — Throughput Ladder (L0-L4) — Canonical Measurement
+Machine: AMD Ryzen 5 5500U, 12 threads, AVX2
+Date: 2026-07-22
+Each level: 3 runs, MEDIAN reported. Raw logs: ladder_hybrid.log, ladder_valence.log, ladder_e2e.log
+
+NIVEL | valor_mediano | variancia (min-max, 3 runs) | dataset | comando
+------|---------------|------------------------------|---------|--------
+L0 (scan, SIMD line-count/IO)          | 98.9 M mol/s   | 93.4 - 101.3 M/s (~8.0% spread) | benchmarks/datasets/chembl/chembl_smiles_only.txt (2 854 815 mols) | ./benchmark_hybrid_full ../datasets/chembl/chembl_smiles_only.txt
+L1 (SWAR tokenization throughput WITHOUT validation and WITHOUT graph construction, hybrid CPU+GPU fused) | 18.45 M mol/s | 18.28 - 18.80 M/s (~2.8% spread) | benchmarks/datasets/chembl/chembl_smiles_only.txt (2 854 815 mols) | ./benchmark_hybrid_full ../datasets/chembl/chembl_smiles_only.txt
+L2 (parse puro, smiles_parse only, no validation) | 10.17 M "mol/s" (attempts/s — see CONCERN below) | 9.41 - 12.22 M/s (~27.6% spread) | benchmarks/datasets/tox21_smiles.csv (7 832 lines, hardcoded in benchmark_valence.c:138 — NOT benchmarks/datasets/tox21/tox21.csv) | make bench-valence
+L3a (parse + smiles_validate_valence) | 12.20 M "mol/s" (attempts/s — see CONCERN below) | 11.82 - 12.36 M/s (~4.4% spread) | benchmarks/datasets/tox21_smiles.csv (same as L2) | make bench-valence
+L3b (+SSSR)             | NOT MEASURED — benchmark_valence.c has no SSSR level (see note) | - | - | -
+L3c (Validação Completa) | NOT MEASURED — benchmark_valence.c has no "full validation" level (see note) | - | - | -
+L4 (E2E GNN: SMILES -> Parse/CSR -> GPU message-pass -> CPU ternary readout -> score) | 88.89 K mol/s | 88.37 - 88.95 K/s (~0.65% spread) | benchmarks/datasets/chembl/chembl_smiles_only.txt (2 854 815 mols, 2 848 233 predicted / 1438 batches) | ./bench_e2e_tox21 ../../benchmarks/datasets/chembl/chembl_smiles_only.txt
+
+=== CONCERNS (data integrity) — read before propagating L2/L3a in Task 4 ===
+
+1. DATASET FORMAT MISMATCH IN benchmark_valence.c (tests/benchmarks/benchmark_valence.c line 138):
+   The program opens "benchmarks/datasets/tox21_smiles.csv" (relative to repo root) and passes each
+   raw line straight into smiles_parse(), including the CSV header line and per-molecule lines that
+   are full CSV rows (12 label columns + mol_id + smiles), e.g.:
+     "0,0,1,,,0,0,1,0,0,0,0,TOX3021,CCOc1ccc2nc(S(N)(=O)=O)sc2c1"
+   instead of the bare SMILES string "CCOc1ccc2nc(S(N)(=O)=O)sc2c1". Every run in ladder_valence.log
+   shows "Success: 0/39160 (0.00%)" for BOTH Parse Only and Parse+Validate. The reported L2/L3a
+   throughput numbers therefore measure the cost of smiles_parse() failing immediately on malformed
+   input (early tokenizer rejection), NOT the throughput of successfully parsing real Tox21 molecules
+   into CSR graphs. They are reported above verbatim (as the brief requires — measure, don't fix/guess
+   a substitute dataset), labeled "attempts/s" rather than bare "mol/s". This benchmark's binary
+   itself is not reproducing a valid parsing-success measurement and should be treated as suspect by
+   Task 4 / flagged for a follow-up fix task, not consolidated as a trustworthy canonical number.
+
+2. L3b/L3c NOT PRODUCED BY THIS BINARY: benchmark_valence.c (203 lines total) implements exactly two
+   benchmarks — "Benchmark 1: Parse Only" and "Benchmark 2: Parse + Validate" (valence only). There is
+   no "+SSSR" or "Validação Completa" stage in this file. A separate target `make bench-sssr` (running
+   tests/benchmarks/benchmark_sssr.c) exists in the Makefile but was NOT part of the Step 3 command
+   specified by the task brief (`make bench-valence` only), so it was not run. L3b/L3c are left
+   unmeasured rather than fabricated.
+
+3. All other levels (L0, L1, L4) ran cleanly with plausible, low-variance results and used the correct,
+   well-formed ChEMBL dataset (raw SMILES, one per line).

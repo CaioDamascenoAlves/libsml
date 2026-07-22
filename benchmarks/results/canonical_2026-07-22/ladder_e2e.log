@@ -1,0 +1,42 @@
+=== run 1 ===
+========================================
+  E2E Tox21 Inference Benchmark
+========================================
+
+=== RESULTS ===
+Total SMILES:    2854815
+Predicted:       2848233
+Batches:         1438
+Time:            32.02 s
+Throughput:      88954 mol/s
+                 88.95 K mol/s
+[VME] Vulkan Device destroyed.
+[VME] Vulkan Instance destroyed.
+=== run 2 ===
+========================================
+  E2E Tox21 Inference Benchmark
+========================================
+
+=== RESULTS ===
+Total SMILES:    2854815
+Predicted:       2848233
+Batches:         1438
+Time:            32.04 s
+Throughput:      88890 mol/s
+                 88.89 K mol/s
+[VME] Vulkan Device destroyed.
+[VME] Vulkan Instance destroyed.
+=== run 3 ===
+========================================
+  E2E Tox21 Inference Benchmark
+========================================
+
+=== RESULTS ===
+Total SMILES:    2854815
+Predicted:       2848233
+Batches:         1438
+Time:            32.23 s
+Throughput:      88370 mol/s
+                 88.37 K mol/s
+[VME] Vulkan Device destroyed.
+[VME] Vulkan Instance destroyed.

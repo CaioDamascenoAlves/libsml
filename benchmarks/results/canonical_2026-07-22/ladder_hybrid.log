@@ -1,0 +1,27 @@
+=== run 1 ===
+=== LIBSML ULTRA-SPEED BENCHMARK ===
+Scan: Found 2854815 molecules in 0.0289 s (98.9 M/s)
+
+=== FINAL RESULTS ===
+Throughput: 18.28 M mol/s
+Total Time: 0.1562 s
+[VME] Vulkan Device destroyed.
+[VME] Vulkan Instance destroyed.
+=== run 2 ===
+=== LIBSML ULTRA-SPEED BENCHMARK ===
+Scan: Found 2854815 molecules in 0.0282 s (101.3 M/s)
+
+=== FINAL RESULTS ===
+Throughput: 18.45 M mol/s
+Total Time: 0.1547 s
+[VME] Vulkan Device destroyed.
+[VME] Vulkan Instance destroyed.
+=== run 3 ===
+=== LIBSML ULTRA-SPEED BENCHMARK ===
+Scan: Found 2854815 molecules in 0.0306 s (93.4 M/s)
+
+=== FINAL RESULTS ===
+Throughput: 18.80 M mol/s
+Total Time: 0.1518 s
+[VME] Vulkan Device destroyed.
+[VME] Vulkan Instance destroyed.

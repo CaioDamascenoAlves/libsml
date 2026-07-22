@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #include <sys/time.h>
 
@@ -26,44 +27,110 @@ static double get_time_ms() {
     return tv.tv_sec * 1000.0 + tv.tv_usec / 1000.0;
 }
 
-/* Load SMILES from dataset */
+/* Find the index of the comma-separated CSV column named "smiles" (case-insensitive). */
+static int find_smiles_column(char* header_line) {
+    int col = 0;
+    char* saveptr = NULL;
+    char* tok = strtok_r(header_line, ",", &saveptr);
+    while (tok) {
+        if (strcasecmp(tok, "smiles") == 0) {
+            return col;
+        }
+        col++;
+        tok = strtok_r(NULL, ",", &saveptr);
+    }
+    return -1;
+}
+
+/* Extract the field at column `target_col` (0-indexed, comma-separated) from `line`.
+ * SMILES strings never contain commas, so naive splitting is safe. */
+static char* extract_column(const char* line, int target_col) {
+    int col = 0;
+    const char* start = line;
+    const char* p = line;
+    for (;;) {
+        if (*p == ',' || *p == '\0') {
+            if (col == target_col) {
+                size_t len = (size_t)(p - start);
+                char* field = malloc(len + 1);
+                memcpy(field, start, len);
+                field[len] = '\0';
+                return field;
+            }
+            if (*p == '\0') break;
+            col++;
+            start = p + 1;
+        }
+        p++;
+    }
+    return NULL;
+}
+
+/* Load SMILES from a Tox21-style CSV. The header row is parsed to locate the
+ * "smiles" column; each data row's SMILES field is extracted from that column
+ * (rows with an empty SMILES field are skipped). */
 static char** load_dataset(const char* filename, int* count) {
     FILE* f = fopen(filename, "r");
     if (!f) {
         fprintf(stderr, "Error: Cannot open %s\n", filename);
         return NULL;
     }
-    
-    /* Count lines */
-    int n = 0;
+
     char line[1024];
+
+    /* Parse header to find the "smiles" column */
+    if (!fgets(line, sizeof(line), f)) {
+        fprintf(stderr, "Error: Empty file %s\n", filename);
+        fclose(f);
+        return NULL;
+    }
+    {
+        size_t len = strlen(line);
+        if (len > 0 && line[len-1] == '\n') line[len-1] = '\0';
+    }
+    int smiles_col = find_smiles_column(line);
+    if (smiles_col < 0) {
+        fprintf(stderr, "Error: No 'smiles' column found in %s\n", filename);
+        fclose(f);
+        return NULL;
+    }
+
+    /* Count data rows (upper bound; empty-SMILES rows are skipped on read) */
+    long data_start = ftell(f);
+    int n = 0;
     while (fgets(line, sizeof(line), f)) {
         if (line[0] != '\n' && line[0] != '#') {
             n++;
         }
     }
-    
+
     /* Allocate array */
     char** smiles = malloc(n * sizeof(char*));
-    
-    /* Read SMILES */
-    rewind(f);
+
+    /* Read SMILES field from each data row */
+    fseek(f, data_start, SEEK_SET);
     int i = 0;
     while (fgets(line, sizeof(line), f) && i < n) {
         if (line[0] == '\n' || line[0] == '#') continue;
-        
+
         /* Remove newline */
         size_t len = strlen(line);
         if (len > 0 && line[len-1] == '\n') {
             line[len-1] = '\0';
         }
-        
-        smiles[i] = strdup(line);
+
+        char* field = extract_column(line, smiles_col);
+        if (!field || field[0] == '\0') {
+            free(field);
+            continue;
+        }
+
+        smiles[i] = field;
         i++;
     }
-    
+
     fclose(f);
-    *count = n;
+    *count = i;
     return smiles;
 }
 
@@ -134,7 +201,7 @@ int main() {
     
     /* Load dataset */
     int count = 0;
-    char** smiles = load_dataset("benchmarks/datasets/tox21_smiles.csv", &count);
+    char** smiles = load_dataset("benchmarks/datasets/tox21/tox21.csv", &count);
     
     if (!smiles) {
         fprintf(stderr, "Failed to load dataset\n");

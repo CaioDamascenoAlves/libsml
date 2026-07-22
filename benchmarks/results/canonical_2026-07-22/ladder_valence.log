@@ -7,35 +7,35 @@ gcc -std=c99 -Wall -Wextra -pedantic -O2 -Iinclude -D_POSIX_C_SOURCE=200809L -O3
 ========================================
 
 Dataset: Tox21
-Molecules: 7832
+Molecules: 7831
 Iterations: 5
 
 Warmup...
 Done.
 
 Benchmark 1: Parse Only
-  Parsing 7832 molecules x 5 iterations (no validation)...
-  Success: 0/39160 (0.00%)
-  Time: 4.16 ms
-  Throughput: 9408691 mol/s (9.409 Mmol/s)
-  Latency: 0.11 µs/mol
+  Parsing 7831 molecules x 5 iterations (no validation)...
+  Success: 39155/39155 (100.00%)
+  Time: 53.74 ms
+  Throughput: 728561 mol/s (0.729 Mmol/s)
+  Latency: 1.37 µs/mol
 
 Benchmark 2: Parse + Validate
-  Parsing + validating 7832 molecules x 5 iterations...
-  Success: 0/39160 (0.00%)
-  Valid: 0/0 (-nan%)
-  Time: 3.21 ms
-  Throughput: 12195815 mol/s (12.196 Mmol/s)
-  Latency: 0.08 µs/mol
+  Parsing + validating 7831 molecules x 5 iterations...
+  Success: 39155/39155 (100.00%)
+  Valid: 39155/39155 (100.00%)
+  Time: 62.49 ms
+  Throughput: 626590 mol/s (0.627 Mmol/s)
+  Latency: 1.60 µs/mol
 
 ========================================
   Analysis
 ========================================
-Overhead: -0.95 ms (-22.85%)
-Slowdown: 0.77x
-Cost per validation: -24.29 ns/mol
+Overhead: 8.75 ms (16.27%)
+Slowdown: 1.16x
+Cost per validation: 223.37 ns/mol
 
-Conclusion: Valence validation has NEGLIGIBLE overhead (<5%)
+Conclusion: Valence validation has MODERATE overhead (>15%)
 === run 2 ===
 === Building Valence Benchmark ===
 gcc -std=c99 -Wall -Wextra -pedantic -O2 -Iinclude -D_POSIX_C_SOURCE=200809L -O3 -march=native -DNDEBUG -flto -o build/benchmarks/benchmark_valence benchmarks/src/benchmark_valence.c src/parser.c src/graph.c src/tokenizer.c -lm
@@ -45,35 +45,35 @@ gcc -std=c99 -Wall -Wextra -pedantic -O2 -Iinclude -D_POSIX_C_SOURCE=200809L -O3
 ========================================
 
 Dataset: Tox21
-Molecules: 7832
+Molecules: 7831
 Iterations: 5
 
 Warmup...
 Done.
 
 Benchmark 1: Parse Only
-  Parsing 7832 molecules x 5 iterations (no validation)...
-  Success: 0/39160 (0.00%)
-  Time: 3.21 ms
-  Throughput: 12218111 mol/s (12.218 Mmol/s)
-  Latency: 0.08 µs/mol
+  Parsing 7831 molecules x 5 iterations (no validation)...
+  Success: 39155/39155 (100.00%)
+  Time: 58.08 ms
+  Throughput: 674178 mol/s (0.674 Mmol/s)
+  Latency: 1.48 µs/mol
 
 Benchmark 2: Parse + Validate
-  Parsing + validating 7832 molecules x 5 iterations...
-  Success: 0/39160 (0.00%)
-  Valid: 0/0 (-nan%)
-  Time: 3.17 ms
-  Throughput: 12356472 mol/s (12.356 Mmol/s)
-  Latency: 0.08 µs/mol
+  Parsing + validating 7831 molecules x 5 iterations...
+  Success: 39155/39155 (100.00%)
+  Valid: 39155/39155 (100.00%)
+  Time: 63.38 ms
+  Throughput: 617830 mol/s (0.618 Mmol/s)
+  Latency: 1.62 µs/mol
 
 ========================================
   Analysis
 ========================================
-Overhead: -0.04 ms (-1.12%)
-Slowdown: 0.99x
-Cost per validation: -0.92 ns/mol
+Overhead: 5.30 ms (9.12%)
+Slowdown: 1.09x
+Cost per validation: 135.28 ns/mol
 
-Conclusion: Valence validation has NEGLIGIBLE overhead (<5%)
+Conclusion: Valence validation has LOW overhead (<15%)
 === run 3 ===
 === Building Valence Benchmark ===
 gcc -std=c99 -Wall -Wextra -pedantic -O2 -Iinclude -D_POSIX_C_SOURCE=200809L -O3 -march=native -DNDEBUG -flto -o build/benchmarks/benchmark_valence benchmarks/src/benchmark_valence.c src/parser.c src/graph.c src/tokenizer.c -lm
@@ -83,32 +83,32 @@ gcc -std=c99 -Wall -Wextra -pedantic -O2 -Iinclude -D_POSIX_C_SOURCE=200809L -O3
 ========================================
 
 Dataset: Tox21
-Molecules: 7832
+Molecules: 7831
 Iterations: 5
 
 Warmup...
 Done.
 
 Benchmark 1: Parse Only
-  Parsing 7832 molecules x 5 iterations (no validation)...
-  Success: 0/39160 (0.00%)
-  Time: 3.85 ms
-  Throughput: 10166013 mol/s (10.166 Mmol/s)
-  Latency: 0.10 µs/mol
+  Parsing 7831 molecules x 5 iterations (no validation)...
+  Success: 39155/39155 (100.00%)
+  Time: 53.59 ms
+  Throughput: 730572 mol/s (0.731 Mmol/s)
+  Latency: 1.37 µs/mol
 
 Benchmark 2: Parse + Validate
-  Parsing + validating 7832 molecules x 5 iterations...
-  Success: 0/39160 (0.00%)
-  Valid: 0/0 (-nan%)
-  Time: 3.31 ms
-  Throughput: 11815791 mol/s (11.816 Mmol/s)
-  Latency: 0.08 µs/mol
+  Parsing + validating 7831 molecules x 5 iterations...
+  Success: 39155/39155 (100.00%)
+  Valid: 39155/39155 (100.00%)
+  Time: 61.97 ms
+  Throughput: 631828 mol/s (0.632 Mmol/s)
+  Latency: 1.58 µs/mol
 
 ========================================
   Analysis
 ========================================
-Overhead: -0.54 ms (-13.96%)
-Slowdown: 0.86x
-Cost per validation: -13.73 ns/mol
+Overhead: 8.38 ms (15.63%)
+Slowdown: 1.16x
+Cost per validation: 213.92 ns/mol
 
-Conclusion: Valence validation has NEGLIGIBLE overhead (<5%)
+Conclusion: Valence validation has MODERATE overhead (>15%)

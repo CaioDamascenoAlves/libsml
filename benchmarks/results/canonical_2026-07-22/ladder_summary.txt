@@ -7,34 +7,39 @@ NIVEL | valor_mediano | variancia (min-max, 3 runs) | dataset | comando
 ------|---------------|------------------------------|---------|--------
 L0 (scan, SIMD line-count/IO)          | 98.9 M mol/s   | 93.4 - 101.3 M/s (~8.0% spread) | benchmarks/datasets/chembl/chembl_smiles_only.txt (2 854 815 mols) | ./benchmark_hybrid_full ../datasets/chembl/chembl_smiles_only.txt
 L1 (SWAR tokenization throughput WITHOUT validation and WITHOUT graph construction, hybrid CPU+GPU fused) | 18.45 M mol/s | 18.28 - 18.80 M/s (~2.8% spread) | benchmarks/datasets/chembl/chembl_smiles_only.txt (2 854 815 mols) | ./benchmark_hybrid_full ../datasets/chembl/chembl_smiles_only.txt
-L2 (parse puro, smiles_parse only, no validation) | 10.17 M "mol/s" (attempts/s — see CONCERN below) | 9.41 - 12.22 M/s (~27.6% spread) | benchmarks/datasets/tox21_smiles.csv (7 832 lines, hardcoded in benchmark_valence.c:138 — NOT benchmarks/datasets/tox21/tox21.csv) | make bench-valence
-L3a (parse + smiles_validate_valence) | 12.20 M "mol/s" (attempts/s — see CONCERN below) | 11.82 - 12.36 M/s (~4.4% spread) | benchmarks/datasets/tox21_smiles.csv (same as L2) | make bench-valence
-L3b (+SSSR)             | NOT MEASURED — benchmark_valence.c has no SSSR level (see note) | - | - | -
-L3c (Validação Completa) | NOT MEASURED — benchmark_valence.c has no "full validation" level (see note) | - | - | -
+L2 (parse puro, smiles_parse only, no validation) | 0.729 M mol/s | 0.674 - 0.731 M/s (~8.4% spread) | benchmarks/datasets/tox21/tox21.csv (7 831 data rows, "smiles" column extracted; 39 155/39 155 = 100.00% parse success) | make bench-valence
+L3a (parse + smiles_validate_valence) | 0.627 M mol/s | 0.618 - 0.632 M/s (~2.3% spread) | benchmarks/datasets/tox21/tox21.csv (same as L2; 39 155/39 155 = 100.00% parse success, 39 155/39 155 = 100.00% valence-valid) | make bench-valence
+L3b (+SSSR)             | NOT IMPLEMENTED in benchmark_valence.c — do not cite | - | - | -
+L3c (Validação Completa) | NOT IMPLEMENTED in benchmark_valence.c — do not cite | - | - | -
 L4 (E2E GNN: SMILES -> Parse/CSR -> GPU message-pass -> CPU ternary readout -> score) | 88.89 K mol/s | 88.37 - 88.95 K/s (~0.65% spread) | benchmarks/datasets/chembl/chembl_smiles_only.txt (2 854 815 mols, 2 848 233 predicted / 1438 batches) | ./bench_e2e_tox21 ../../benchmarks/datasets/chembl/chembl_smiles_only.txt
 
-=== CONCERNS (data integrity) — read before propagating L2/L3a in Task 4 ===
+=== FIX APPLIED 2026-07-22 (see .superpowers/sdd/task-1-report.md "Fix report") ===
 
-1. DATASET FORMAT MISMATCH IN benchmark_valence.c (tests/benchmarks/benchmark_valence.c line 138):
-   The program opens "benchmarks/datasets/tox21_smiles.csv" (relative to repo root) and passes each
-   raw line straight into smiles_parse(), including the CSV header line and per-molecule lines that
-   are full CSV rows (12 label columns + mol_id + smiles), e.g.:
-     "0,0,1,,,0,0,1,0,0,0,0,TOX3021,CCOc1ccc2nc(S(N)(=O)=O)sc2c1"
-   instead of the bare SMILES string "CCOc1ccc2nc(S(N)(=O)=O)sc2c1". Every run in ladder_valence.log
-   shows "Success: 0/39160 (0.00%)" for BOTH Parse Only and Parse+Validate. The reported L2/L3a
-   throughput numbers therefore measure the cost of smiles_parse() failing immediately on malformed
-   input (early tokenizer rejection), NOT the throughput of successfully parsing real Tox21 molecules
-   into CSR graphs. They are reported above verbatim (as the brief requires — measure, don't fix/guess
-   a substitute dataset), labeled "attempts/s" rather than bare "mol/s". This benchmark's binary
-   itself is not reproducing a valid parsing-success measurement and should be treated as suspect by
-   Task 4 / flagged for a follow-up fix task, not consolidated as a trustworthy canonical number.
+The prior L2/L3a numbers (10.17 M / 12.20 M "mol/s") were INVALID: benchmark_valence.c's
+load_dataset() opened benchmarks/datasets/tox21_smiles.csv and strdup'd each RAW CSV LINE
+(14 comma-separated columns, header included) straight into smiles_parse(), which failed on
+100% of inputs (0/39160 success both benchmarks, every run). The reported throughput measured
+smiles_parse() failing fast on malformed input, not real parsing.
 
-2. L3b/L3c NOT PRODUCED BY THIS BINARY: benchmark_valence.c (203 lines total) implements exactly two
-   benchmarks — "Benchmark 1: Parse Only" and "Benchmark 2: Parse + Validate" (valence only). There is
-   no "+SSSR" or "Validação Completa" stage in this file. A separate target `make bench-sssr` (running
-   tests/benchmarks/benchmark_sssr.c) exists in the Makefile but was NOT part of the Step 3 command
-   specified by the task brief (`make bench-valence` only), so it was not run. L3b/L3c are left
+Fix: load_dataset() (in both benchmarks/src/benchmark_valence.c — the file actually compiled
+by `make bench-valence` per BENCH_DIR=benchmarks/src in the Makefile — and the duplicate copy
+tests/benchmarks/benchmark_valence.c) now parses the CSV header to locate the "smiles" column
+(case-insensitive) and extracts only that field per data row, skipping rows with an empty
+SMILES field. main() now points at benchmarks/datasets/tox21/tox21.csv (the same dataset
+Task 2's RDKit baseline uses), replacing the old benchmarks/datasets/tox21_smiles.csv path.
+
+Re-run (3x, `make bench-valence`) now shows 39 155/39 155 (100.00%) parse success on both
+Benchmark 1 (Parse Only) and Benchmark 2 (Parse + Validate) in all 3 runs. Corrected L2/L3a
+medians are recorded above as real mol/s (not "attempts/s").
+
+=== REMAINING NOTES ===
+
+1. L3b/L3c NOT PRODUCED BY THIS BINARY: benchmark_valence.c implements exactly two benchmarks —
+   "Benchmark 1: Parse Only" and "Benchmark 2: Parse + Validate" (valence only). There is no
+   "+SSSR" or "Validação Completa" stage in this file. A separate target `make bench-sssr`
+   (running benchmarks/src/benchmark_sssr.c) exists in the Makefile but is out of scope for this
+   fix (building a new validation benchmark was explicitly not requested). L3b/L3c remain
    unmeasured rather than fabricated.
 
-3. All other levels (L0, L1, L4) ran cleanly with plausible, low-variance results and used the correct,
-   well-formed ChEMBL dataset (raw SMILES, one per line).
+2. All other levels (L0, L1, L4) ran cleanly with plausible, low-variance results and used the
+   correct, well-formed ChEMBL dataset (raw SMILES, one per line) — left unchanged by this fix.

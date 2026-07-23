@@ -99,6 +99,8 @@ ism: different stereoisomers metabolized differently
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "../../include/smiles_algorithms.h"
 
 /* Test result formatting */
 static void print_result(const char* test_name, int passed) {

@@ -4,6 +4,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "../../include/smiles_algorithms.h"
 
 int main() {
     SmilesGraph* g = smiles_parse("CC(=O)Oc1ccccc1C(=O)O");  // Aspirin

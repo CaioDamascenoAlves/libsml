@@ -41,6 +41,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "../../include/smiles_algorithms.h"
 
 #define EPSILON 1e-4f
 

@@ -1,3 +1,5 @@
-/* Shim to compile smiles.h into a shared library */
+/* Shim to compile smiles.h (+ smiles_algorithms.h) into a shared library */
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "../../include/smiles_algorithms.h"

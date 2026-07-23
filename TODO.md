@@ -1,7 +1,7 @@
 # TODO - libsml
 
 > **Status atual**: **WORLD RECORD PERFORMANCE** 🚀
-> **Throughput**: 17.28M mol/s (VME SWAR-Fused Mode) ✅
+> **Throughput**: parse→CSR até 5.3M mol/s (12 threads); tokenização SWAR 17.6M mol/s ✅ (ver `benchmarks/CANONICAL_RESULTS.md`)
 > **Dataset**: 100% ChEMBL FULL (2.85M molecules in 0.16s)
 > **Próximo Foco**: GNN Inference (1.58-bit) & 100M mol/s goal.
 

@@ -29,7 +29,7 @@ Este roadmap define a trajetória do `libsml` de um parser acadêmico para o mot
 - **50x energia eficiente** (eliminação de FPUs)
 - **AUC-ROC >0.83** em Tox21 (vs 0.85 FP32, trade-off aceitável)
 
-**Oportunidade Única**: Nenhuma biblioteca combina parsing SIMD (17M mol/s) + GNN ternária. Potencial de publicação SBC 2026 e liderança em high-performance cheminformatics.
+**Oportunidade Única**: Nenhuma biblioteca combina tokenização SIMD (~17.6M mol/s) + parse→CSR (5.3M mol/s, 12 threads) + GNN ternária. Potencial de publicação SBC 2026 e liderança em high-performance cheminformatics.
 
 ### Marcos de Implementação
 

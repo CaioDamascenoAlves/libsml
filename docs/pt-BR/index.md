@@ -4,7 +4,7 @@ Biblioteca de análise SMILES de alto desempenho em C
 
 ## Características Principais
 
-- **Rápido**: 1.358M moléculas/segundo (123× mais rápido que RDKit)
+- **Rápido**: parse → grafo CSR a até 5,3M mol/s (12 threads); 19–63× mais rápido que RDKit
 - **Leve**: Header-only, zero dependências
 - **Portável**: C99 puro
 - **Multilíngue**: Mensagens de erro em 3 idiomas (en, pt-BR, es)
@@ -43,11 +43,10 @@ int main() {
 
 Benchmark no dataset Tox21 (7.831 moléculas):
 
-| Biblioteca | Throughput | Speedup |
-|------------|------------|---------|
-| RDKit (com sanitização) | 11.003 mol/s | 1× |
-| RDKit (sem sanitização) | 64.890 mol/s | 5.9× |
-| **libsml** | **1.358.892 mol/s** | **123×** |
+| Comparação (single-thread) | libsml | RDKit 2025.09.3 | Speedup |
+|----------------------------|--------|-----------------|---------|
+| Parsing sintático | 1.333.000 mol/s | 69.458 (`sanitize=False`) | **~19×** |
+| Pipeline completo (valência+anéis+aromaticidade) | 722.000 mol/s | 11.521 (`sanitize=True`) | **~63×** |
 
 ## Acessibilidade
 

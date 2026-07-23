@@ -28,7 +28,7 @@ make memcheck
 # Compile Hybrid GPU Benchmark
 cd benchmarks/src && make benchmark_hybrid_full
 
-# Run Hybrid GPU Benchmark (Record: 1.91M mol/s)
+# Run Hybrid GPU Benchmark (SWAR tokenization ~17.6M mol/s; NOT full parse)
 ./benchmark_hybrid_full ../datasets/chembl/chembl_smiles_only.txt
 
 # Clean all build artifacts
@@ -147,7 +147,7 @@ When completing a feature:
 ## Project Context
 
 ### Current Status (Ultra-Optimization Phase)
-- **World Record Performance**: **17.28M molecules/sec** (Hybrid CPU+GPU) on Ryzen 5500U APU.
+- **Performance** (Ryzen 5 5500U, see `benchmarks/CANONICAL_RESULTS.md`): SWAR tokenization ~17.6M mol/s (no graph/validation); parse→CSR up to 5.3M mol/s (12 threads), 0.63M single-thread w/ valence default; 19–63× faster than RDKit.
 - **VME Engine**: Operational Vulkan compute core for molecular descriptors.
 - **Parallel SIMD Scan**: 100M mol/s IO scan speed using AVX2.
 - **SWAR Fusion**: Vectorized parsing integrated with GPU bridge (Zero-copy).

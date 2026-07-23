@@ -4,6 +4,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "smiles.h"
+#define SMILES_I18N_IMPLEMENTATION
+#include "smiles_i18n.h"
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>

@@ -6,12 +6,14 @@ The Vulkan Molecular Engine (VME) is the hardware acceleration core of `libsml`.
 
 By offloading property calculations to the GPU and using vector instructions (AVX2) on the CPU, `libsml` achieves throughputs that are unattainable by traditional chemoinformatics libraries.
 
-| Mode | Throughput | Implementation |
-|------|------------|----------------|
-| CPU Scalar | 0.25M mol/s | Single-thread C99 |
-| CPU Parallel | 1.14M mol/s | OpenMP Multi-core |
-| **Hybrid GPU (VME)** | **1.91M mol/s** | **Vulkan Async Pipeline** |
-| **ULTRA (SWAR-Fused)** | **17.28M mol/s** | **AVX2 + Zero-Copy + VME** |
+| Stage | Throughput | Implementation |
+|-------|------------|----------------|
+| Parse → CSR graph (1 thread) | 0.81M mol/s | Single-thread C99 |
+| Parse → CSR graph (12 threads) | **5.33M mol/s** | OpenMP multi-core |
+| SWAR tokenization | ~17.6M mol/s | AVX2 SWAR (no graph/validation) |
+| SIMD boundary scan | ~106M mol/s | Parallel AVX2 pre-scan |
+
+> The GPU (VME) accelerates **molecular-property computation** (LogP/TPSA/MW), not parsing itself. Parsing throughput above is CPU-side. See [`CANONICAL_RESULTS.md`](https://github.com/CaioDamascenoAlves/libsml/blob/master/benchmarks/CANONICAL_RESULTS.md).
 
 ## Architecture: The VME Pipeline
 

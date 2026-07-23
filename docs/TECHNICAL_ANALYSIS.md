@@ -39,15 +39,15 @@ Os benchmarks, executados em um ambiente Linux com GCC 13.3 e otimizações `-O3
 
 **Dataset**: ChEMBL Full (2.85 milhões de moléculas).
 
-| Implementação             | Tempo (2.85M) | Throughput (mol/s) | Speedup (vs. Single) |
-|---------------------------|---------------|--------------------|----------------------|
-| Single-Thread (Malloc)    | 11.50 s       | 248,244            | 1.0x                 |
-| Single-Thread (Arena)     | 11.64 s       | 245,250            | 0.99x                |
-| **Multi-Thread (OpenMP)** | **2.50 s**    | **1,141,926**      | **4.6x**             |
+| Implementação (parse sintático → CSR) | Tempo (2.85M) | Throughput (mol/s) | Speedup (vs. Single) |
+|----------------------------------------|---------------|--------------------|----------------------|
+| Single-Thread (Malloc)    | 3.53 s        | 814,000            | 1.0x                 |
+| Single-Thread (Arena)     | ~4.2 s        | ~680,000           | ~0.83x               |
+| **Multi-Thread (OpenMP, 12t)** | **0.54 s** | **5,334,000**    | **6.6x**             |
 
 ### Análise dos Resultados
-1.  **Gargalo de CPU**: A comparação entre Malloc e Arena mostrou diferença desprezível, indicando que o gargalo do sistema atual é **computacional (parsing léxico)**, e não de alocação de memória.
-2.  **Escalabilidade**: A implementação com OpenMP saturou os 12 threads do processador Ryzen 5500U, reduzindo o tempo de processamento de 11.5s para 2.5s.
+1.  **Gargalo de CPU**: A arena de memória não supera o malloc (na verdade é ligeiramente mais lenta na implementação atual), indicando que o gargalo é **computacional (parsing léxico)**, e não de alocação de memória.
+2.  **Escalabilidade**: A implementação com OpenMP satura os 12 threads do Ryzen 5500U, reduzindo o tempo de 3.53s para 0.54s (parse sintático completo da base ChEMBL).
 3.  **Próximo Passo**: Com o parsing paralelizado entregando >1M mol/s, o pipeline está pronto para alimentar a GPU (Vulkan) para cálculos pesados, já que a CPU consegue gerar grafos rápido o suficiente.
 
 ---

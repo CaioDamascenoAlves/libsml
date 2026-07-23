@@ -13,7 +13,7 @@ Uma biblioteca C99 de alta performance para parsing SMILES e análise avançada 
 ### Core Features
 - **Header-only**: Zero build system, fácil de integrar (estilo stb)
 - **Zero dependências**: C99 puro e `stdlib`
-- **Performance Extrema**: **17.28M moléculas/segundo** (Recorde Mundial em hardware APU) 🚀
+- **Performance Extrema**: parsing para grafo CSR a **até 5.3M mol/s** (12 threads); tokenização SWAR a **17.6M mol/s** em hardware APU 🚀
 - **Hardware-Accelerated**: Motor Vulkan (VME) para cálculo de propriedades em GPU
 - **Vetorização SWAR**: Parsing via instruções AVX2 (32 caracteres por ciclo)
 - **CSR Graph Structure**: Cache-friendly, otimizada para grafos moleculares esparsos
@@ -31,7 +31,7 @@ Uma biblioteca C99 de alta performance para parsing SMILES e análise avançada 
 - **LogP (Lipophilicity)**: Wildman-Crippen com regressão scipy (r²=0.80), 13/13 testes
 - **TPSA (Polar Surface Area)**: Ertl algorithm, **r²=0.9455** ChEMBL (7k moléculas), 15/15 testes
 - **Lipinski Rule of Five**: Drug-likeness automática (MW, LogP, HBD, HBA), 17/17 testes
-- **GPU Computing**: Cálculo paralelo de LogP/TPSA/MW a 17M+ mol/s via Vulkan.
+- **GPU Computing**: Cálculo de LogP/TPSA/MW delegado à GPU via Vulkan (VME).
 
 ### Graph Algorithms (10 Implementados)
 - **PageRank Molecular**: Predição de densidade eletrônica e reatividade
@@ -54,12 +54,15 @@ Uma biblioteca C99 de alta performance para parsing SMILES e análise avançada 
 
 `libsml` opera em uma escala de performance ordens de grandeza acima de toolkits tradicionais. Em um benchmark com a base completa do ChEMBL (2.85M moléculas) em um processador AMD Ryzen 5 5500U:
 
-| Implementação             | Throughput (mol/s) | Técnica Principal          | Speedup vs. Baseline |
-|---------------------------|--------------------|----------------------------|----------------------|
-| Baseline (Single-Thread)  | 248,244            | Escalar (malloc)           | 1.0×                 |
-| CPU Multi-Core (OpenMP)   | 1,141,926          | Paralelismo Escalar        | 4.6×                 |
-| **GPU Híbrido (VME)**     | **3,320,000**      | **Vulkan Compute + OMP**   | **13.4×**            |
-| **libsml ULTRA-SPEED**    | **17,284,594**     | **SWAR Fusion + SIMD Scan**| **69.6×**            |
+| Estágio (ChEMBL 2.85M, 100% sucesso) | 1 thread | 12 threads |
+|--------------------------------------|----------|------------|
+| Parse → grafo CSR (sintático)        | 0.81M mol/s | **5.33M mol/s** |
+| Parse + validação de valência (default) | 0.63M mol/s | 4.10M mol/s |
+| Parse completo (+anéis+aromaticidade) | 0.42M mol/s | 2.78M mol/s |
+| Tokenização SWAR (sem grafo/validação) | — | ~17.6M mol/s |
+| Scan SIMD de fronteiras              | — | ~106M mol/s |
+
+vs. **RDKit 2025.09.3** (Tox21, single-thread): ~**19×** no parsing sintático (`sanitize=False`) e ~**63×** no pipeline com validação química completa (`sanitize=True`). Números reproduzíveis em [`benchmarks/CANONICAL_RESULTS.md`](benchmarks/CANONICAL_RESULTS.md).
 
 ### Por que tão rápido?
 1. **Zero-Copy real**: Leitura direta do `mmap` para registradores YMM (AVX2).
@@ -121,7 +124,7 @@ Uma biblioteca C99 de alta performance para parsing SMILES e análise avançada 
   - **HBA/HBD**: r²>0.83 (validação de Lipinski)
   - **Processing**: 1,050 mol/s (~378k molecules/hour)
 - **Parsing Performance** (Tox21, n=7,831):
-  - **123× mais rápido** que RDKit (com sanitização)
+  - **19–63× mais rápido** que RDKit (parse sintático a pipeline com validação completa)
   - **21× mais rápido** que RDKit (parsing puro)
 - **SSSR Performance**: 680k mol/s (+51% após otimizações DFS)
 - **Zero memory leaks** (valgrind clean)
@@ -272,10 +275,10 @@ python3 tools/benchmarks/benchmark.py
 - ✅ **ChEMBL Validation** (n=2.85M): 100% coverage ⭐
 
 ### Phase 2: High-Performance Computing (COMPLETE ✓)
-- ✅ **Multi-core (OpenMP)**: 1.14M mol/s scaling.
+- ✅ **Multi-core (OpenMP)**: parse → CSR at up to 5.3M mol/s (12 threads).
 - ✅ **GPU (Vulkan)**: VME operational for parallel molecular properties.
-- ✅ **SIMD (AVX2/SWAR)**: **17.28M mol/s achieved** (Record).
-- ✅ **Parallel Scan**: 100M mol/s IO scanner.
+- ✅ **SIMD (AVX2/SWAR)**: SWAR tokenization at ~17.6M mol/s (no graph/validation).
+- ✅ **Parallel Scan**: ~106M mol/s IO scanner.
 
 ### Phase 3: Intelligence & Global Scale (PLANNED)
 - [ ] **GNN Inference (1.58-bit)**: Real-time toxicity prediction using ternary networks.

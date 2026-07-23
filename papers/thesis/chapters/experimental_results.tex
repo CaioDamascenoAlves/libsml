@@ -40,13 +40,13 @@ A Tabela \ref{tab:tox21_results} apresenta os resultados consolidados de parsing
 \textbf{Métrica} & \textbf{Valor Medido} & \textbf{Meta de Projeto} \\
 \hline
 Taxa de sucesso & 100.0\% & 100.0\% \\
-Latência média & 0.74 μs/mol & <1 μs/mol \\
-Throughput & 1,358 kmol/s & >1000 kmol/s \\
+Latência média (sintático) & 0.75 μs/mol & <1 μs/mol \\
+Throughput (sintático, 1 thread) & 1,333 kmol/s & >1000 kmol/s \\
 \hline
 \end{tabular}
 \end{table}
 
-\textbf{Análise}: O parser \texttt{libsml} alcançou \textbf{100\% de taxa de sucesso} e um throughput de \textbf{1.358 milhões de moléculas por segundo}, superando a meta de 1 milhão de mol/s em 35.8\%. A latência média de 0.74 μs/mol também está significativamente abaixo da meta de <1 μs/mol. Estes resultados, obtidos em um ambiente Linux otimizado, demonstram a alta eficiência e robustez da biblioteca.
+\textbf{Análise}: O parser \texttt{libsml} alcançou \textbf{100\% de taxa de sucesso} e um throughput de \textbf{1,33 milhão de moléculas por segundo} no parsing sintático single-thread, superando a meta de 1 milhão de mol/s em 33\%. A latência média de 0.75 μs/mol está abaixo da meta de <1 μs/mol. Com paralelismo (12 threads) o throughput chega a 5,3M mol/s. Estes resultados, obtidos em um ambiente Linux otimizado, demonstram a alta eficiência e robustez da biblioteca.
 
 \subsubsection{Comparação com Estado da Arte}
 
@@ -54,26 +54,25 @@ Com a pipeline de benchmark unificada, foi possível realizar uma comparação d
 
 \begin{table}[h]
 \centering
-\caption{Comparação de performance: libsml vs. RDKit (Tox21)}
+\caption{Comparação de performance: libsml vs. RDKit 2025.09.3 (Tox21, single-thread)}
 \label{tab:comparison_results}
-\begin{tabular}{lrr}
+\begin{tabular}{lrrr}
 \hline
-\textbf{Toolkit} & \textbf{Throughput (mol/s)} & \textbf{Speedup vs. RDKit} \\
+\textbf{Comparação (Tox21, single-thread)} & \textbf{libsml} & \textbf{RDKit} & \textbf{Speedup} \\
 \hline
-RDKit (com sanitização) & 11,003 & 1.0× \\
-RDKit (sem sanitização) & 64,890 & 5.9× \\
-libsml (parsing puro) & \textbf{1,358,892} & \textbf{123.5×} \\
+Parsing sintático (vs. \texttt{sanitize=False}) & 1,333,000 & 69,458 & \textbf{19.2×} \\
+Pipeline completo (vs. \texttt{sanitize=True}) & 722,000 & 11,521 & \textbf{62.7×} \\
 \hline
 \end{tabular}
 \end{table}
 
-\textbf{Análise}:
+\textbf{Análise}: A comparação justa deve casar níveis equivalentes de validação química:
 \begin{itemize}
-    \item \textbf{Modo Padrão (com sanitização)}: Em uma comparação de caso de uso padrão, onde a validação química é importante, a \texttt{libsml} é aproximadamente \textbf{123 vezes mais rápida} que o RDKit.
-    \item \textbf{Modo Parsing Puro (sem sanitização)}: Ao desabilitar a sanitização do RDKit para uma comparação mais direta de performance de parsing, a \texttt{libsml} ainda se mostra \textbf{21 vezes mais rápida}.
+    \item \textbf{Parsing sintático}: comparada ao RDKit sem sanitização (\texttt{sanitize=False}), que apenas constrói o objeto molecular, a \texttt{libsml} é aproximadamente \textbf{19 vezes mais rápida}.
+    \item \textbf{Pipeline completo}: comparada ao RDKit com sanitização completa (\texttt{sanitize=True}), que valida valências e percebe aromaticidade, a \texttt{libsml} (com validação de valência, anéis e aromaticidade) é aproximadamente \textbf{63 vezes mais rápida}.
 \end{itemize}
 
-Este ganho expressivo, mesmo contra a versão não sanitizada do RDKit, valida a abordagem de design da \texttt{libsml}: uma implementação minimalista em C99, com foco em data-oriented design e zero-copy, que elimina o overhead de abstrações de alto nível e oferece performance superior para a tarefa central de parsing de SMILES.
+Este ganho consistente em ambos os níveis valida a abordagem de design da \texttt{libsml}: uma implementação minimalista em C99, com foco em data-oriented design e zero-copy, que elimina o overhead de abstrações de alto nível e oferece performance superior para a tarefa central de parsing de SMILES.
 
 \subsection{Benchmark de Alta Performance em Escala (ChEMBL Full)}
 

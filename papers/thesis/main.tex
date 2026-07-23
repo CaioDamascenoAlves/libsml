@@ -107,7 +107,7 @@ e Internacionalização para Acessibilidade Universal}
 \textbf{Palavras-chave:} SMILES, Parser, Quimioinformática, C99, Performance, Internacionalização, Acessibilidade, Teoria dos Grafos, Data-Oriented Design
 
 \noindent
-\textbf{Resumo:} Esta tese apresenta a libsml, uma biblioteca em C puro (C99) para parsing de notação SMILES que alcança throughput de 1.358 milhões de moléculas por segundo, 123 vezes mais rápido que RDKit. A implementação incorpora sistema pioneiro de internacionalização (i18n) com suporte a 3 idiomas e conformidade WCAG 2.1 para acessibilidade. A biblioteca utiliza estruturas CSR (Compressed Sparse Row) e algoritmos otimizados, mantendo zero dependências externas. Inclui suporte completo a estereoquímica tetraédrica e documentação multilíngue com VitePress.
+\textbf{Resumo:} Esta tese apresenta a libsml, uma biblioteca em C puro (C99) para parsing de notação SMILES que realiza o parsing para grafos CSR a até 5,3 milhões de moléculas por segundo (12 threads; 1,33 milhão single-thread), cerca de 19 vezes mais rápido que o RDKit no parsing sintático e 63 vezes no pipeline com validação química completa. A implementação incorpora sistema pioneiro de internacionalização (i18n) com suporte a 3 idiomas e conformidade WCAG 2.1 para acessibilidade. A biblioteca utiliza estruturas CSR (Compressed Sparse Row) e algoritmos otimizados, mantendo zero dependências externas. Inclui suporte completo a estereoquímica tetraédrica e documentação multilíngue com VitePress.
 
 \noindent
 \textbf{Repositório:} \url{https://github.com/CaioDamascenoAlves/libsml}
@@ -136,7 +136,7 @@ Contudo, as soluções de nível industrial atuais, como RDKit e OpenBabel, evol
 Este trabalho propõe o desenvolvimento de \textbf{libsml}: uma biblioteca em C puro (C99/ANSI) para parsing de notação SMILES que prioriza:
 
 \begin{enumerate}
-    \item \textbf{Performance}: Throughput de 1.358 milhões de moléculas/segundo (123× mais rápido que RDKit)
+    \item \textbf{Performance}: Parsing para grafo CSR a até 5,3 milhões de moléculas/segundo (12 threads; 1,33M single-thread), 19--63× mais rápido que o RDKit
     \item \textbf{Eficiência}: Footprint de memória inferior a 100 bytes por molécula pequena
     \item \textbf{Portabilidade}: Zero dependências externas, single-header estilo stb
     \item \textbf{Rigor}: Implementação baseada em teoria de linguagens formais e estruturas de dados otimizadas
@@ -505,20 +505,20 @@ com RDKit configurado com \texttt{sanitize=False} para equivalência funcional.
 
 \begin{table}[h]
 \centering
-\caption{Benchmark de Parsing Sintático (Tox21, 7.831 moléculas)}
+\caption{Benchmark de Parsing Sintático (Tox21, 7.831 moléculas, single-thread, Ryzen 5 5500U)}
 \label{tab:parsing_pure}
 \begin{tabular}{|l|r|r|r|}
 \hline
 \textbf{Biblioteca} & \textbf{Throughput (mol/s)} & \textbf{Latência (μs/mol)} & \textbf{Speedup} \\
 \hline
-\textbf{libsml (parsing puro)} & \textbf{1.681.281} & \textbf{0.59} & \textbf{14.4×} \\
+\textbf{libsml (parsing sintático)} & \textbf{1.333.000} & \textbf{0.75} & \textbf{19.2×} \\
 \hline
-RDKit (sanitize=False) & 116.875 & 8.56 & 1.0× \\
+RDKit 2025.09.3 (sanitize=False) & 69.458 & 14.40 & 1.0× \\
 \hline
 \end{tabular}
 \end{table}
 
-\textbf{Interpretação:} A libsml é \textbf{14.4× mais rápida} que o RDKit em parsing sintático
+\textbf{Interpretação:} A libsml é \textbf{19× mais rápida} que o RDKit em parsing sintático
 puro. Esta diferença advém de:
 \begin{enumerate}
     \item Implementação C99 pura (vs C++ com overhead de classes)
@@ -541,17 +541,17 @@ Para quantificar o custo de cada etapa de validação, uma suíte de benchmarks 
 \label{tab:with_validation}
 \begin{tabular}{|l|r|r|}
 \hline
-\textbf{Pipeline} & \textbf{Throughput (mol/s)} & \textbf{Overhead} \\
+\textbf{Pipeline (Tox21, single-thread)} & \textbf{Throughput (mol/s)} & \textbf{Overhead} \\
 \hline
-Nível 1: Parsing Puro & 1.681.281 & 0\% (baseline) \\
-Nível 2: + Valência & 1.512.761 & -9.9\% \\
-Nível 3: + Valência + SSSR & 1.362.101 & -19.0\% \\
-Nível 4: Validação Completa & 1.341.535 & -20.2\% \\
+Nível 1: Parsing Sintático & 1.333.000 & 0\% (baseline) \\
+Nível 2: + Valência (\emph{default}) & 1.052.000 & -21\% \\
+Nível 3: + Valência + Anéis (SSSR) & 755.000 & -43\% \\
+Nível 4: Validação Completa (+aromaticidade) & 722.000 & -46\% \\
 \hline
 \end{tabular}
 \end{table}
 
-Mesmo com o pipeline de validação completo, a libsml (1.34M mol/s) mantém uma vantagem de \textbf{66×} sobre o RDKit com sua sanitização completa (20k mol/s).
+A percepção de anéis (SSSR) é o custo dominante da validação (queda de 21\% para 43\%), motivo pelo qual \texttt{smiles\_parse} usa por padrão apenas a validação de valência, com anéis/aromaticidade sob demanda. Mesmo com o pipeline de validação completo, a libsml (0,72M mol/s no Tox21) mantém vantagem de \textbf{$\sim$63×} sobre o RDKit com sua sanitização completa (\texttt{sanitize=True}, 11.521 mol/s).
 
 % Incluir capítulo de documentação e ecossistema
 \include{chapters/documentation}
@@ -560,7 +560,7 @@ Mesmo com o pipeline de validação completo, a libsml (1.34M mol/s) mantém uma
 
 \section{Síntese}
 
-Este trabalho apresentou libsml, uma biblioteca C pura para parsing SMILES que preenche lacuna crítica no ecossistema de quimioinformática. Mediante adoção de princípios de Data-Oriented Design, estruturas CSR e sistema pioneiro de internacionalização, a biblioteca alcança performance superior (1.358M mol/s, 123× mais rápido que RDKit) mantendo portabilidade máxima e acessibilidade universal.
+Este trabalho apresentou libsml, uma biblioteca C pura para parsing SMILES que preenche lacuna crítica no ecossistema de quimioinformática. Mediante adoção de princípios de Data-Oriented Design, estruturas CSR e sistema pioneiro de internacionalização, a biblioteca alcança performance superior (parsing para grafo CSR a até 5,3M mol/s com 12 threads, 19--63× mais rápido que o RDKit) mantendo portabilidade máxima e acessibilidade universal.
 
 \textbf{Diferenciais alcançados}:
 \begin{itemize}
@@ -568,7 +568,7 @@ Este trabalho apresentou libsml, uma biblioteca C pura para parsing SMILES que p
     \item Primeira biblioteca quimioinformática com conformidade WCAG 2.1
     \item Implementação completa de estereoquímica tetraédrica (@, @@)
     \item Documentação multilíngue com 16 arquivos markdown e 20+ exemplos
-    \item Performance 123× superior ao RDKit mantendo zero dependências
+    \item Performance 19--63× superior ao RDKit mantendo zero dependências
 \end{itemize}
 
 \section{Contribuições}
@@ -582,7 +582,7 @@ As principais contribuições são:
     \item \textbf{Sistema de internacionalização (i18n)} com 16 códigos de erro em 3 idiomas (en, pt-BR, es)
     \item \textbf{Acessibilidade (a11y)} com função \texttt{smiles\_describe\_structure()} compatível com leitores de tela (NVDA, JAWS, Orca)
     \item \textbf{Documentação multilíngue} com VitePress: 16 arquivos markdown, API reference completa (500+ linhas), 20+ exemplos
-    \item Benchmarks comparativos demonstrando ganhos de 123× vs. RDKit (1.358M mol/s alcançados)
+    \item Benchmarks comparativos reproduzíveis demonstrando ganhos de 19--63× vs. RDKit (parsing sintático a pipeline completo)
     \item Validação completa de estereoquímica com aminoácidos quirais (5/5 testes passando)
 \end{enumerate}
 

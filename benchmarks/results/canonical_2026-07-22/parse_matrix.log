@@ -1,0 +1,17 @@
+# Canonical parse matrix — Ryzen 5 5500U, 2026-07-22, 100% parse success
+# smiles_parse default = flags 0x01 (VALIDATE_VALENCE), post-fix 1be4b83
+# NOTE: training bcabt6lhg may run concurrently; re-verify if timings look off
+## ChEMBL 2.85M
+dataset=benchmarks/datasets/chembl/chembl_smiles_only.txt flags=0x00 threads=1 n=2854815 ok=2854815 (100.0%) time=3.806s -> 0.750 M mol/s
+dataset=benchmarks/datasets/chembl/chembl_smiles_only.txt flags=0x00 threads=12 n=2854815 ok=2854815 (100.0%) time=0.769s -> 3.711 M mol/s
+dataset=benchmarks/datasets/chembl/chembl_smiles_only.txt flags=0x01 threads=1 n=2854815 ok=2854815 (100.0%) time=4.780s -> 0.597 M mol/s
+dataset=benchmarks/datasets/chembl/chembl_smiles_only.txt flags=0x01 threads=12 n=2854815 ok=2854815 (100.0%) time=1.036s -> 2.756 M mol/s
+dataset=benchmarks/datasets/chembl/chembl_smiles_only.txt flags=0x03 threads=1 n=2854815 ok=2854815 (100.0%) time=6.816s -> 0.419 M mol/s
+dataset=benchmarks/datasets/chembl/chembl_smiles_only.txt flags=0x03 threads=12 n=2854815 ok=2854815 (100.0%) time=1.394s -> 2.049 M mol/s
+dataset=benchmarks/datasets/chembl/chembl_smiles_only.txt flags=0x07 threads=1 n=2854815 ok=2854815 (100.0%) time=7.097s -> 0.402 M mol/s
+dataset=benchmarks/datasets/chembl/chembl_smiles_only.txt flags=0x07 threads=12 n=2854815 ok=2854815 (100.0%) time=1.535s -> 1.860 M mol/s
+## Tox21 7831
+dataset=benchmarks/datasets/tox21/tox21.csv flags=0x00 threads=1 n=7831 ok=7831 (100.0%) time=0.007s -> 1.188 M mol/s
+dataset=benchmarks/datasets/tox21/tox21.csv flags=0x01 threads=1 n=7831 ok=7831 (100.0%) time=0.008s -> 0.935 M mol/s
+dataset=benchmarks/datasets/tox21/tox21.csv flags=0x03 threads=1 n=7831 ok=7831 (100.0%) time=0.012s -> 0.633 M mol/s
+dataset=benchmarks/datasets/tox21/tox21.csv flags=0x07 threads=1 n=7831 ok=7831 (100.0%) time=0.012s -> 0.632 M mol/s

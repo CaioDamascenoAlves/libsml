@@ -230,6 +230,12 @@ bench-canon:
 	@echo "=== Running Canonicalization Benchmark ==="
 	@$(BENCH_BUILD)/benchmark_canon
 
+bench-parse:
+	@echo "=== Building Canonical Parse Benchmark ==="
+	@mkdir -p $(BENCH_BUILD)
+	$(CC) $(CFLAGS) $(BENCHFLAGS) -fopenmp -o $(BENCH_BUILD)/benchmark_parse $(BENCH_DIR)/benchmark_parse.c -lm
+	@echo "Built $(BENCH_BUILD)/benchmark_parse. Usage: benchmark_parse <dataset> [flags_hex] [threads]"
+
 bench-valence:
 	@echo "=== Building Valence Benchmark ==="
 	@mkdir -p $(BENCH_BUILD)

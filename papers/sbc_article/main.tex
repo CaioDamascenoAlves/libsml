@@ -21,11 +21,11 @@
 \maketitle
 
 \begin{abstract}
-  This paper presents libsml, a high-performance C library for SMILES notation parsing. By leveraging hardware acceleration via the Vulkan Molecular Engine (VME) and SIMD Within A Register (SWAR) techniques, libsml achieves an unprecedented throughput of 17.2 million molecules/second on consumer-grade APU hardware. Experimental results on the full ChEMBL dataset demonstrate a 69$\times$ speedup over traditional scalar baselines, establishing a new state-of-the-art for high-throughput chemical data processing.
+  This paper presents libsml, a high-performance, zero-dependency C library for SMILES notation parsing. On consumer-grade APU hardware (AMD Ryzen 5 5500U), libsml parses SMILES into CSR molecular graphs at up to 5.3 million molecules/second (12 threads), roughly 19$\times$ faster than RDKit at syntactic parsing and 63$\times$ faster on the full chemically-validated pipeline. A SIMD Within A Register (SWAR) tokenizer reaches 17.6 million molecules/second, and an optional Vulkan Molecular Engine (VME) offloads physicochemical descriptor computation to the GPU. Results are validated on the full ChEMBL 36 dataset (2.85M molecules).
 \end{abstract}
 
 \begin{resumo}
-  Este artigo apresenta a libsml, uma biblioteca C de alta performance para parsing de notação SMILES. Utilizando aceleração por hardware via Vulkan Molecular Engine (VME) e técnicas de SIMD Within A Register (SWAR), a libsml alcança um throughput inédito de 17,2 milhões de moléculas/segundo em hardware de consumo (APU). Resultados experimentais no dataset completo do ChEMBL demonstram um speedup de 69$\times$ sobre baselines escalares tradicionais, estabelecendo um novo estado da arte para processamento de dados químicos em larga escala.
+  Este artigo apresenta a libsml, uma biblioteca C de alta performance e zero dependências para parsing de notação SMILES. Em hardware de consumo (APU AMD Ryzen 5 5500U), a libsml realiza o parsing de SMILES para grafos moleculares CSR a até 5,3 milhões de moléculas/segundo (12 threads), cerca de 19$\times$ mais rápido que o RDKit no parsing sintático e 63$\times$ no pipeline com validação química completa. Um tokenizador SIMD Within A Register (SWAR) atinge 17,6 milhões de moléculas/segundo, e um Vulkan Molecular Engine (VME) opcional delega o cálculo de descritores físico-químicos à GPU. Os resultados são validados no dataset completo do ChEMBL 36 (2,85M moléculas).
 \end{resumo}
 
 \section{Introdução}
@@ -52,22 +52,22 @@ A avaliação final foi realizada no dataset completo do ChEMBL 36 (2.854.815 mo
 
 \begin{table}[h]
 \centering
-\caption{Evolução do Throughput (ChEMBL Full)}
+\caption{Throughput de parsing SMILES $\rightarrow$ grafo CSR por nível de validação (ChEMBL 36, 2.854.815 moléculas, 100\% de sucesso)}
 \begin{tabular}{lrr}
 \hline
-\textbf{Implementação} & \textbf{Throughput (mol/s)} & \textbf{Speedup} \\
+\textbf{Nível de validação} & \textbf{1 thread} & \textbf{12 threads} \\
 \hline
-Scalar Baseline (Single-thread) & 248,244 & 1.0$\times$ \\
-OpenMP (4 Threads) & 1,141,926 & 4.6$\times$ \\
-GPU Híbrido (VME) & 1,915,256 & 7.7$\times$ \\
-\textbf{ULTRA (SWAR + SIMD Scan)} & \textbf{17,284,594} & \textbf{69.6$\times$} \\
+Sintático (constrói grafo CSR) & 0,81 M/s & \textbf{5,33 M/s} \\
++ Validação de valência (\emph{default}) & 0,63 M/s & 4,10 M/s \\
++ Percepção de anéis (SSSR) & 0,44 M/s & 2,85 M/s \\
+Completo (+ aromaticidade de Hückel) & 0,42 M/s & 2,78 M/s \\
 \hline
 \end{tabular}
 \end{table}
 
-A fusão entre o parser SWAR e o bridge zero-copy para a GPU permitiu processar a base inteira em apenas \textbf{0,16 segundos}.
+Como referência de escala, o \emph{scan} paralelo de fronteiras opera a $\sim$106 M/s e a tokenização SWAR (sem construção de grafo nem validação química) a $\sim$17,6 M/s. O parsing completo para grafo CSR processa a base inteira do ChEMBL em \textbf{0,54 s} (12 threads); a percepção de anéis (SSSR) é o custo dominante, justificando torná-la opcional.
 
-Ao normalizar pelo uso de CPU (throughput por core), a libsml é aproximadamente \textbf{300$\times$ mais eficiente} que a implementação híbrida C++/Python do RDKit.
+Contra o RDKit 2025.09.3 (referência externa, mesmo subconjunto Tox21, single-thread), a libsml é aproximadamente \textbf{19$\times$} mais rápida no parsing sintático (vs. \texttt{sanitize=False}, 69.458 mol/s) e \textbf{63$\times$} no pipeline com validação química completa (vs. \texttt{sanitize=True}, 11.521 mol/s).
 
 \subsection{Footprint de Memória}
 
@@ -116,8 +116,8 @@ Embora o parsing esteja completo, algumas funcionalidades de alto nível ainda e
 Este trabalho apresentou libsml, uma biblioteca C para quimioinformática de alta performance. Através da aplicação de técnicas de hardware-acceleration (VME) e vetorização profunda (SWAR), alcançamos:
 
 \begin{itemize}
-    \item Throughput recorde de \textbf{17,2M moléculas/segundo}
-    \item Aceleração de \textbf{69$\times$} sobre o baseline escalar
+    \item Parsing de SMILES para grafo CSR a até \textbf{5,3M moléculas/segundo} (12 threads) em APU de consumo, com tokenização SWAR a \textbf{17,6M mol/s}
+    \item Aceleração de \textbf{19--63$\times$} sobre o RDKit (do parsing sintático ao pipeline com validação química completa)
     \item Zero dependências externas e portabilidade para hardware de consumo
 \end{itemize}
 

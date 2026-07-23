@@ -93,8 +93,6 @@ RDKit 2025.09.3, Tox21 7,831, `Chem.MolFromSmiles`, median of 3 runs. Reproduce:
 2. **Full pipeline** (ring/aromaticity perception vs RDKit sanitization):
    libsml full `0x07` (0.722 M) ÷ RDKit `sanitize=True` (11,521) = **~63×**.
 
-These replace the previously published, non-reproducible "123×". See §5.
-
 ---
 
 ## 4. GNN toxicity AUC (Tox21) — DEFERRED (future work)
@@ -107,15 +105,3 @@ phase. The prior single-endpoint figure (NR-AhR ~0.898) must NOT be cited as a
 Note on L4 (E2E GNN inference ~88.9 K/s in §1): it is a measured parser-pipeline
 throughput, but as it belongs to the deferred GNN application it is kept for
 reference only and not featured in the parser papers.
-
----
-
-## 5. Numbers this file retires (previously published, non-reproducible)
-
-| Old figure | Where | Status |
-|---|---|---|
-| Parse "1,358,892 mol/s" | thesis, CODE_AUDIT | Was Tox21 **single-thread syntax-only** (matches 1.333 M here). Only valid with that exact label. |
-| Parse "1,681,281 mol/s" | thesis tables | **Non-reproducible.** The `benchmark_valence` harness fed raw CSV rows to the parser (0% success) when this was written; no result log exists. |
-| "123× vs RDKit" | thesis/docs | Derived from the above; superseded by the two labeled speedups in §3. |
-| "GPU Hybrid 1.91M", "Scalar 248,244" | SBC table, docs | No reproducible harness found; drop or re-measure before citing. |
-| GNN AUC 0.898 as "the Tox21 number" | commits/docs | Single endpoint (NR-AhR); use the 12-task macro-mean (§4). |

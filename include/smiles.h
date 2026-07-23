@@ -1568,9 +1568,8 @@ SmilesGraph* smiles_parse(const char* smiles_string) {
      * smiles_parse_ex(str, SMILES_PARSE_FULL_VALIDATION) or call
      * smiles_detect_rings()/smiles_detect_aromaticity() explicitly.
      *
-     * History: commit 3a8f1f0 (2026-01) changed this default to FULL_VALIDATION,
-     * silently regressing parse throughput from >1M to ~0.4M mol/s. This restores
-     * the fast path (valence-only) while keeping invalid-input rejection.
+     * NOTE for maintainers: do NOT default this to FULL_VALIDATION -- ring
+     * perception alone roughly halves throughput.
      */
     return smiles_parse_ex(smiles_string, SMILES_PARSE_VALIDATE_VALENCE);
 }

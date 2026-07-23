@@ -29,7 +29,14 @@ all: test
 # ===== UNIT TESTS =====
 # OBS: Each test builds all core sources. This is inefficient but simple.
 # For a more advanced setup, consider compiling core sources into an object file.
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo test-boron
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo test-boron test-fast-parse
+
+test-fast-parse:
+	@echo "=== Building Fast-Parse Default Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_fast_parse $(TEST_DIR)/test_fast_parse.c $(CORE_SRC) -lm
+	@echo "=== Running Fast-Parse Default Tests ==="
+	@$(TEST_BUILD)/test_fast_parse
 
 test-main:
 	@echo "=== Building Main Tests ==="

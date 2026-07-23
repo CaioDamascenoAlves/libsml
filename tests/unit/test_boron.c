@@ -55,7 +55,9 @@ void test_borabenzene() {
     // printf("Test: Borabenzene c1bcccc1... SKIPPED (aromaticity detection WIP)\n");
     // return;
     
-    SmilesGraph* g = smiles_parse("c1bcccc1");
+    /* This test checks ring perception, which is opt-in: smiles_parse()
+     * defaults to the fast valence-only path. Request full validation. */
+    SmilesGraph* g = smiles_parse_ex("c1bcccc1", SMILES_PARSE_FULL_VALIDATION);
     assert(g != NULL);
     assert(g->num_atoms == 6);
 

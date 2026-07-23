@@ -1,24 +1,22 @@
 # Performance Benchmarks
 
-> **Last Updated**: January 16, 2026
-> **Record**: **17,284,594 molecules per second** 🚀
-> **Hardware**: AMD Ryzen 5 5500U APU (Zen 3 Architecture)
-> **Dataset**: ChEMBL Full (2.85M molecules)
+> **SWAR tokenization**: ~17.6M mol/s · **Parse → CSR graph**: up to 5.3M mol/s (12 threads)
+> **Hardware**: AMD Ryzen 5 5500U APU (Zen 3) · **Dataset**: ChEMBL Full (2.85M molecules)
+> Reproducible numbers: [`benchmarks/CANONICAL_RESULTS.md`](https://github.com/CaioDamascenoAlves/libsml/blob/master/benchmarks/CANONICAL_RESULTS.md)
 
-## The ULTRA-SPEED Record
+## Parsing Throughput
 
-libsml has transitioned from a high-performance scalar parser to a hardware-exploiting molecular engine. By combining AVX2 vectorization, zero-copy memory mapping, and asynchronous GPU computing, we achieved a throughput of over **17 million molecules per second**.
+libsml combines AVX2 vectorization, zero-copy memory mapping and multi-threading. Two distinct numbers must not be conflated: the **SWAR tokenizer** reaches ~17.6M mol/s (atom/boundary tokenization only — no graph, no chemical validation), while **full parsing into a CSR molecular graph** reaches up to **5.3M mol/s on 12 threads** (0.81M single-thread). The ChEMBL database (2.85M) is tokenized in ~0.16 s and fully parsed to CSR in ~0.54 s (12 threads).
 
-The entire ChEMBL database (2.85M structures) is processed in just **0.16 seconds**.
+## Throughput by stage (ChEMBL 2.85M, 100% parse success)
 
-## Throughput Evolution
-
-| Implementation | Technique | Throughput | Speedup |
-|----------------|-----------|------------|---------|
-| Scalar Baseline | Single-thread C99 | 0.25M mol/s | 1× |
-| Multi-Core | OpenMP Parallel | 1.14M mol/s | 4.6× |
-| GPU Hybrid | Vulkan VME (v3) | 1.91M mol/s | 7.7× |
-| **libsml ULTRA** | **SWAR + SIMD Scan** | **17.28M mol/s** | **69.6×** |
+| Stage | 1 thread | 12 threads |
+|-------|----------|------------|
+| Parse → CSR graph (syntactic) | 0.81M mol/s | **5.33M mol/s** |
+| Parse + valence validation (default) | 0.63M mol/s | 4.10M mol/s |
+| Full (+ rings + aromaticity) | 0.42M mol/s | 2.78M mol/s |
+| SWAR tokenization (no graph/validation) | — | ~17.6M mol/s |
+| SIMD boundary scan | — | ~106M mol/s |
 
 ## Deep Hardware Exploitation
 
@@ -30,14 +28,14 @@ The secret to these numbers isn't "more hardware," but **better hardware utiliza
 
 ## Comparison: libsml vs Industry Standards
 
-| Metric | RDKit (approx) | libsml ULTRA | Gain |
-|--------|----------------|--------------|------|
-| Throughput | 65k mol/s (unsanitized) | 17,284k mol/s | **265×** |
-| Processing Time | ~45 seconds | 0.16 seconds | **Instant** |
+| Comparison (Tox21, single-thread) | libsml | RDKit 2025.09.3 | Gain |
+|-----------------------------------|--------|-----------------|------|
+| Syntactic parse | 1.333M mol/s | 69,458 (`sanitize=False`) | **~19×** |
+| Full validated pipeline | 0.722M mol/s | 11,521 (`sanitize=True`) | **~63×** |
 
 ## Profiling the Limits
 
-At 17M mol/s, the bottleneck is no longer the CPU logic, but the **L3 Cache Bandwidth** and the OS task scheduler. We are essentially running at the wires' speed.
+At multi-million mol/s (full parse) the bottleneck shifts from CPU logic to **L3 cache bandwidth**, memory throughput, and the OS task scheduler.
 
 ## Future Goal: 100M mol/s
 The roadmap for Q3 2026 targets **100 million molecules per second** by exploring DDR5/PCIe 5.0 and specialized instruction sets like AVX-512 and AMX.

@@ -67,9 +67,11 @@ Raw log: `benchmarks/results/canonical_2026-07-22/parse_matrix.log`.
 throughput. This is why `smiles_parse` defaults to valence-only (fast) with
 ring/aromaticity opt-in via `smiles_parse_ex(str, SMILES_PARSE_FULL_VALIDATION)`.
 
-> Tox21 timings are ~6–11 ms (small dataset) and thus noisier; treat the ChEMBL
-> figures as primary. Tox21 numbers exist for the RDKit comparison (§3), measured
-> on the same dataset.
+> Single-thread ChEMBL figures are the rock-solid core (±1% across runs). The
+> 12-thread figures carry ±5% depending on background desktop load and are best
+> cited as "~4.1M (valence, 12 threads)". Tox21 timings are ~6–11 ms (small
+> dataset) and thus noisier; treat the ChEMBL figures as primary. Tox21 numbers
+> exist for the RDKit comparison (§3), measured on the same dataset.
 
 ---
 
@@ -95,15 +97,16 @@ These replace the previously published, non-reproducible "123×". See §5.
 
 ---
 
-## 4. GNN toxicity AUC (Tox21, 12 endpoints)
+## 4. GNN toxicity AUC (Tox21) — DEFERRED (future work)
 
-BitNet 1.58-bit GNN, features extracted by the libsml C extractor (no RDKit),
-SEED=42, 80/20 split, `gnn/training/train_all_endpoints.py`.
+The BitNet 1.58-bit GNN and its Tox21 AUC are **out of scope for the current
+parser-focused papers/thesis** and will be measured and written up in a later GNN
+phase. The prior single-endpoint figure (NR-AhR ~0.898) must NOT be cited as a
+12-task Tox21 result (SOTA reference for the 12-task macro-mean is ~0.83–0.85).
 
-> **Measurement in progress** (background job `bcabt6lhg`). To be filled with the
-> macro-average over the 12 endpoints + the per-endpoint table. NR-AhR (~0.898) is
-> the best single endpoint and must NOT be presented as the global number; the
-> comparable figure is the 12-task macro-mean (SOTA reference: ~0.83–0.85).
+Note on L4 (E2E GNN inference ~88.9 K/s in §1): it is a measured parser-pipeline
+throughput, but as it belongs to the deferred GNN application it is kept for
+reference only and not featured in the parser papers.
 
 ---
 

@@ -3,3 +3,5 @@
 #include "../../include/smiles.h"
 #define SMILES_ALGORITHMS_IMPLEMENTATION
 #include "../../include/smiles_algorithms.h"
+#define SMILES_PROPERTIES_IMPLEMENTATION
+#include "../../include/smiles_properties.h"

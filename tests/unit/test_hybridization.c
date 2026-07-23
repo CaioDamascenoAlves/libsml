@@ -14,6 +14,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_PROPERTIES_IMPLEMENTATION
+#include "../../include/smiles_properties.h"
 
 // Test counter
 static int tests_passed = 0;

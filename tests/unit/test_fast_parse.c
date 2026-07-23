@@ -9,6 +9,8 @@
  */
 #define SMILES_IMPLEMENTATION
 #include "smiles.h"
+#define SMILES_PROPERTIES_IMPLEMENTATION
+#include "smiles_properties.h"
 #include <stdio.h>
 #include <math.h>
 

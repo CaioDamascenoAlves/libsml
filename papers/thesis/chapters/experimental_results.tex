@@ -110,16 +110,16 @@ Identificando que o gargalo do processamento era computacional (CPU-bound) e nã
 \hline
 \textbf{Modo} & \textbf{Tempo Total (s)} & \textbf{Throughput (mol/s)} & \textbf{Speedup} \\
 \hline
-Single-Thread (Malloc) & 11.50 & 248,244 & 1.0× \\
-Single-Thread (Arena) & 11.64 & 245,250 & 0.99× \\
-\textbf{Multi-Thread (OpenMP)} & \textbf{2.50} & \textbf{1,141,926} & \textbf{4.6×} \\
+Single-Thread (Malloc) & 3.53 & 814,000 & 1.0× \\
+Single-Thread (Arena) & ~4.2 & ~680,000 & ~0.83× \\
+\textbf{Multi-Thread (OpenMP, 12t)} & \textbf{0.54} & \textbf{5,334,000} & \textbf{6.6×} \\
 \hline
 \end{tabular}
 \end{table}
 
-O uso de Arenas de Memória não trouxe ganho de performance em thread única (indicando eficiência do alocador do sistema para este padrão de carga), mas o paralelismo permitiu processar \textbf{quase 3 milhões de moléculas em apenas 2.5 segundos}, atingindo um throughput sustentado de 1.14 milhões de moléculas por segundo em hardware de consumo (Ryzen 5500U).
+O uso de Arenas de Memória não trouxe ganho de performance (na implementação atual é até ligeiramente mais lento), indicando que o gargalo é computacional (parsing léxico), não de alocação. O paralelismo permitiu processar as \textbf{2,85 milhões de moléculas em apenas 0,54 segundos}, atingindo um throughput sustentado de 5,33 milhões de moléculas por segundo (parsing sintático para grafo CSR) em hardware de consumo (Ryzen 5 5500U).
 
-\subsection{Aceleração por Hardware: Rumo aos 17M mol/s}
+\subsection{Aceleração por Hardware: Tokenização SWAR e VME}
 
 Após os benchmarks iniciais com OpenMP, a \texttt{libsml} foi estendida com o motor \textbf{VME (Vulkan Molecular Engine)} e técnicas de processamento vetorial profundo, elevando o throughput a um novo patamar de performance extrema.
 
@@ -147,21 +147,21 @@ A Tabela \ref{tab:final_record} apresenta a evolução histórica de performance
 
 \begin{table}[h]
 \centering
-\caption{Evolução do Throughput no ChEMBL Full (2.85M moléculas)}
+\caption{Throughput por estágio do pipeline no ChEMBL Full (2.85M moléculas, Ryzen 5 5500U)}
 \label{tab:final_record}
-\begin{tabular}{lrrr}
+\begin{tabular}{lrr}
 \hline
-\textbf{Implementação} & \textbf{Throughput (mol/s)} & \textbf{Speedup vs. Baseline} \\
+\textbf{Estágio} & \textbf{Throughput (mol/s)} & \textbf{Threads} \\
 \hline
-Baseline (Single-Thread) & 248,244 & 1.0× \\
-OpenMP (Multi-Thread) & 1,141,926 & 4.6× \\
-GPU Híbrido (v3) & 1,915,256 & 7.7× \\
-\textbf{SWAR-Fused (ULTRA)} & \textbf{17,284,594} & \textbf{69.6×} \\
+Parse → grafo CSR (sintático) & \textbf{5.334.000} & 12 \\
+Parse + validação de valência (\emph{default}) & 4.097.000 & 12 \\
+Tokenização SWAR (sem grafo/validação) & $\sim$17.600.000 & 4 \\
+Scan SIMD de fronteiras & $\sim$106.000.000 & 12 \\
 \hline
 \end{tabular}
 \end{table}
 
-\textbf{Conclusão}: Com o recorde de \textbf{17.28 milhões de moléculas por segundo}, a \texttt{libsml} demonstra que a combinação de Data-Oriented Design com exploração profunda de instruções SIMD e aceleração por hardware permite processar grandes bases de dados moleculares em frações de segundo, possibilitando triagem virtual (virtual screening) em escala de bilhões de moléculas em tempo real.
+\textbf{Conclusão}: Com parsing completo para grafo CSR a \textbf{5,33 milhões de moléculas por segundo} (12 threads) e tokenização SWAR a $\sim$17,6M mol/s, a \texttt{libsml} demonstra que a combinação de Data-Oriented Design com exploração profunda de instruções SIMD permite processar grandes bases de dados moleculares em frações de segundo, possibilitando triagem virtual (virtual screening) em larga escala.
 
 \subsection{Validação com Moléculas Estereoquímicas}
 
@@ -286,7 +286,7 @@ Carbono isolado & \texttt{[C@H]} & 1 (CW) & OK \\
     \item Parsing dentro de átomos bracket (\texttt{[C@H]}, \texttt{[C@@H]})
 \end{itemize}
 
-\textbf{Impacto}: Com esta implementação, a \texttt{libsml} alcança paridade funcional com RDKit para estereoquímica tetraédrica básica, mantendo performance 123× superior.
+\textbf{Impacto}: Com esta implementação, a \texttt{libsml} alcança paridade funcional com RDKit para estereoquímica tetraédrica básica, mantendo performance 19--63× superior.
 
 \subsection{Validação de Propriedades Moleculares}
 
@@ -460,7 +460,7 @@ Os resultados experimentais demonstram que:
 \begin{enumerate}
     \item \textbf{Corretude Funcional}: O parser \texttt{libsml} alcançou 100\% de taxa de sucesso no dataset Tox21 (7831 moléculas), validando sua robustez para estruturas químicas reais.
 
-    \item \textbf{Performance Excepcional}: A meta de 1M mol/s foi alcançada e superada, com throughput de parsing puro chegando a 1.36M mol/s. A biblioteca é entre 21× e 123× mais rápida que o RDKit, dependendo da inclusão da etapa de sanitização.
+    \item \textbf{Performance Excepcional}: A meta de 1M mol/s foi alcançada e superada, com throughput de parsing sintático chegando a 1,33M mol/s single-thread e 5,33M mol/s com 12 threads. A biblioteca é entre 19× e 63× mais rápida que o RDKit, dependendo do nível de validação química comparado.
 
     \item \textbf{Validação Científica de Propriedades Moleculares}: As cinco propriedades ADME implementadas (LogP, TPSA, MW, HBD, HBA) foram validadas estatisticamente contra o RDKit:
     \begin{itemize}

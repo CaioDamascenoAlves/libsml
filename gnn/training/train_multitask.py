@@ -39,12 +39,19 @@ BASELINE_GCN = {
 
 HIDDEN_DIM = 64
 NUM_LAYERS = 3
-EPOCHS = 80
+EPOCHS = 120
 LR = 0.001
 SEED = 42
 TRAIN_SPLIT = 0.8
 DROPOUT = 0.2
 TERNARY_THRESHOLD = 0.3
+
+# QAT schedule (gradual straight-through):
+#   epochs [0, QAT_RAMP_START)         : alpha = 0  (float)
+#   epochs [QAT_RAMP_START, QAT_FULL)  : alpha linear 0 -> 1
+#   epochs [QAT_FULL, EPOCHS)          : alpha = 1  (ternary)
+QAT_RAMP_START = 55
+QAT_FULL = 95
 
 NUM_ATOM_TYPES = 32
 NUM_DEGREE = 7
@@ -142,14 +149,17 @@ class TernaryLinear(nn.Module):
         super().__init__()
         self.weight = nn.Parameter(torch.randn(out_f, in_f) * np.sqrt(2.0 / in_f))
         self.bias = nn.Parameter(torch.zeros(out_f))
-        self.use_ternary = False
+        # qat_alpha in [0, 1]: 0 = full float, 1 = full ternary (straight-through)
+        self.qat_alpha = 0.0
     def forward(self, x):
         w = self.weight
-        if self.use_ternary:
+        if self.qat_alpha > 0.0:
             w_q = torch.where(w > TERNARY_THRESHOLD, torch.ones_like(w),
                   torch.where(w < -TERNARY_THRESHOLD, -torch.ones_like(w),
                               torch.zeros_like(w)))
-            w = w + (w_q - w).detach()
+            # Gradual straight-through: interpolate between float and ternary.
+            w_ste = w + (w_q - w).detach()
+            w = (1.0 - self.qat_alpha) * w + self.qat_alpha * w_ste
         return F.linear(x, w, self.bias)
 
 
@@ -223,17 +233,25 @@ def main():
     optimizer = torch.optim.Adam(model.parameters(), lr=LR, weight_decay=1e-5)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS)
 
-    qat_start = EPOCHS - 25
-    best_per_endpoint = np.zeros(NUM_TASKS)
-    best_mean = 0.0
+    import copy
+    best_ternary_mean = 0.0
+    best_ternary_epoch = -1
+    best_ternary_state = None
+    best_ternary_aucs = np.full(NUM_TASKS, np.nan)
+    best_float_mean = 0.0
     t0 = time.time()
 
     for epoch in range(EPOCHS):
         model.train()
-        use_ternary = (epoch >= qat_start)
+        if epoch < QAT_RAMP_START:
+            alpha = 0.0
+        elif epoch < QAT_FULL:
+            alpha = (epoch - QAT_RAMP_START + 1) / (QAT_FULL - QAT_RAMP_START)
+        else:
+            alpha = 1.0
         for m in model.modules():
             if isinstance(m, TernaryLinear):
-                m.use_ternary = use_ternary
+                m.qat_alpha = alpha
         np.random.shuffle(train_data)
 
         for mol in train_data:
@@ -274,29 +292,50 @@ def main():
                     pass
         mean_auc = np.nanmean(aucs)
 
-        for k in range(NUM_TASKS):
-            if not np.isnan(aucs[k]) and aucs[k] > best_per_endpoint[k]:
-                best_per_endpoint[k] = aucs[k]
-        if mean_auc > best_mean:
-            best_mean = mean_auc
+        # Track best float (pre-QAT) and best fully-ternary checkpoints
+        # separately so production metric reflects the ternary model.
+        if alpha == 0.0 and mean_auc > best_float_mean:
+            best_float_mean = mean_auc
+        if alpha == 1.0 and mean_auc > best_ternary_mean:
+            best_ternary_mean = mean_auc
+            best_ternary_epoch = epoch + 1
+            best_ternary_aucs = aucs.copy()
+            best_ternary_state = copy.deepcopy(model.state_dict())
 
-        tag = " [QAT]" if use_ternary else ""
-        print(f"  epoch {epoch+1:3d}/{EPOCHS}  mean={mean_auc:.4f}  "
-              f"best_mean={best_mean:.4f}{tag}")
+        phase = "float" if alpha == 0.0 else ("ramp" if alpha < 1.0 else "TERN")
+        print(f"  epoch {epoch+1:3d}/{EPOCHS} [{phase} a={alpha:.2f}]  "
+              f"mean={mean_auc:.4f}  best_float={best_float_mean:.4f}  "
+              f"best_tern={best_ternary_mean:.4f}")
 
     elapsed = time.time() - t0
+
+    # Restore best fully-ternary checkpoint and report its metrics.
+    if best_ternary_state is not None:
+        model.load_state_dict(best_ternary_state)
+        for m in model.modules():
+            if isinstance(m, TernaryLinear):
+                m.qat_alpha = 1.0
+
     print("\n" + "=" * 78)
-    print("  PER-ENDPOINT BEST AUC (multi-task vs single-task baseline)")
+    print("  BEST TERNARY CHECKPOINT (single epoch snapshot, alpha=1)")
     print("=" * 78)
-    print(f"  {'Endpoint':<20} {'Multi-task':>12} {'Baseline':>12} {'Delta':>10}")
+    print(f"  Best ternary epoch: {best_ternary_epoch}/{EPOCHS}  "
+          f"mean_auc={best_ternary_mean:.4f}")
+    print(f"  Best float   epoch mean (pre-QAT): {best_float_mean:.4f}")
+    print(f"\n  {'Endpoint':<20} {'This epoch':>12} {'Baseline':>12} {'Delta':>10}")
     print("  " + "-" * 56)
     for k, ep in enumerate(ENDPOINTS):
         base = BASELINE_GCN.get(ep, None)
         base_str = f"{base:.4f}" if base is not None else "  --  "
-        delta_str = f"{best_per_endpoint[k] - base:+.4f}" if base is not None else "  --  "
-        print(f"  {ep:<20} {best_per_endpoint[k]:>12.4f} {base_str:>12} {delta_str:>10}")
+        val = best_ternary_aucs[k]
+        if base is not None and not np.isnan(val):
+            delta_str = f"{val - base:+.4f}"
+        else:
+            delta_str = "  --  "
+        val_str = f"{val:.4f}" if not np.isnan(val) else "  nan "
+        print(f"  {ep:<20} {val_str:>12} {base_str:>12} {delta_str:>10}")
     print("  " + "-" * 56)
-    print(f"  {'MEAN AUC':<20} {best_per_endpoint.mean():>12.4f}")
+    print(f"  {'MEAN AUC':<20} {np.nanmean(best_ternary_aucs):>12.4f}")
     print(f"\n  Time: {elapsed:.0f}s")
     print("=" * 78)
 

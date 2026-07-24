@@ -43,13 +43,18 @@ TERNARY_THRESHOLD = 0.3
 torch.manual_seed(SEED)
 np.random.seed(SEED)
 
-# Same feature encoding as libsml extractor
+# Same feature encoding as libsml extractor (12-dim raw -> 86-dim one-hot)
 NUM_ATOM_TYPES = 32
 NUM_DEGREE = 7
 NUM_CHARGE = 5
 NUM_HYBRID = 5
 NUM_HS = 5
-EXPANDED_DIM = NUM_ATOM_TYPES + NUM_DEGREE + NUM_CHARGE + NUM_HYBRID + NUM_HS + 3  # 57
+NUM_RING_SIZE = 9      # 0-8 (0=no ring)
+NUM_AROM_NEIGH = 5     # 0-4
+NUM_SINGLE_BONDS = 5   # 0-4
+NUM_AROM_BONDS = 5     # 0-4
+EXPANDED_DIM = (NUM_ATOM_TYPES + NUM_DEGREE + NUM_CHARGE + NUM_HYBRID + NUM_HS +
+                NUM_RING_SIZE + NUM_AROM_NEIGH + NUM_SINGLE_BONDS + NUM_AROM_BONDS + 3)  # 86
 
 # ============================================================================
 # RDKIT FEATURE EXTRACTION
@@ -115,20 +120,55 @@ def rdkit_extract_features(csv_path, endpoint):
                 feats[i, offset + hs] = 1.0
                 offset += NUM_HS
 
-                # Aromatic
+                # Aromatic (boolean)
                 feats[i, offset] = 1.0 if atom.GetIsAromatic() else 0.0
                 offset += 1
 
-                # In ring
+                # In ring (boolean)
                 feats[i, offset] = 1.0 if atom.IsInRing() else 0.0
                 offset += 1
 
-                # Multi-bond count
+                # Multi-bond count (boolean-ish, normalized)
                 mb = sum(1 for b in atom.GetBonds()
                          if b.GetBondType() in (Chem.rdchem.BondType.DOUBLE,
                                                  Chem.rdchem.BondType.TRIPLE))
                 feats[i, offset] = min(mb, 3) / 3.0
                 offset += 1
+
+                # Smallest ring size one-hot (9: 0=no ring, 3-8)
+                ri = mol.GetRingInfo()
+                srs = 0
+                for ring in ri.AtomRings():
+                    if i in ring:
+                        if srs == 0 or len(ring) < srs:
+                            srs = len(ring)
+                srs = min(srs, 8)
+                if 0 <= srs < NUM_RING_SIZE:
+                    feats[i, offset + srs] = 1.0
+                offset += NUM_RING_SIZE
+
+                # Aromatic neighbors one-hot (5: 0-4)
+                an = sum(1 for nb in atom.GetNeighbors() if nb.GetIsAromatic())
+                an = min(an, 4)
+                if 0 <= an < NUM_AROM_NEIGH:
+                    feats[i, offset + an] = 1.0
+                offset += NUM_AROM_NEIGH
+
+                # Single bonds one-hot (5: 0-4)
+                ns = sum(1 for b in atom.GetBonds()
+                         if b.GetBondType() == Chem.rdchem.BondType.SINGLE)
+                ns = min(ns, 4)
+                if 0 <= ns < NUM_SINGLE_BONDS:
+                    feats[i, offset + ns] = 1.0
+                offset += NUM_SINGLE_BONDS
+
+                # Aromatic bonds one-hot (5: 0-4)
+                na_bonds = sum(1 for b in atom.GetBonds()
+                               if b.GetBondType() == Chem.rdchem.BondType.AROMATIC)
+                na_bonds = min(na_bonds, 4)
+                if 0 <= na_bonds < NUM_AROM_BONDS:
+                    feats[i, offset + na_bonds] = 1.0
+                offset += NUM_AROM_BONDS
 
             # Adjacency
             adj = np.zeros((n, n), dtype=np.float32)
@@ -201,34 +241,65 @@ def libsml_extract_and_load(csv_path, bin_path, libsml_bin, endpoint):
 
 def expand_features(raw):
     na = raw.shape[0]
+    feat_dim = raw.shape[1]
     x = np.zeros((na, EXPANDED_DIM), dtype=np.float32)
     for i in range(na):
         offset = 0
+        # [0] atom type one-hot
         atype = int(raw[i, 0])
         if 0 <= atype < NUM_ATOM_TYPES:
             x[i, offset + atype] = 1.0
         offset += NUM_ATOM_TYPES
+        # [1] degree one-hot
         deg = int(raw[i, 1])
         if 0 <= deg < NUM_DEGREE:
             x[i, offset + deg] = 1.0
         offset += NUM_DEGREE
+        # [2] charge one-hot
         chg = int(raw[i, 2]) + 2
         if 0 <= chg < NUM_CHARGE:
             x[i, offset + chg] = 1.0
         offset += NUM_CHARGE
+        # [4] hybridization one-hot
         hyb = int(raw[i, 4])
         if 0 <= hyb < NUM_HYBRID:
             x[i, offset + hyb] = 1.0
         offset += NUM_HYBRID
+        # [5] Hs one-hot
         hs = int(raw[i, 5])
         if 0 <= hs < NUM_HS:
             x[i, offset + hs] = 1.0
         offset += NUM_HS
-        x[i, offset] = raw[i, 3]
+        # [8] smallest ring size one-hot
+        if feat_dim > 8:
+            srs = int(raw[i, 8])
+            if 0 <= srs < NUM_RING_SIZE:
+                x[i, offset + srs] = 1.0
+        offset += NUM_RING_SIZE
+        # [9] aromatic neighbors one-hot
+        if feat_dim > 9:
+            an = int(raw[i, 9])
+            if 0 <= an < NUM_AROM_NEIGH:
+                x[i, offset + an] = 1.0
+        offset += NUM_AROM_NEIGH
+        # [10] single bonds one-hot
+        if feat_dim > 10:
+            ns = int(raw[i, 10])
+            if 0 <= ns < NUM_SINGLE_BONDS:
+                x[i, offset + ns] = 1.0
+        offset += NUM_SINGLE_BONDS
+        # [11] aromatic bonds one-hot
+        if feat_dim > 11:
+            na_b = int(raw[i, 11])
+            if 0 <= na_b < NUM_AROM_BONDS:
+                x[i, offset + na_b] = 1.0
+        offset += NUM_AROM_BONDS
+        # 3 boolean features: aromatic, in_ring, multi_bonds
+        x[i, offset] = raw[i, 3]       # is_aromatic
         offset += 1
-        x[i, offset] = raw[i, 6]
+        x[i, offset] = raw[i, 6]       # is_in_ring
         offset += 1
-        x[i, offset] = raw[i, 7] / 3.0
+        x[i, offset] = raw[i, 7] / 3.0 # multi_bond_count normalized
     return x
 
 

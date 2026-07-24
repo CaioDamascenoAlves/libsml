@@ -118,6 +118,14 @@ def evaluate(name, smiles_list, lib):
     atom_mismatch_with_dot = 0
     bond_mismatch_exact_2x = 0
     corrected_bond_match = 0  # rd_bonds == sm_bonds/2 (accounts for (2))
+    # Metric flagged by prior review as missing: bond-count agreement is only
+    # meaningful when the graphs actually correspond to the same molecule, i.e.
+    # CONDITIONED on atom-count already matching. Mixing in atom-mismatched
+    # molecules (e.g. DOT-truncated fragments) into a bond-count denominator
+    # muddies what the 2x-directed-edge convention is actually being checked
+    # against. This isolates: among molecules where atom counts agree, what
+    # fraction have smiles_bond_count() == 2 * rdkit_bonds.
+    atom_match_and_bond_2x = 0
 
     for smi in smiles_list:
         rd = rdkit_counts(smi)
@@ -139,6 +147,8 @@ def evaluate(name, smiles_list, lib):
 
         if rd_atoms == sm_atoms:
             atom_match += 1
+            if sm_bonds == 2 * rd_bonds:
+                atom_match_and_bond_2x += 1
         else:
             if "." in smi:
                 atom_mismatch_with_dot += 1
@@ -192,6 +202,14 @@ def evaluate(name, smiles_list, lib):
             f"corrected bond-count agreement (rdkit_bonds == smiles_bond_count()/2): "
             f"{corrected_bond_match}/{both_ok} ({100.0 * corrected_bond_match / both_ok:.4f}%)"
         )
+    if atom_match:
+        print(
+            f"bond-count agreement CONDITIONED on atom-count match "
+            f"(smiles_bond_count() == 2 x rdkit_bonds, among the {atom_match} "
+            f"molecules whose atom counts already agree): "
+            f"{atom_match_and_bond_2x}/{atom_match} "
+            f"({100.0 * atom_match_and_bond_2x / atom_match:.4f}%)"
+        )
 
     if atom_mismatches:
         print(f"\n-- atom-count discrepancy examples ({name}) --")
@@ -218,6 +236,7 @@ def evaluate(name, smiles_list, lib):
         "atom_mismatch_with_dot": atom_mismatch_with_dot,
         "bond_mismatch_exact_2x": bond_mismatch_exact_2x,
         "corrected_bond_match": corrected_bond_match,
+        "atom_match_and_bond_2x": atom_match_and_bond_2x,
     }
 
 
@@ -248,6 +267,9 @@ def main():
     )
     combined_corrected_bond_match = (
         r_tox21["corrected_bond_match"] + r_chembl["corrected_bond_match"]
+    )
+    combined_atom_match_and_bond_2x = (
+        r_tox21["atom_match_and_bond_2x"] + r_chembl["atom_match_and_bond_2x"]
     )
 
     print("\n=== COMBINED (Tox21 + ChEMBL 100k) ===")
@@ -293,6 +315,14 @@ def main():
             f"corrected bond-count agreement (rdkit_bonds == smiles_bond_count()/2): "
             f"{combined_corrected_bond_match}/{combined_both} "
             f"({100.0 * combined_corrected_bond_match / combined_both:.4f}%)"
+        )
+    if combined_atom:
+        print(
+            f"bond-count agreement CONDITIONED on atom-count match "
+            f"(smiles_bond_count() == 2 x rdkit_bonds, among the {combined_atom} "
+            f"molecules whose atom counts already agree): "
+            f"{combined_atom_match_and_bond_2x}/{combined_atom} "
+            f"({100.0 * combined_atom_match_and_bond_2x / combined_atom:.4f}%)"
         )
 
 

@@ -1768,13 +1768,21 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     }
     graph->ring_count = 0;
     
-    /* Count connected components. Multi-fragment SMILES (e.g. "CCO.Cl")
-     * produce a disconnected graph, so the cyclomatic number must be
-     * R = E - V + C (C = number of connected components), not the
-     * connected-graph formula R = E - V + 1. Plain BFS/DFS over the CSR
-     * adjacency, independent of the cycle-finding DFS below. */
-    int num_components = 0;
-    {
+    int num_unique_edges = graph->num_edges / 2;
+
+    /* Decide whether any cycle exists BEFORE allocating cycle-finding buffers.
+     * A graph with E >= V always contains at least one cycle, because a forest
+     * (acyclic graph) satisfies E = V - C <= V - 1 for any number of connected
+     * components C. So the common, ring-bearing case skips the component pass
+     * entirely and falls straight through to cycle finding.
+     *
+     * Only when E < V is the outcome ambiguous: the graph is either an acyclic
+     * forest (no rings -- chains, small salts) or a rarer disconnected graph
+     * that still carries a cycle. Only there do we pay for a connected-component
+     * pass, to evaluate the exact cyclomatic number R = E - V + C and reject
+     * true forests. Multi-fragment SMILES (the '.' separator) are what make
+     * C > 1 possible; single-fragment graphs are connected (C = 1). */
+    if (num_unique_edges < graph->num_atoms) {
         bool* comp_visited = (bool*)calloc(graph->num_atoms, sizeof(bool));
         int* comp_stack = (int*)malloc(graph->num_atoms * sizeof(int));
         if (!comp_visited || !comp_stack) {
@@ -1782,6 +1790,7 @@ bool smiles_detect_rings(SmilesGraph* graph) {
             free(comp_stack);
             return false;
         }
+        int num_components = 0;
         for (int start = 0; start < graph->num_atoms; start++) {
             if (!comp_visited[start]) {
                 num_components++;
@@ -1802,16 +1811,9 @@ bool smiles_detect_rings(SmilesGraph* graph) {
         }
         free(comp_visited);
         free(comp_stack);
-    }
-
-    /* Calculate expected number of rings using Euler's formula */
-    /* For a graph with C connected components: R = E - V + C (cyclomatic number) */
-    int num_unique_edges = graph->num_edges / 2;
-    int expected_rings = num_unique_edges - graph->num_atoms + num_components;
-
-    /* No rings if cyclomatic number <= 0 */
-    if (expected_rings <= 0) {
-        return true;
+        if (num_unique_edges - graph->num_atoms + num_components <= 0) {
+            return true;  /* acyclic forest: no rings */
+        }
     }
     
     /*
@@ -1832,15 +1834,14 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     const int MAX_RINGS = 32;
     const int MAX_RING_SIZE = 32;
     
-    /* DFS state */
+    /* DFS state for cycle finding. smiles_dfs_find_cycles is recursive, so it
+     * needs only parent[] and visited[] (no explicit vertex stack). */
     int* parent = (int*)malloc(graph->num_atoms * sizeof(int));
     bool* visited = (bool*)calloc(graph->num_atoms, sizeof(bool));
-    int* stack = (int*)malloc(graph->num_atoms * sizeof(int));
-    
-    if (!parent || !visited || !stack) {
+
+    if (!parent || !visited) {
         free(parent);
         free(visited);
-        free(stack);
         return false;
     }
     
@@ -1856,7 +1857,6 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     if (!ring_pool_buffer || !temp_rings || !temp_sizes) {
         free(parent);
         free(visited);
-        free(stack);
         free(ring_pool_buffer);
         free(temp_rings);
         free(temp_sizes);
@@ -1875,21 +1875,23 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     SmilesRingCollector collector = {temp_rings, temp_sizes, 0, MAX_RINGS, &ring_pool};
     
     /*
-     * Start DFS from each unvisited vertex (handles disconnected graphs)
+     * Start DFS from each unvisited vertex (handles disconnected graphs).
+     * Runs to completion: the recursion finds every back edge, yielding
+     * exactly E - V + C fundamental cycles without needing that count in
+     * advance (the collector caps growth at MAX_RINGS).
      */
-    for (int start = 0; start < graph->num_atoms && collector.count < expected_rings; start++) {
+    for (int start = 0; start < graph->num_atoms; start++) {
         if (!visited[start]) {
             parent[start] = -1;
             smiles_dfs_find_cycles(start, -1, parent, visited, graph, &collector);
         }
     }
-    
+
     num_rings = collector.count;
-    
+
     /* Free DFS structures */
     free(parent);
     free(visited);
-    free(stack);
     
     /* Copy results to graph */
     graph->ring_count = num_rings;

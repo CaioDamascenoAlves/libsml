@@ -162,6 +162,8 @@ typedef enum {
     SMILES_ATOM_Bi,     /* Bismuth */
     SMILES_ATOM_V,      /* Vanadium */
     SMILES_ATOM_Nd,     /* Neodymium */
+    SMILES_ATOM_Ga,     /* Gallium */
+    SMILES_ATOM_Gd,     /* Gadolinium */
     SMILES_ATOM_Pd,     /* Palladium */
     SMILES_ATOM_Yb,     /* Ytterbium */
     SMILES_ATOM_Dy,     /* Dysprosium */
@@ -494,6 +496,8 @@ static const int MAX_VALENCE[] = {
     [SMILES_ATOM_Bi] = 3,  /* Bismuth - trivalent */
     [SMILES_ATOM_V] = 5,   /* Vanadium - pentavalent (max state) */
     [SMILES_ATOM_Nd] = 3,  /* Neodymium - trivalent (lanthanide) */
+    [SMILES_ATOM_Ga] = 3,  /* Gallium - trivalent (group 13) */
+    [SMILES_ATOM_Gd] = 3,  /* Gadolinium - trivalent (lanthanide) */
     [SMILES_ATOM_Pd] = 4,  /* Palladium - tetravalent (max common) */
     [SMILES_ATOM_Yb] = 3,  /* Ytterbium - trivalent (lanthanide) */
     [SMILES_ATOM_Dy] = 3,  /* Dysprosium - trivalent (lanthanide) */
@@ -552,6 +556,8 @@ static const int MAX_VALENCE_AROMATIC[] = {
     [SMILES_ATOM_Bi] = 3,   /* Bismuth: doesn't participate in aromaticity */
     [SMILES_ATOM_V] = 5,    /* Vanadium: doesn't participate in aromaticity */
     [SMILES_ATOM_Nd] = 3,   /* Neodymium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Ga] = 3,   /* Gallium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Gd] = 3,   /* Gadolinium: doesn't participate in aromaticity */
     [SMILES_ATOM_Pd] = 4,   /* Palladium: doesn't participate in aromaticity */
     [SMILES_ATOM_Yb] = 3,   /* Ytterbium: doesn't participate in aromaticity */
     [SMILES_ATOM_Dy] = 3,   /* Dysprosium: doesn't participate in aromaticity */
@@ -719,6 +725,8 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         else if (strcmp(atom_chars, "Bi") == 0) *out_type = SMILES_ATOM_Bi;
         else if (strcmp(atom_chars, "V") == 0) *out_type = SMILES_ATOM_V;
         else if (strcmp(atom_chars, "Nd") == 0) *out_type = SMILES_ATOM_Nd;
+        else if (strcmp(atom_chars, "Ga") == 0) *out_type = SMILES_ATOM_Ga;
+        else if (strcmp(atom_chars, "Gd") == 0) *out_type = SMILES_ATOM_Gd;
         else if (strcmp(atom_chars, "Pd") == 0) *out_type = SMILES_ATOM_Pd;
         else if (strcmp(atom_chars, "Yb") == 0) *out_type = SMILES_ATOM_Yb;
         else if (strcmp(atom_chars, "Dy") == 0) *out_type = SMILES_ATOM_Dy;
@@ -937,9 +945,23 @@ SmilesGraph* smiles_parse_internal(const char* smiles_string, SmilesArena* arena
     while (1) {
         SmilesToken token = smiles_tokenizer_next(&tokenizer);
 
-        if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_DOT || token.type == SMILES_TOKEN_ERROR) {
+        if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_ERROR) {
             if (token.type == SMILES_TOKEN_ERROR) error = true;
             break;
+        }
+
+        if (token.type == SMILES_TOKEN_DOT) {
+            /* '.' separates disconnected components (salts, counter-ions,
+             * mixtures). Break the bond chain -- the next atom starts a NEW
+             * fragment with no edge to the previous one -- but keep parsing
+             * so all fragments accumulate into the same graph. Ring-closure
+             * digits are NOT reset here (valid SMILES may open a ring in one
+             * fragment... though not typically close across '.'; existing
+             * ring-bond bookkeeping is left untouched). */
+            state.last_atom = -1;
+            pending_bond = SMILES_BOND_SINGLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE;
+            continue;
         }
 
         SmilesAtomType atom_type = SMILES_ATOM_UNKNOWN;
@@ -1746,14 +1768,52 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     }
     graph->ring_count = 0;
     
-    /* Calculate expected number of rings using Euler's formula */
-    /* For a connected graph: R = E - V + 1 (cyclomatic number) */
     int num_unique_edges = graph->num_edges / 2;
-    int expected_rings = num_unique_edges - graph->num_atoms + 1;
-    
-    /* No rings if cyclomatic number <= 0 */
-    if (expected_rings <= 0) {
-        return true;
+
+    /* Decide whether any cycle exists BEFORE allocating cycle-finding buffers.
+     * A graph with E >= V always contains at least one cycle, because a forest
+     * (acyclic graph) satisfies E = V - C <= V - 1 for any number of connected
+     * components C. So the common, ring-bearing case skips the component pass
+     * entirely and falls straight through to cycle finding.
+     *
+     * Only when E < V is the outcome ambiguous: the graph is either an acyclic
+     * forest (no rings -- chains, small salts) or a rarer disconnected graph
+     * that still carries a cycle. Only there do we pay for a connected-component
+     * pass, to evaluate the exact cyclomatic number R = E - V + C and reject
+     * true forests. Multi-fragment SMILES (the '.' separator) are what make
+     * C > 1 possible; single-fragment graphs are connected (C = 1). */
+    if (num_unique_edges < graph->num_atoms) {
+        bool* comp_visited = (bool*)calloc(graph->num_atoms, sizeof(bool));
+        int* comp_stack = (int*)malloc(graph->num_atoms * sizeof(int));
+        if (!comp_visited || !comp_stack) {
+            free(comp_visited);
+            free(comp_stack);
+            return false;
+        }
+        int num_components = 0;
+        for (int start = 0; start < graph->num_atoms; start++) {
+            if (!comp_visited[start]) {
+                num_components++;
+                int sp = 0;
+                comp_stack[sp++] = start;
+                comp_visited[start] = true;
+                while (sp > 0) {
+                    int u = comp_stack[--sp];
+                    for (int e = graph->row_ptr[u]; e < graph->row_ptr[u + 1]; e++) {
+                        int v = graph->col_indices[e];
+                        if (!comp_visited[v]) {
+                            comp_visited[v] = true;
+                            comp_stack[sp++] = v;
+                        }
+                    }
+                }
+            }
+        }
+        free(comp_visited);
+        free(comp_stack);
+        if (num_unique_edges - graph->num_atoms + num_components <= 0) {
+            return true;  /* acyclic forest: no rings */
+        }
     }
     
     /*
@@ -1774,15 +1834,14 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     const int MAX_RINGS = 32;
     const int MAX_RING_SIZE = 32;
     
-    /* DFS state */
+    /* DFS state for cycle finding. smiles_dfs_find_cycles is recursive, so it
+     * needs only parent[] and visited[] (no explicit vertex stack). */
     int* parent = (int*)malloc(graph->num_atoms * sizeof(int));
     bool* visited = (bool*)calloc(graph->num_atoms, sizeof(bool));
-    int* stack = (int*)malloc(graph->num_atoms * sizeof(int));
-    
-    if (!parent || !visited || !stack) {
+
+    if (!parent || !visited) {
         free(parent);
         free(visited);
-        free(stack);
         return false;
     }
     
@@ -1798,7 +1857,6 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     if (!ring_pool_buffer || !temp_rings || !temp_sizes) {
         free(parent);
         free(visited);
-        free(stack);
         free(ring_pool_buffer);
         free(temp_rings);
         free(temp_sizes);
@@ -1817,21 +1875,23 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     SmilesRingCollector collector = {temp_rings, temp_sizes, 0, MAX_RINGS, &ring_pool};
     
     /*
-     * Start DFS from each unvisited vertex (handles disconnected graphs)
+     * Start DFS from each unvisited vertex (handles disconnected graphs).
+     * Runs to completion: the recursion finds every back edge, yielding
+     * exactly E - V + C fundamental cycles without needing that count in
+     * advance (the collector caps growth at MAX_RINGS).
      */
-    for (int start = 0; start < graph->num_atoms && collector.count < expected_rings; start++) {
+    for (int start = 0; start < graph->num_atoms; start++) {
         if (!visited[start]) {
             parent[start] = -1;
             smiles_dfs_find_cycles(start, -1, parent, visited, graph, &collector);
         }
     }
-    
+
     num_rings = collector.count;
-    
+
     /* Free DFS structures */
     free(parent);
     free(visited);
-    free(stack);
     
     /* Copy results to graph */
     graph->ring_count = num_rings;

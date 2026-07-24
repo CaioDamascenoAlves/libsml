@@ -1,4 +1,4 @@
-\section{Trabalhos Relacionados}
+\section{Trabalhos Relacionados}\label{sec:related}
 
 A representação computacional de estruturas moleculares constitui um desafio fundamental em quimioinformática. Enquanto a teoria de grafos oferece a abstração matemática necessária para átomos e ligações, a codificação textual dessas informações depende de notações lineares. O \emph{Simplified Molecular Input Line Entry System} (SMILES), introduzido por Weininger no final dos anos 1980 \cite{weininger1988smiles}, tornou-se ubíquo devido à sua compactação e legibilidade humana. Contudo, a aparente simplicidade da notação mascara uma profunda complexidade computacional necessária para analisar, validar e instanciar essas strings em grafos químicos semanticamente significativos.
 
@@ -6,7 +6,7 @@ A representação computacional de estruturas moleculares constitui um desafio f
 
 As soluções de nível industrial atuais, como RDKit \cite{rdkit2024} e OpenBabel \cite{openbabel2011}, evoluíram para frameworks monolíticos. O RDKit, amplamente considerado o padrão-ouro em quimioinformática, é implementado em C++ moderno e depende fortemente das bibliotecas Boost, criando uma cadeia de dependências complexa que exclui seu uso em ambientes restritos como biosensores embarcados, drivers de kernel ou interfaces FFI (\emph{Foreign Function Interface}) leves para linguagens emergentes \cite{stb2024}. Similarmente, a arquitetura do OpenBabel, embora versátil, emprega um modelo de memória orientado a objetos que incorre em overhead significativo por átomo, gerando gargalos ao processar bibliotecas virtuais ultragrandes contendo bilhões de compostos \cite{openbabel2011}.
 
-O overhead da alocação dinâmica de objetos C++ manifesta-se de forma crítica em pipelines de \emph{High-Throughput Virtual Screening} (HTVS). A inicialização de objetos pesados e a alocação de memória não-contígua de containers padrão C++ (\texttt{std::vector}, \texttt{std::map}) induzem penalidades substanciais de coerência de cache \cite{bulucc2009sparse}. Benchmarks demonstram que a leitura de SMILES no RDKit atinge tipicamente 10k-50k moléculas/segundo/core, enquanto implementações otimizadas em Rust baseadas em princípios de \emph{Data-Oriented Design} alcançam speedups de $4\times$ \cite{rappoport2020chemcore}.
+O overhead da alocação dinâmica de objetos C++ manifesta-se de forma crítica em pipelines de \emph{High-Throughput Virtual Screening} (HTVS). A inicialização de objetos pesados e a alocação de memória não-contígua de containers padrão C++ (\texttt{std::vector}, \texttt{std::map}) induzem penalidades substanciais de coerência de cache \cite{bulucc2009sparse}. Benchmarks demonstram que a leitura de SMILES no RDKit atinge tipicamente 10k--50k moléculas/segundo/core, enquanto implementações otimizadas em Rust baseadas em princípios de \emph{Data-Oriented Design} alcançam ganhos substanciais de desempenho \cite{apodaca2020chemcore}.
 
 \subsection{Teoria de Linguagens Formais Aplicada a SMILES}
 
@@ -44,20 +44,7 @@ A detecção de aromaticidade via regra de Hückel ($4n + 2$ elétrons $\pi$) \c
 
 \subsection{Canonicalização e Algoritmo de Morgan}
 
-A canonicalização garante que isômeros estruturais (ex.: \texttt{CCO} e \texttt{OCC}) mapeiem para strings SMILES idênticas, crucial para deduplicação de bases de dados. O Algoritmo de Morgan \cite{morgan1965generation} é a solução clássica:
-
-\begin{enumerate}
-    \item Atribuir invariante inicial a cada átomo (número atômico + grau).
-    \item Atualizar iterativamente o valor de cada átomo somando valores dos vizinhos.
-    \item Repetir até estabilização do número de valores únicos.
-    \item Usar valores para definir ordem única de travessia.
-\end{enumerate}
-
-Variantes modernas (CANGEN) \cite{schneider2015canonical} introduzem regras de desempate baseadas em propriedades do grafo para garantir terminação e unicidade em grafos altamente simétricos.
-
-\subsection{Hipergrafos e Representação Química Avançada}
-
-Ligações químicas são fenômenos quântico-mecânicos frequentemente envolvendo ligações multi-centro (ex.: ligação de 6 centros no benzeno). Formalmente descritas por \textbf{hipergrafos} (arestas conectando $N$ nós), a quimioinformática padrão aproxima usando grafos simples com atributos de aresta "aromática" \cite{hypergraph2024molecular, horvath1992hypergraph}. Abordagens pragmáticas mantêm compatibilidade com a vasta maioria dos algoritmos quimioinformáticos operando em estruturas de Kekulé ou grafos marcados como aromáticos.
+A canonicalização garante que isômeros estruturais (ex.: \texttt{CCO} e \texttt{OCC}) mapeiem para strings SMILES idênticas, crucial para deduplicação de bases de dados. A solução clássica é o Algoritmo de Morgan \cite{morgan1965generation}, que refina iterativamente um invariante por átomo (a partir de número atômico e grau) até estabilizar o número de valores distintos, definindo então uma ordem de travessia única; variantes modernas (CANGEN) \cite{schneider2015canonical} acrescentam regras de desempate para garantir unicidade em grafos altamente simétricos. Na libsml, a canonicalização é uma funcionalidade acessória ao \emph{parsing} --- ainda experimental (Seção~\ref{sec:limitations}) --- e não faz parte da contribuição de desempenho deste trabalho.
 
 \subsection{Lacuna Identificada}
 

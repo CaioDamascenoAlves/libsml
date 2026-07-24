@@ -11,9 +11,9 @@
 
 \author{Caio Damasceno Alves}
 
-\address{Independent Researcher\\
-  Brazil
-  \email{contact@example.com}
+\address{Pesquisador Independente\\
+  Ouro Preto -- MG -- Brasil
+  \email{caiodalves97@gmail.com}
 }
 
 \begin{document}
@@ -21,107 +21,193 @@
 \maketitle
 
 \begin{abstract}
-  This paper presents libsml, a high-performance, zero-dependency C library for SMILES notation parsing. On consumer-grade APU hardware (AMD Ryzen 5 5500U), libsml parses SMILES into CSR molecular graphs at up to 5.3 million molecules/second (12 threads), roughly 19$\times$ faster than RDKit at syntactic parsing and 63$\times$ faster on the full chemically-validated pipeline. A SIMD Within A Register (SWAR) tokenizer reaches 17.6 million molecules/second, and an optional Vulkan Molecular Engine (VME) offloads physicochemical descriptor computation to the GPU. Results are validated on the full ChEMBL 36 dataset (2.85M molecules).
+  This paper presents libsml, a high-performance, zero-dependency C library for SMILES notation parsing. On consumer-grade APU hardware (AMD Ryzen 5 5500U), libsml parses SMILES into CSR molecular graphs at 0.83 million molecules/second on a single core and up to 5.0 million (12 threads) --- roughly 19$\times$ faster than RDKit at syntactic parsing, 59$\times$ faster on the full chemically-validated pipeline, and 22$\times$ faster than OpenBabel. Hardware counters attribute the gap to memory locality: parsing the same molecules, libsml incurs a 4.32\% cache-miss rate against RDKit's 20.41\%, and holds each molecule in roughly one-twelfth the memory. Correctness is established by structural agreement with RDKit --- identical heavy-atom and bond counts on 100\% of 107{,}819 molecules drawn from Tox21 and ChEMBL. An isolated SIMD Within A Register (SWAR) tokenizer, which does not build the graph, reaches 17.6 million molecules/second. All figures are measured on the full ChEMBL 36 dataset (2.85M molecules).
 \end{abstract}
 
 \begin{resumo}
-  Este artigo apresenta a libsml, uma biblioteca C de alta performance e zero dependências para parsing de notação SMILES. Em hardware de consumo (APU AMD Ryzen 5 5500U), a libsml realiza o parsing de SMILES para grafos moleculares CSR a até 5,3 milhões de moléculas/segundo (12 threads), cerca de 19$\times$ mais rápido que o RDKit no parsing sintático e 63$\times$ no pipeline com validação química completa. Um tokenizador SIMD Within A Register (SWAR) atinge 17,6 milhões de moléculas/segundo, e um Vulkan Molecular Engine (VME) opcional delega o cálculo de descritores físico-químicos à GPU. Os resultados são validados no dataset completo do ChEMBL 36 (2,85M moléculas).
+  Este artigo apresenta a libsml, uma biblioteca C de alta performance e zero dependências para parsing de notação SMILES. Em hardware de consumo (APU AMD Ryzen 5 5500U), a libsml realiza o parsing de SMILES para grafos moleculares CSR a 0,83 milhão de moléculas/segundo em núcleo único e até 5,0 milhões (12 threads) --- cerca de 19$\times$ mais rápido que o RDKit no parsing sintático, 59$\times$ no pipeline com validação química completa e 22$\times$ mais rápido que o OpenBabel. Contadores de hardware atribuem a diferença à localidade de memória: ao processar as mesmas moléculas, a libsml apresenta 4,32\% de \emph{cache-misses} contra 20,41\% do RDKit, e mantém cada molécula em cerca de um doze avos da memória. A corretude é estabelecida por concordância estrutural com o RDKit --- contagens idênticas de átomos pesados e de ligações em 100\% de 107.819 moléculas oriundas do Tox21 e do ChEMBL. Um tokenizador SIMD Within A Register (SWAR) isolado, que não constrói o grafo, atinge 17,6 milhões de moléculas/segundo. Todos os números são medidos no dataset completo do ChEMBL 36 (2,85M moléculas).
 \end{resumo}
 
 \section{Introdução}
-...
-Este trabalho propõe \textbf{libsml}, uma biblioteca C99 de código aberto, otimizada para computação de alto desempenho (HPC). Através do uso extensivo de instruções vetoriais AVX2 e aceleração por GPU via Vulkan, a libsml rompe a barreira dos 10 milhões de moléculas por segundo, permitindo triagem virtual em escala de bilhões em frações de minuto.
+
+A expansão do espaço químico acessível transformou a descoberta de fármacos e a ciência de materiais em problemas de processamento de dados em larga escala. Bibliotecas comerciais como ZINC20 \cite{irwin2020zinc20} e catálogos \emph{make-on-demand} já ultrapassam a casa das dezenas de bilhões de compostos, e pipelines de \emph{High-Throughput Virtual Screening} (HTVS) precisam percorrer essas bases repetidamente. Nesse cenário, a notação \emph{Simplified Molecular Input Line Entry System} (SMILES) \cite{weininger1988smiles} é o formato de intercâmbio dominante, e a etapa de \emph{parsing} --- converter cada string em um grafo molecular manipulável --- torna-se o ponto de entrada universal de qualquer análise subsequente.
+
+Justamente por ser universal, essa etapa é frequentemente o gargalo. Os toolkits de referência, como RDKit \cite{rdkit2024} e OpenBabel \cite{openbabel2011}, priorizam completude funcional sobre densidade computacional: são frameworks C++ orientados a objetos, com cadeias de dependências pesadas e modelos de memória baseados em alocação dinâmica por átomo. Ao processar milhões de moléculas, o custo de inicialização de objetos e a fragmentação de \emph{heap} dominam o tempo de execução, enquanto a dependência de bibliotecas externas inviabiliza o \emph{deployment} em ambientes restritos --- sistemas embarcados, \emph{drivers}, ou interfaces FFI leves. O resultado é que a operação mais básica do pipeline, o \emph{parsing}, opera tipicamente a apenas 10k--50k moléculas por segundo por núcleo.
+
+Este trabalho apresenta a \textbf{libsml}, uma biblioteca de \emph{parsing} de SMILES escrita em C99 puro, \emph{header-only} e sem dependências externas, projetada segundo princípios de \emph{Data-Oriented Design}. A biblioteca assenta sobre duas decisões de projeto complementares: (i) uma representação em \emph{Compressed Sparse Row} (CSR) com \emph{layout} \emph{Structure-of-Arrays}, alocada em um único bloco para maximizar a localidade de \emph{cache}; e (ii) um tokenizador vetorizado pela técnica \emph{SIMD Within A Register} (SWAR), que processa 32 caracteres por ciclo em registradores AVX2. Em hardware de consumo (APU AMD Ryzen 5 5500U), a libsml converte SMILES em grafos CSR a 0,83 milhão de moléculas por segundo em núcleo único e até 5,0 milhões com 12 \emph{threads}, enquanto a tokenização SWAR isolada --- que não constrói o grafo --- atinge 17,6 milhões. Em comparação direta sobre o mesmo conjunto de dados, a libsml é de 19 a 59 vezes mais rápida que o RDKit conforme o nível de validação química, e 22 vezes mais rápida que o OpenBabel. Essa vantagem não sacrifica a corretude: a saída da libsml concorda estruturalmente com o RDKit --- mesmas contagens de átomos pesados e de ligações --- em 100\% de 107.819 moléculas do Tox21 e do ChEMBL, e todo o ChEMBL 36 (2,85 milhões de moléculas) é \emph{parseado} com sucesso.
+
+O restante do artigo está organizado da seguinte forma. A Seção~\ref{sec:related} discute os trabalhos relacionados e o embasamento teórico. A Seção~\ref{sec:arch} detalha a arquitetura e as otimizações. A Seção~\ref{sec:results} apresenta a metodologia experimental e os resultados de desempenho. As Seções~\ref{sec:limitations} e \ref{sec:conclusion} discutem limitações, trabalhos futuros e conclusões.
 
 \input{related_work}
 
-\section{Arquitetura e Otimização}
+\section{Arquitetura e Otimização}\label{sec:arch}
 
-\subsection{VME: Vulkan Molecular Engine}
+O desempenho da libsml não resulta de uma otimização pontual, mas da coerência entre duas decisões de projeto que se reforçam mutuamente: uma representação de dados alinhada à hierarquia de memória e a vetorização das etapas de varredura e tokenização. Esta seção apresenta primeiro o pipeline de processamento como um todo e, em seguida, detalha cada uma dessas decisões e sua justificativa em termos de arquitetura de \emph{hardware}.
 
-A libsml introduz o motor VME para delegar o cálculo de propriedades físico-químicas (ex: LogP, TPSA) para a GPU. Utilizando \emph{Compute Shaders} e \emph{Double Buffering}, a engine sobrepõe o parsing no CPU com a execução paralela na GPU, eliminando o gargalo computacional dos descritores moleculares.
+\subsection{Visão Geral do Pipeline}
 
-\subsection{SWAR e Vetorização AVX2}
+O processamento na libsml é organizado em estágios desacoplados, projetados para que os dados fluam de forma contígua e previsível pela hierarquia de memória. A entrada é mapeada diretamente para memória via \texttt{mmap}, evitando cópias intermediárias (\emph{zero-copy}). Um \emph{pre-scan} vetorizado localiza as fronteiras entre moléculas; cada molécula é então tokenizada por um Autômato Finito Determinístico (DFA) e convertida em grafo por um \emph{parser} baseado no algoritmo \emph{Shunting Yard} de Dijkstra \cite{dijkstra1961shunting}, que elimina a recursão por meio de duas pilhas explícitas e garante complexidade $O(n)$ linear no comprimento da string. O grafo resultante é materializado em formato CSR. Sobre essa base, três camadas são estritamente opcionais e acionadas sob demanda: validação de valência, percepção de anéis (SSSR) e detecção de aromaticidade. Esse desacoplamento é central para o desempenho: o \emph{parsing} sintático, que produz um grafo completo e navegável, não paga o custo das análises químicas mais caras a menos que a aplicação as requisite explicitamente.
 
-O núcleo do parser foi reescrito utilizando a técnica SWAR (\emph{SIMD Within A Register}). Carregamos blocos de 256 bits (32 caracteres) diretamente em registradores YMM e processamos terminadores e tokens de controle via máscaras de bits paralelas (\texttt{vmovemask}). Esta abordagem eliminou \emph{branch mispredictions} e permitiu um \emph{throughput} de varredura (\emph{pre-scan}) de 100 milhões de moléculas por segundo.
+\subsection{Representação CSR e \emph{Data-Oriented Design}}
 
-\section{Resultados Experimentais}
+Em vez do modelo orientado a objetos adotado pelos \emph{toolkits} tradicionais --- no qual átomos e ligações são instâncias dispersas no \emph{heap} ---, a libsml adota um \emph{layout} \emph{Structure-of-Arrays} em formato \emph{Compressed Sparse Row}. Toda a conectividade de um grafo é armazenada em um único bloco contíguo, particionado internamente em arranjos paralelos (tipos atômicos, ponteiros de linha e índices de coluna). Essa decisão elimina o \emph{pointer chasing} característico de estruturas encadeadas, substituindo acessos aleatórios por varreduras sequenciais que utilizam eficientemente as \emph{cache lines} da CPU. Além disso, a alocação em bloco único reduz o \emph{parsing} de milhões de moléculas a um padrão de alocação amortizável por arena, minimizando a fragmentação de \emph{heap} e o número de chamadas de sistema.
 
-\subsection{Performance em Larga Escala}
+\subsection{Tokenização SWAR e Vetorização AVX2}
 
-A avaliação final foi realizada no dataset completo do ChEMBL 36 (2.854.815 moléculas) em um processador AMD Ryzen 5 5500U.
+A etapa de \emph{scan} e tokenização é acelerada pela técnica \emph{SIMD Within A Register} (SWAR). Blocos de 256 bits (32 caracteres) são carregados diretamente em registradores YMM (AVX2), e terminadores de linha e \emph{tokens} de controle são localizados em paralelo por meio de máscaras de bits (\texttt{vpmovmskb}). Ao substituir o laço caractere-a-caractere por operações vetoriais, a técnica elimina a maior parte das \emph{branch mispredictions} inerentes ao processamento textual. O \emph{pre-scan} paralelo de fronteiras --- que apenas delimita moléculas, sem construir grafos --- opera a aproximadamente 106 milhões de moléculas por segundo, tornando o custo de entrada e saída desprezível frente ao \emph{parsing} propriamente dito.
+
+\section{Resultados Experimentais}\label{sec:results}
+
+Esta seção avalia empiricamente as decisões de projeto discutidas anteriormente. Descreve-se inicialmente o ambiente e o protocolo experimental; em seguida, reporta-se o \emph{throughput} de \emph{parsing} decomposto por nível de validação química e grau de paralelismo, a comparação direta com o RDKit sobre um conjunto de dados comum e, por fim, a análise do \emph{footprint} de memória da representação CSR.
+
+\subsection{Metodologia}
+
+Todos os experimentos foram executados em um único processador AMD Ryzen 5 5500U (microarquitetura Zen 3, 6 núcleos e 12 \emph{threads}, com suporte a AVX2), sob Linux. O código foi compilado com GCC utilizando as \emph{flags} \texttt{-O3 -march=native -flto}; a execução multi-\emph{thread} emprega OpenMP. Dois conjuntos de dados foram utilizados: o ChEMBL~36 \cite{gaulton2017chembl} completo (2.854.815 SMILES), para a avaliação de desempenho em escala, e o Tox21 \cite{huang2016tox21} (7.831 moléculas), para a comparação direta com os \emph{toolkits} de referência --- cujo \emph{throughput} torna impraticável percorrer o ChEMBL completo. Como referências externas, utilizaram-se o RDKit versão 2025.09.3 e o OpenBabel versão 3.1.0.
+
+O protocolo de medição isola o tempo de \emph{parsing}: os dados são carregados integralmente em memória antes da cronometragem, de modo que a entrada e saída de disco não contamine as medidas. Cada configuração foi medida repetidamente, reportando-se a mediana; o \emph{throughput} é definido como o número de moléculas dividido pelo tempo decorrido. Todo o ChEMBL~36 é \emph{parseado} com sucesso (2.854.815 de 2.854.815). Além do tempo, empregam-se duas instrumentações complementares: contadores de \emph{hardware} coletados com \texttt{perf stat} (\emph{cache-misses} e instruções por ciclo) e o pico de memória residente lido de \texttt{/proc/self/status} (\texttt{VmHWM}).
+
+\subsection{Throughput de Parsing}
+
+A Tabela~\ref{tab:throughput} decompõe o \emph{throughput} por nível de validação química e por número de \emph{threads}. O \emph{parsing} sintático --- que já constrói o grafo CSR completo, com átomos, ligações e conectividade --- atinge 5,04 milhões de moléculas por segundo com 12 \emph{threads} (0,83 milhão em núcleo único), processando o ChEMBL~36 inteiro em cerca de 0,57 segundo.
 
 \begin{table}[h]
 \centering
-\caption{Throughput de parsing SMILES $\rightarrow$ grafo CSR por nível de validação (ChEMBL 36, 2.854.815 moléculas, 100\% de sucesso)}
+\caption{Throughput de parsing SMILES $\rightarrow$ grafo CSR por nível de validação (ChEMBL 36, 2.854.815 moléculas, 100\% de sucesso). Figuras de núcleo único são medianas estáveis ($\pm$1--2\%); as de 12 \emph{threads} carregam maior variância e devem ser lidas como direcionais.}
+\label{tab:throughput}
 \begin{tabular}{lrr}
 \hline
 \textbf{Nível de validação} & \textbf{1 thread} & \textbf{12 threads} \\
 \hline
-Sintático (constrói grafo CSR) & 0,81 M/s & \textbf{5,33 M/s} \\
-+ Validação de valência (\emph{default}) & 0,63 M/s & 4,10 M/s \\
-+ Percepção de anéis (SSSR) & 0,44 M/s & 2,85 M/s \\
-Completo (+ aromaticidade de Hückel) & 0,42 M/s & 2,78 M/s \\
+Sintático (constrói grafo CSR) & 0,83 M/s & \textbf{5,04 M/s} \\
++ Validação de valência (\emph{default}) & 0,63 M/s & 3,77 M/s \\
++ Percepção de anéis (SSSR) & 0,44 M/s & 2,80 M/s \\
+Completo (+ aromaticidade de Hückel) & 0,42 M/s & 2,70 M/s \\
 \hline
 \end{tabular}
 \end{table}
 
-Como referência de escala, o \emph{scan} paralelo de fronteiras opera a $\sim$106 M/s e a tokenização SWAR (sem construção de grafo nem validação química) a $\sim$17,6 M/s. O parsing completo para grafo CSR processa a base inteira do ChEMBL em \textbf{0,54 s} (12 threads); a percepção de anéis (SSSR) é o custo dominante, justificando torná-la opcional.
+A decomposição revela que o custo dominante da validação química é a percepção de anéis: acrescentar a detecção SSSR reduz o \emph{throughput} de núcleo único de 0,63 para 0,44 milhão de moléculas por segundo (queda de aproximadamente 30\%), enquanto a subsequente detecção de aromaticidade de Hückel tem impacto marginal. Essa observação motiva diretamente a decisão de projeto de tornar cada camada de validação opcional: aplicações que necessitam apenas do grafo de conectividade --- como filtragem por subestrutura ou geração de \emph{fingerprints} topológicos --- evitam por completo o estágio mais caro. Como pontos de referência complementares, o \emph{pre-scan} de fronteiras opera a cerca de 106 milhões de moléculas por segundo e a tokenização SWAR isolada (sem construção de grafo) a 17,6 milhões; ambos medem etapas estritamente menos custosas que o \emph{parsing} completo e não devem ser confundidos com ele.
 
-Contra o RDKit 2025.09.3 (referência externa, mesmo subconjunto Tox21, single-thread), a libsml é aproximadamente \textbf{19$\times$} mais rápida no parsing sintático (vs. \texttt{sanitize=False}, 69.458 mol/s) e \textbf{63$\times$} no pipeline com validação química completa (vs. \texttt{sanitize=True}, 11.521 mol/s).
+\subsection{Escalabilidade Paralela}
+
+A Tabela~\ref{tab:scaling} caracteriza a escalabilidade do \emph{parsing} sintático no ChEMBL~36 completo, de 1 a 12 \emph{threads}. Até 4 \emph{threads} a eficiência paralela mantém-se em 90\% ou mais, aproximando-se do regime ideal; a partir de 6 \emph{threads} --- número de núcleos físicos --- a curva inflete, e o ganho adicional de 6 para 12 \emph{threads} provém de \emph{Simultaneous Multithreading} (SMT) sobre os mesmos núcleos. O \emph{speedup} de 6,10$\times$ com 12 \emph{threads} (eficiência de 51\%) é, portanto, coerente com uma carga limitada por largura de banda de memória em um APU de consumo, não com escalabilidade linear --- e é reportado como tal.
+
+\begin{table}[h]
+\centering
+\caption{Escalabilidade do parsing sintático (ChEMBL 36, 2.854.815 moléculas). Eficiência paralela = \emph{speedup} / número de \emph{threads}.}
+\label{tab:scaling}
+\begin{tabular}{rrrr}
+\hline
+\textbf{Threads} & \textbf{Throughput} & \textbf{Speedup} & \textbf{Eficiência} \\
+\hline
+1 & 0,83 M/s & 1,00$\times$ & 100\% \\
+2 & 1,59 M/s & 1,92$\times$ & 96\% \\
+4 & 2,98 M/s & 3,61$\times$ & 90\% \\
+6 & 3,85 M/s & 4,65$\times$ & 78\% \\
+12 & 5,04 M/s & 6,10$\times$ & 51\% \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Comparação com RDKit e OpenBabel}
+
+Uma comparação justa exige alinhar níveis equivalentes de trabalho. O RDKit oferece um modo sem sanitização química (\texttt{sanitize=False}), que apenas constrói o objeto molecular, e o modo padrão (\texttt{sanitize=True}), que valida valências e percebe aromaticidade; o OpenBabel, por sua vez, sempre realiza a percepção completa ao ler uma string. Medimos os três \emph{toolkits} sobre o mesmo conjunto Tox21, em núcleo único (Tabela~\ref{tab:rdkit}). No \emph{parsing} sintático, a libsml é cerca de 19 vezes mais rápida que o RDKit não-sanitizado; no \emph{pipeline} com percepção química completa, a vantagem é de aproximadamente 59 vezes sobre o RDKit sanitizado e 22 vezes sobre o OpenBabel. A diferença entre os fatores é coerente com a arquitetura proposta: por operar sobre memória contígua, a libsml paga um custo proporcionalmente menor pelas análises químicas adicionais.
+
+É importante não confundir os dois eixos de medição. Os fatores de aceleração acima derivam da comparação \emph{head-to-head} em núcleo único sobre o Tox21; a figura de escala de 5,04 milhões de moléculas por segundo é uma medição distinta, obtida no ChEMBL~36 com 12 \emph{threads} (Tabela~\ref{tab:scaling}), e nunca é dividida por um número de núcleos para inflar os fatores comparativos.
+
+\begin{table}[h]
+\centering
+\caption{Comparação com RDKit 2025.09.3 e OpenBabel 3.1.0, casando níveis equivalentes de trabalho (Tox21, 7.831 moléculas, núcleo único; valores em mol/s).}
+\label{tab:rdkit}
+\begin{tabular}{lrrr}
+\hline
+\textbf{Comparação} & \textbf{libsml} & \textbf{Referência} & \textbf{Aceleração} \\
+\hline
+Sintático \emph{vs.} RDKit \texttt{sanitize=False} & 1.350.000 & 69.694 & 19$\times$ \\
+Completo \emph{vs.} RDKit \texttt{sanitize=True} & 700.000 & 11.775 & 59$\times$ \\
+Completo \emph{vs.} OpenBabel \texttt{readstring} & 700.000 & 31.473 & 22$\times$ \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Corretude Estrutural}
+
+Desempenho sem corretude é irrelevante. Contudo, a corretude de um \emph{parser} de SMILES não pode ser aferida comparando \emph{strings} SMILES canônicas entre \emph{toolkits}: cada biblioteca implementa a própria canonicalização, e as \emph{strings} resultantes divergem legitimamente para a mesma molécula. Adotamos, portanto, invariantes independentes de \emph{toolkit}: o número de átomos pesados e o número de ligações do grafo. Sobre uma amostra de 107.831 moléculas (o Tox21 completo somado às primeiras 100.000 do ChEMBL~36), a libsml e o RDKit \emph{parseiam} ambos 107.819; nessas, a concordância de contagem de átomos pesados e de ligações é de \textbf{100,0000\%}. As 12 moléculas restantes são \emph{parseadas} apenas pela libsml e rejeitadas pela sanitização do RDKit por violarem regras de valência mais estritas --- não são discordâncias estruturais, e sim uma diferença deliberada de política de validação. Nenhuma molécula é \emph{parseada} apenas pelo RDKit. Esse resultado sustenta que os ganhos de desempenho reportados não decorrem de atalhos que sacrifiquem a fidelidade do grafo construído.
+
+\subsection{Evidência de Localidade de Memória}
+
+A tese de que o desempenho decorre do \emph{layout} de dados, e não de um truque pontual, é testável diretamente com contadores de \emph{hardware}. A Tabela~\ref{tab:perf} reporta \texttt{perf stat} para a libsml e o RDKit \emph{parseando} exatamente as mesmas 100.000 moléculas. Ao operar sobre arranjos CSR contíguos em vez de grafos de objetos percorridos por ponteiros, a libsml apresenta uma taxa de \emph{cache-miss} cerca de 4,7 vezes menor (4,32\% contra 20,41\%) e executa 1,90 instrução por ciclo contra 1,58 do RDKit. Ambas as métricas são normalizadas e, portanto, comparáveis apesar de os dois \emph{toolkits} realizarem quantidades distintas de trabalho total; elas constituem evidência direta de que a localidade de \emph{cache}, e não a mera contagem de instruções, é o mecanismo por trás da vantagem observada.
+
+\begin{table}[h]
+\centering
+\caption{Contadores de hardware (\texttt{perf stat}, média de 3), libsml (nível completo) \emph{vs.} RDKit, sobre as mesmas 100.000 moléculas do ChEMBL 36.}
+\label{tab:perf}
+\begin{tabular}{lrr}
+\hline
+\textbf{Métrica} & \textbf{libsml} & \textbf{RDKit} \\
+\hline
+Taxa de \emph{cache-miss} (\emph{misses}/refs) & \textbf{4,32\%} & 20,41\% \\
+Instruções por ciclo (IPC) & \textbf{1,90} & 1,58 \\
+\hline
+\end{tabular}
+\end{table}
 
 \subsection{Footprint de Memória}
 
-Análise de benzeno (C\textsubscript{6}H\textsubscript{6}):
+O \emph{layout} \emph{Structure-of-Arrays} também reduz drasticamente o consumo de memória. Em vez de estimar o \emph{footprint} a partir de uma única molécula, medimos o pico real de memória residente (\texttt{VmHWM}) de um processo que \emph{parseia} as primeiras 100.000 moléculas do ChEMBL~36 e mantém todos os grafos simultaneamente em memória (Tabela~\ref{tab:memory}). A libsml consome cerca de 1,87 KB por molécula (aproximadamente 64 bytes por átomo pesado, já incluído o \emph{overhead} de alocação), contra 14,1 KB do OpenBabel e 23,3 KB do RDKit --- reduções de 7,5 e 12,5 vezes, respectivamente. Essa densidade viabiliza manter bases inteiras (ChEMBL, PubChem) em RAM durante a triagem.
 
-\begin{itemize}
-    \item \textbf{libsml}: 6 átomos $\times$ 4 bytes + 6 ligações $\times$ 4 bytes + offsets (28 bytes) = \textbf{76 bytes}
-    \item \textbf{RDKit}: Objeto \texttt{ROMol} com maps/vectors internos = \textbf{1024+ bytes}
-\end{itemize}
-
-Redução de footprint viabiliza armazenamento de bases completas (ChEMBL, PubChem) em RAM.
+\begin{table}[h]
+\centering
+\caption{Footprint de memória medido (pico de \texttt{VmHWM}), 100.000 moléculas do ChEMBL 36 mantidas em memória.}
+\label{tab:memory}
+\begin{tabular}{lrr}
+\hline
+\textbf{Toolkit} & \textbf{Bytes/molécula} & \textbf{Razão} \\
+\hline
+\textbf{libsml} & \textbf{$\sim$1.870} & 1,0$\times$ \\
+OpenBabel & $\sim$14.063 & 7,5$\times$ \\
+RDKit & $\sim$23.298 & 12,5$\times$ \\
+\hline
+\end{tabular}
+\end{table}
 
 \section{Limitações e Trabalhos Futuros}
 \label{sec:limitations}
 
+A libsml encontra-se em estágio funcional, com o núcleo de \emph{parsing} completo e validado, porém com funcionalidades de mais alto nível ainda em evolução. Esta seção delimita o que já está consolidado, o que permanece em amadurecimento e as direções de continuidade da pesquisa.
+
 \subsection{Estado Atual de Implementação}
 
-A biblioteca atingiu maturidade funcional (v0.1), completando todas as features de parsing essenciais. O suporte inclui:
+O núcleo de \emph{parsing} e construção de grafo está completo e validado empiricamente (Seção~\ref{sec:results}). O suporte consolidado inclui:
 
 \begin{itemize}
-    \item \textbf{Tabela Periódica Completa}: Suporte a orgânicos, metais, halogênios, calcogênios e gases nobres.
-    \item \textbf{Química Avançada}: Hipervalência (ex: PF6-, IF7), aromaticidade de heteroátomos e estereoquímica (E/Z e tetraédrica).
-    \item \textbf{Infraestrutura}: Testes unitários cobrindo 100\% das funcionalidades e integração contínua.
+    \item \textbf{Cobertura de elementos}: orgânicos, metais, halogênios, calcogênios, gases nobres e lantanídeos. Uma auditoria empírica dos 38 símbolos atômicos distintos que ocorrem entre colchetes no ChEMBL~36 completo não registra nenhum elemento sem suporte.
+    \item \textbf{Química avançada}: hipervalência (por exemplo, PF\textsubscript{6}\textsuperscript{-}, IF\textsubscript{7}), aromaticidade de heteroátomos, estereoquímica (E/Z e tetraédrica) e SMILES multi-fragmento (contra-íons e sais separados por ponto).
+    \item \textbf{Infraestrutura}: suíte de testes unitários executada sob \emph{sanitizers} de endereço e comportamento indefinido, e concordância estrutural de 100\% com o RDKit (Seção~\ref{sec:results}).
 \end{itemize}
 
 \subsection{Limitações Atuais}
 
-Embora o parsing esteja completo, algumas funcionalidades de alto nível ainda estão em desenvolvimento:
+Embora o \emph{parsing} e a construção do grafo estejam completos e validados, algumas funcionalidades de mais alto nível permanecem em amadurecimento:
 
 \begin{itemize}
-    \item \textbf{Canonicalização}: Implementação do algoritmo de Morgan ainda é experimental.
-    \item \textbf{Isomorfismo de Subgrafos}: Suporte básico, mas sem otimizações avançadas (ex: VF2).
-    \item \textbf{Bindings}: Atualmente disponível apenas como biblioteca C/C++. Bindings para Python estão planejados.
+    \item \textbf{Canonicalização}: a implementação do algoritmo de Morgan é funcional, porém ainda experimental para grafos altamente simétricos, nos quais regras de desempate (CANGEN) \cite{schneider2015canonical} tornam-se necessárias para garantir unicidade.
+    \item \textbf{Isomorfismo de Subgrafos}: a busca por subestrutura é suportada, mas ainda não incorpora as otimizações do algoritmo VF2, o que limita o desempenho em consultas complexas.
+    \item \textbf{Validação de valência}: a política padrão é deliberadamente permissiva --- prioriza \emph{throughput} e aceita estruturas que o RDKit rejeitaria na sanitização (Seção~\ref{sec:results}). Aplicações que exijam validação estrita de valência devem tratar essa diferença de política explicitamente.
 \end{itemize}
 
 \subsection{Trabalhos Futuros}
 
-\begin{itemize}
-    \item \textbf{Otimização (Q1 2026)}: Vetorização SIMD do tokenizer e implementação de multithreading (OpenMP).
-    \item \textbf{Integração (Q2 2026)}: Criação de pacotes Python (PyPI) via CFFI.
-    \item \textbf{Escala (Q3 2026)}: Validação no dataset ZINC20 (10 bilhões de moléculas).
-\end{itemize}
+A principal direção de continuidade é a inferência de Redes Neurais de Grafos (GNN) quantizadas em 1,58 bits diretamente sobre a representação CSR, visando à predição de propriedades --- em particular, toxicidade --- sem conversão para fora do formato nativo da biblioteca. É nesse contexto que se enquadra a aceleração por GPU: um motor de \emph{compute shaders} em Vulkan, cujo protótipo já opera, torna-se vantajoso não para os descritores escalares baratos (LogP, TPSA), limitados por transferência, mas para a multiplicação de matrizes ternárias densas do \emph{message passing} da GNN, uma carga limitada por computação. Adicionalmente, planeja-se validar a escalabilidade sobre o ZINC20 \cite{irwin2020zinc20}, na casa dos bilhões de compostos, a fim de caracterizar o comportamento da biblioteca sob restrição de largura de banda de memória, e robustecer a canonicalização com regras CANGEN completas. \emph{Bindings} para Python já se encontram disponíveis via \texttt{ctypes}, sendo sua evolução para um pacote distribuível um passo natural de integração ao ecossistema científico.
 
-\section{Conclusão}
+\section{Conclusão}\label{sec:conclusion}
 
-Este trabalho apresentou libsml, uma biblioteca C para quimioinformática de alta performance. Através da aplicação de técnicas de hardware-acceleration (VME) e vetorização profunda (SWAR), alcançamos:
+Este trabalho apresentou a libsml, uma biblioteca de \emph{parsing} de SMILES que evidencia que o gargalo da etapa mais elementar da quimioinformática decorre não da escassez de hardware, mas da ineficiência das abstrações de software convencionais. Ao alinhar a representação de dados à hierarquia de memória --- por meio de grafos CSR contíguos e tokenização vetorizada por SWAR ---, a biblioteca converte SMILES em grafos moleculares a até 5,0 milhões de moléculas por segundo em um APU de consumo, sendo de 19 a 59 vezes mais rápida que o RDKit e 22 vezes mais rápida que o OpenBabel, preservando zero dependências externas. Contadores de \emph{hardware} confirmam a origem da vantagem --- uma taxa de \emph{cache-miss} 4,7 vezes menor --- e a concordância estrutural de 100\% com o RDKit atesta que a velocidade não custa corretude.
 
-\begin{itemize}
-    \item Parsing de SMILES para grafo CSR a até \textbf{5,3M moléculas/segundo} (12 threads) em APU de consumo, com tokenização SWAR a \textbf{17,6M mol/s}
-    \item Aceleração de \textbf{19--63$\times$} sobre o RDKit (do parsing sintático ao pipeline com validação química completa)
-    \item Zero dependências externas e portabilidade para hardware de consumo
-\end{itemize}
+Esses resultados sugerem que princípios de \emph{Data-Oriented Design}, já consolidados em domínios como o \emph{parsing} de JSON de alto desempenho \cite{langdale2019parsing} e o processamento de texto por fluxos de bits paralelos \cite{cameron2008simd}, transferem-se de maneira efetiva para a quimioinformática, viabilizando tanto o \emph{deployment} em ambientes restritos quanto a triagem virtual em escala de bilhões de compostos. A continuidade natural desta linha, delineada na Seção~\ref{sec:limitations}, é levar a inferência de propriedades moleculares para dentro do próprio formato nativo da biblioteca.
 
-Trabalhos futuros incluem a implementação de inferência de redes neurais de grafos (GNN) de 1,58 bits para predição de toxicidade em tempo real.
+\vspace{1em}
+\noindent\textbf{Disponibilidade.} O código-fonte da libsml, os \emph{scripts} de \emph{benchmark} e os dados de reprodução dos resultados aqui reportados estão disponíveis publicamente em \url{https://github.com/CaioDamascenoAlves/libsml}.
 
 \bibliographystyle{sbc}
 \bibliography{../bib/references}

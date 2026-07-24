@@ -200,12 +200,19 @@ void test_parser_bracketed_atom_nh4() {
 void test_parser_disconnected_components() {
     printf("Test: Parser CCO.N (disconnected)... ");
 
+    /* '.' separates disconnected components (salts, counter-ions, mixtures);
+     * it must NOT truncate parsing. All fragments accumulate into one graph,
+     * with no bond crossing the '.' -- the trailing N is an isolated atom. */
     SmilesGraph* g = smiles_parse("CCO.N");
     assert(g != NULL);
-    assert(g->num_atoms == 3); // Should only parse the first component
+    assert(g->num_atoms == 4); // C, C, O, N (N isolated, no bond to O)
     assert(g->atoms[0].type == SMILES_ATOM_C);
     assert(g->atoms[1].type == SMILES_ATOM_C);
     assert(g->atoms[2].type == SMILES_ATOM_O);
+    assert(g->atoms[3].type == SMILES_ATOM_N);
+    // N must be isolated: no edge crosses the '.' separator
+    int n_degree = g->row_ptr[4] - g->row_ptr[3];
+    assert(n_degree == 0);
     smiles_graph_free(g);
     printf("OK\n");
 }

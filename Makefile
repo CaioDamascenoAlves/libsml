@@ -28,7 +28,7 @@ all: test
 # ===== UNIT TESTS =====
 # OBS: libsml is header-only; each test includes the headers directly and
 # compiles its own translation unit (no separate core sources to link).
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo test-boron test-fast-parse test-multifragment
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo test-boron test-rare-metals test-fast-parse test-multifragment
 
 test-fast-parse:
 	@echo "=== Building Fast-Parse Default Tests ==="
@@ -57,6 +57,13 @@ test-boron:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_boron $(TEST_DIR)/test_boron.c -lm
 	@echo "=== Running Boron Support Tests ==="
 	@$(TEST_BUILD)/test_boron
+
+test-rare-metals:
+	@echo "=== Building Rare-Metal Element Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_rare_metals $(TEST_DIR)/test_rare_metals.c -lm
+	@echo "=== Running Rare-Metal Element Tests ==="
+	@$(TEST_BUILD)/test_rare_metals
 
 test-flags:
 	@echo "=== Building Parser Flags Tests ==="

@@ -162,6 +162,8 @@ typedef enum {
     SMILES_ATOM_Bi,     /* Bismuth */
     SMILES_ATOM_V,      /* Vanadium */
     SMILES_ATOM_Nd,     /* Neodymium */
+    SMILES_ATOM_Ga,     /* Gallium */
+    SMILES_ATOM_Gd,     /* Gadolinium */
     SMILES_ATOM_Pd,     /* Palladium */
     SMILES_ATOM_Yb,     /* Ytterbium */
     SMILES_ATOM_Dy,     /* Dysprosium */
@@ -494,6 +496,8 @@ static const int MAX_VALENCE[] = {
     [SMILES_ATOM_Bi] = 3,  /* Bismuth - trivalent */
     [SMILES_ATOM_V] = 5,   /* Vanadium - pentavalent (max state) */
     [SMILES_ATOM_Nd] = 3,  /* Neodymium - trivalent (lanthanide) */
+    [SMILES_ATOM_Ga] = 3,  /* Gallium - trivalent (group 13) */
+    [SMILES_ATOM_Gd] = 3,  /* Gadolinium - trivalent (lanthanide) */
     [SMILES_ATOM_Pd] = 4,  /* Palladium - tetravalent (max common) */
     [SMILES_ATOM_Yb] = 3,  /* Ytterbium - trivalent (lanthanide) */
     [SMILES_ATOM_Dy] = 3,  /* Dysprosium - trivalent (lanthanide) */
@@ -552,6 +556,8 @@ static const int MAX_VALENCE_AROMATIC[] = {
     [SMILES_ATOM_Bi] = 3,   /* Bismuth: doesn't participate in aromaticity */
     [SMILES_ATOM_V] = 5,    /* Vanadium: doesn't participate in aromaticity */
     [SMILES_ATOM_Nd] = 3,   /* Neodymium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Ga] = 3,   /* Gallium: doesn't participate in aromaticity */
+    [SMILES_ATOM_Gd] = 3,   /* Gadolinium: doesn't participate in aromaticity */
     [SMILES_ATOM_Pd] = 4,   /* Palladium: doesn't participate in aromaticity */
     [SMILES_ATOM_Yb] = 3,   /* Ytterbium: doesn't participate in aromaticity */
     [SMILES_ATOM_Dy] = 3,   /* Dysprosium: doesn't participate in aromaticity */
@@ -719,6 +725,8 @@ static bool parse_bracket_atom_content(const char* content, size_t length, Smile
         else if (strcmp(atom_chars, "Bi") == 0) *out_type = SMILES_ATOM_Bi;
         else if (strcmp(atom_chars, "V") == 0) *out_type = SMILES_ATOM_V;
         else if (strcmp(atom_chars, "Nd") == 0) *out_type = SMILES_ATOM_Nd;
+        else if (strcmp(atom_chars, "Ga") == 0) *out_type = SMILES_ATOM_Ga;
+        else if (strcmp(atom_chars, "Gd") == 0) *out_type = SMILES_ATOM_Gd;
         else if (strcmp(atom_chars, "Pd") == 0) *out_type = SMILES_ATOM_Pd;
         else if (strcmp(atom_chars, "Yb") == 0) *out_type = SMILES_ATOM_Yb;
         else if (strcmp(atom_chars, "Dy") == 0) *out_type = SMILES_ATOM_Dy;

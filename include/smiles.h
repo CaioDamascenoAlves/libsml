@@ -1760,11 +1760,47 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     }
     graph->ring_count = 0;
     
+    /* Count connected components. Multi-fragment SMILES (e.g. "CCO.Cl")
+     * produce a disconnected graph, so the cyclomatic number must be
+     * R = E - V + C (C = number of connected components), not the
+     * connected-graph formula R = E - V + 1. Plain BFS/DFS over the CSR
+     * adjacency, independent of the cycle-finding DFS below. */
+    int num_components = 0;
+    {
+        bool* comp_visited = (bool*)calloc(graph->num_atoms, sizeof(bool));
+        int* comp_stack = (int*)malloc(graph->num_atoms * sizeof(int));
+        if (!comp_visited || !comp_stack) {
+            free(comp_visited);
+            free(comp_stack);
+            return false;
+        }
+        for (int start = 0; start < graph->num_atoms; start++) {
+            if (!comp_visited[start]) {
+                num_components++;
+                int sp = 0;
+                comp_stack[sp++] = start;
+                comp_visited[start] = true;
+                while (sp > 0) {
+                    int u = comp_stack[--sp];
+                    for (int e = graph->row_ptr[u]; e < graph->row_ptr[u + 1]; e++) {
+                        int v = graph->col_indices[e];
+                        if (!comp_visited[v]) {
+                            comp_visited[v] = true;
+                            comp_stack[sp++] = v;
+                        }
+                    }
+                }
+            }
+        }
+        free(comp_visited);
+        free(comp_stack);
+    }
+
     /* Calculate expected number of rings using Euler's formula */
-    /* For a connected graph: R = E - V + 1 (cyclomatic number) */
+    /* For a graph with C connected components: R = E - V + C (cyclomatic number) */
     int num_unique_edges = graph->num_edges / 2;
-    int expected_rings = num_unique_edges - graph->num_atoms + 1;
-    
+    int expected_rings = num_unique_edges - graph->num_atoms + num_components;
+
     /* No rings if cyclomatic number <= 0 */
     if (expected_rings <= 0) {
         return true;

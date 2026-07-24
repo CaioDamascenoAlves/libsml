@@ -94,6 +94,79 @@ void test_single_fragment_control() {
     printf("OK\n");
 }
 
+/* ===== SSSR on disconnected graphs =====
+ * smiles_detect_rings() used Euler's formula assuming a SINGLE connected
+ * component (R = E - V + 1). For a disconnected graph the correct
+ * cyclomatic number is R = E - V + C (C = number of connected components).
+ * These tests catch both the miscount AND a possible DFS-root bug (ring
+ * in a later fragment never found because traversal only starts at atom 0).
+ */
+
+// Ring in the FIRST fragment
+void test_ring_first_fragment() {
+    printf("Test: c1ccccc1.O ring_count == 1 (ring in first fragment)... ");
+    SmilesGraph* g = smiles_parse_ex("c1ccccc1.O", SMILES_PARSE_DETECT_RINGS);
+    assert(g != NULL);
+    if (g->ring_count != 1) {
+        printf("FAIL: expected ring_count 1, got %d\n", g->ring_count);
+        assert(0);
+    }
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+// Ring in the SECOND fragment -- catches a DFS that only roots at atom 0
+void test_ring_second_fragment() {
+    printf("Test: O.c1ccccc1 ring_count == 1 (ring in second fragment)... ");
+    SmilesGraph* g = smiles_parse_ex("O.c1ccccc1", SMILES_PARSE_DETECT_RINGS);
+    assert(g != NULL);
+    if (g->ring_count != 1) {
+        printf("FAIL: expected ring_count 1, got %d\n", g->ring_count);
+        assert(0);
+    }
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+// A ring in EACH of two fragments
+void test_ring_both_fragments_aromatic() {
+    printf("Test: c1ccccc1.c1ccccc1 ring_count == 2 (ring in each fragment)... ");
+    SmilesGraph* g = smiles_parse_ex("c1ccccc1.c1ccccc1", SMILES_PARSE_DETECT_RINGS);
+    assert(g != NULL);
+    if (g->ring_count != 2) {
+        printf("FAIL: expected ring_count 2, got %d\n", g->ring_count);
+        assert(0);
+    }
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+// Control: single-fragment ring must still be detected correctly (C=1)
+void test_ring_single_fragment_control() {
+    printf("Test: c1ccccc1 ring_count == 1 (single fragment control)... ");
+    SmilesGraph* g = smiles_parse_ex("c1ccccc1", SMILES_PARSE_DETECT_RINGS);
+    assert(g != NULL);
+    if (g->ring_count != 1) {
+        printf("FAIL: expected ring_count 1, got %d\n", g->ring_count);
+        assert(0);
+    }
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
+// Control: two aliphatic rings, one per fragment (non-aromatic)
+void test_ring_both_fragments_aliphatic() {
+    printf("Test: C1CCCCC1.C1CCCCC1 ring_count == 2... ");
+    SmilesGraph* g = smiles_parse_ex("C1CCCCC1.C1CCCCC1", SMILES_PARSE_DETECT_RINGS);
+    assert(g != NULL);
+    if (g->ring_count != 2) {
+        printf("FAIL: expected ring_count 2, got %d\n", g->ring_count);
+        assert(0);
+    }
+    smiles_graph_free(g);
+    printf("OK\n");
+}
+
 int main() {
     printf("=== Multi-fragment SMILES Tests ('.' separator) ===\n\n");
 
@@ -102,6 +175,13 @@ int main() {
     test_benzene_water();
     test_acetic_acid_ethylamine();
     test_single_fragment_control();
+
+    printf("\n--- SSSR on disconnected graphs ---\n");
+    test_ring_first_fragment();
+    test_ring_second_fragment();
+    test_ring_both_fragments_aromatic();
+    test_ring_single_fragment_control();
+    test_ring_both_fragments_aliphatic();
 
     printf("\n=== All multi-fragment tests passed! ===\n");
 

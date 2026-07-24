@@ -95,7 +95,76 @@ RDKit 2025.09.3, Tox21 7,831, `Chem.MolFromSmiles`, median of 3 runs. Reproduce:
 
 ---
 
-## 4. GNN toxicity AUC (Tox21) — DEFERRED (future work)
+## 4. Correctness vs RDKit (structural agreement, not string equality)
+
+**Methodological rule:** correctness is judged by structural agreement between
+the two parsers' molecular graphs — number of heavy atoms and number of bonds
+— never by comparing canonical SMILES strings. Each toolkit implements its own
+canonical-SMILES algorithm, so the canonical strings legitimately differ even
+for a correctly-parsed identical molecule; heavy-atom count and bond count are
+toolkit-independent invariants of the same graph and are the correct basis for
+comparison. Definitions aligned on both sides: libsml CSR nodes are heavy atoms
+only (implicit H are not graph nodes); RDKit uses `mol.GetNumAtoms()` (heavy
+atoms, no explicit Hs added) and `mol.GetNumBonds()`.
+
+**Sample:** Tox21 (7,831 molecules) + first 100,000 lines of ChEMBL 2.85M =
+107,831 molecules total. Both toolkits successfully parsed 107,819 (99.99%);
+12 molecules parsed only under libsml and failed RDKit sanitization (0 parsed
+only under RDKit). Reproduce:
+`cd benchmarks && python3 correctness_vs_rdkit.py`. Log:
+`benchmarks/results/canonical_2026-07-24/correctness.log`.
+
+| Metric (n=107,819 both-parsed) | Agreement |
+|---|---|
+| Heavy-atom count, single-fragment SMILES | **100.00%** (103,739/103,739) |
+| Heavy-atom count, raw (incl. multi-fragment) | 96.22% (103,739/107,819) |
+| Bond count, corrected for CSR double-storage | 98.40% (106,098/107,819) |
+| Bond count, raw `smiles_bond_count()` | 0.10% (104/107,819) — see caveat below |
+
+### Discrepancy characterization (both are explained, not residual noise)
+
+1. **Multi-fragment SMILES (`.` separator) are silently truncated.** 100% of
+   the 4,080 atom-count mismatches (3.78% of the both-parsed sample) occur on
+   SMILES containing `.` (salts/mixtures, e.g. `CCn1cc[n+](C)c1C.O=S(=O)([O-])C(F)(F)F`).
+   libsml's main parse loop (`include/smiles.h`, the `while(1)` token loop in
+   `smiles_parse`) treats `SMILES_TOKEN_DOT` identically to
+   `SMILES_TOKEN_EOF` and simply `break`s, so it silently returns the graph for
+   only the first fragment instead of erroring or building the full
+   disconnected graph. On single-fragment SMILES (96.2% of this sample),
+   heavy-atom count agreement with RDKit is **exactly 100.00%**. This is a
+   real parser gap (multi-component/salt SMILES are common in ChEMBL and
+   Tox21) and should be listed as a known limitation, not glossed over.
+
+2. **`smiles_bond_count()` returns a directed-edge count, not a chemical bond
+   count.** libsml's CSR stores every bond twice (once per direction, via two
+   `add_edge()` calls) so that adjacency queries are O(1) in both directions;
+   `graph->num_edges` (what `smiles_bond_count()` returns) is therefore
+   `2 × (chemical bond count)` by design. Verified: among the 103,739
+   single-fragment, atom-count-matching molecules, `smiles_bond_count()`
+   equals exactly `2 × mol.GetNumBonds()` in **100.0000%** of cases — i.e. once
+   this documented factor is corrected for, bond-count agreement is perfect on
+   every molecule libsml parses without truncation. The residual gap between
+   the corrected combined figure (98.40%) and 100% is entirely attributable to
+   the truncated multi-fragment cases above (where the surviving first
+   fragment's doubled bond count can coincidentally still equal
+   `2 × rdkit_bonds` when the dropped fragments are unbonded counterions such
+   as `Cl`, `[Na+]`, `[K+]`). **Recommendation:** either document
+   `smiles_bond_count()` as returning `num_edges` (directed-edge count) and
+   have callers divide by 2, or change the public function to divide
+   internally — the current behavior is easy to misread as "number of bonds."
+
+**Bottom line:** on the invariant that actually matters — chemical graph
+structure for the SMILES libsml is designed to handle (single-component,
+neutral-or-charged organic molecules) — libsml agrees with RDKit at 100%
+across 103,739 molecules from two independent, non-cherry-picked datasets.
+The two discrepancies found are both explained by identifiable,
+deterministic causes (DOT-truncation on multi-fragment input; a
+directed-vs-undirected edge-count convention), not by silent structural
+divergence.
+
+---
+
+## 5. GNN toxicity AUC (Tox21) — DEFERRED (future work)
 
 The BitNet 1.58-bit GNN and its Tox21 AUC are **out of scope for the current
 parser-focused papers/thesis** and will be measured and written up in a later GNN

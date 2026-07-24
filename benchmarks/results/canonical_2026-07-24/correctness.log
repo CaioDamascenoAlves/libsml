@@ -1,0 +1,90 @@
+RDKit 2025.09.3 | libsml /home/caio/Desktop/libsml/benchmarks/../bindings/python/libsml.so
+
+=== Tox21 (n=7831) ===
+total=7831
+both parsed=7823 (99.90% of total)
+only RDKit parsed (libsml failed)=0
+only libsml parsed (RDKit failed)=8
+neither parsed=0
+atom-count agreement: 7579/7823 (96.8810%)
+bond-count agreement (raw smiles_bond_count): 88/7823 (1.1249%)
+  of 244 atom-count mismatches, 244 (100.00%) are multi-fragment SMILES (contain '.')
+  of 7735 raw bond-count mismatches, 7583 (98.03%) are exactly libsml == 2 x rdkit (CSR stores each bond bidirectionally; smiles_bond_count() returns the directed-edge count, num_edges/2 is the chemical bond count)
+corrected bond-count agreement (rdkit_bonds == smiles_bond_count()/2): 7602/7823 (97.1750%)
+
+-- atom-count discrepancy examples (Tox21 (n=7831)) --
+SMILES                                                       rdkit_atoms libsml_atoms rdkit_bonds libsml_bonds
+CCCCCCCC(=O)[O-].CCCCCCCC(=O)[O-].[Zn+2]                              21           10          18           18
+O=[N+]([O-])[O-].O=[N+]([O-])[O-].[Ca+2]                               9            4           6            6
+F[B-](F)(F)F.[H+]                                                      6            5           4            8
+[I-].[K+]                                                              2            1           0            0
+O.O.O.O.O.O.O=[N+]([O-])[O-].O=[N+]([O-])[O-].[Mg+2]                  15            1           6            0
+CCn1cc[n+](C)c1C.O=S(=O)([O-])C(F)(F)F                                17            9          16           18
+CCCCn1cc[n+](C)c1.F[B-](F)(F)F                                        15           10          14           20
+CCC[n+]1ccn(C)c1C.O=S(=O)([N-]S(=O)(=O)C(F)(F)F)C(F)(F)F              25           10          24           20
+CC[N+]1(C)CCCC1.O=S(=O)([O-])C(F)(F)F                                 16            8          15           16
+C=C[C@H]1CN2CC[C@H]1C[C@H]2[C@H](O)c1ccnc2ccc(OC)cc12.C...            48           24          54           54
+
+-- bond-count discrepancy examples (Tox21 (n=7831)) --
+SMILES                                                       rdkit_atoms libsml_atoms rdkit_bonds libsml_bonds
+CCOc1ccc2nc(S(N)(=O)=O)sc2c1                                          16           16          17           34
+CCN1C(=O)NC(c2ccccc2)C1=O                                             15           15          16           32
+CC[C@]1(O)CC[C@H]2[C@@H]3CCC4=CCCC[C@@H]4[C@H]3CC[C@@]21C             21           21          24           48
+CCCN(CC)C(CC)C(=O)Nc1c(C)cccc1C                                       20           20          20           40
+CC(O)(P(=O)(O)O)P(=O)(O)O                                             11           11          10           20
+CC(C)(C)OOC(C)(C)CCC(C)(C)OOC(C)(C)C                                  20           20          19           38
+O=S(=O)(Cl)c1ccccc1                                                   10           10          10           20
+O=C(O)Cc1cc(I)c(Oc2ccc(O)c(I)c2)c(I)c1                                21           21          22           44
+OC[C@H](O)[C@@H](O)[C@H](O)CO                                         10           10           9           18
+NC(=O)c1ccc[n+]([C@@H]2O[C@H](COP(=O)([O-])OP(=O)(O)OC[...            44           44          48           96
+
+=== ChEMBL first 100000 ===
+total=100000
+both parsed=99996 (100.00% of total)
+only RDKit parsed (libsml failed)=0
+only libsml parsed (RDKit failed)=4
+neither parsed=0
+atom-count agreement: 96160/99996 (96.1638%)
+bond-count agreement (raw smiles_bond_count): 16/99996 (0.0160%)
+  of 3836 atom-count mismatches, 3836 (100.00%) are multi-fragment SMILES (contain '.')
+  of 99980 raw bond-count mismatches, 98493 (98.51%) are exactly libsml == 2 x rdkit (CSR stores each bond bidirectionally; smiles_bond_count() returns the directed-edge count, num_edges/2 is the chemical bond count)
+corrected bond-count agreement (rdkit_bonds == smiles_bond_count()/2): 98496/99996 (98.4999%)
+
+-- atom-count discrepancy examples (ChEMBL first 100000) --
+SMILES                                                       rdkit_atoms libsml_atoms rdkit_bonds libsml_bonds
+CCn1c2ccc3cc2c2cc(ccc21)C(=O)c1ccc(cc1)Cn1cc[n+](c1)Cc1...            68           66          76          152
+CCCC1(C)CC(=O)N(CCCCN2CCN(c3nsc4ccccc34)CC2)C(=O)C1.Cl                32           31          34           68
+Cl.O=C(Nc1ccc2c(c1)c1ccccc1n2CCCCN1CCN(C/C=C/c2ccccc2)C...            42            1          46            0
+CNC(=O)c1cc(C(O)CNC(C)CCc2ccc3c(c2)OCO3)ccc1O.Cl                      29           28          30           60
+COc1ccccc1N1CCN(CCCNC(=O)c2ccccc2I)CC1.O=C(O)C(=O)O                   33           27          34           58
+C[C@H](NC(=O)[C@H]1Cc2c(sc3ccccc23)CN1)c1ccccc1.Cl                    25           24          27           54
+NCCCCN(Cc1ccc(OCCc2ccccc2)cc1)Cc1ccc(OCCc2ccccc2)cc1.O=...            45           38          47           82
+Cc1ccc[n+](CCC#Cc2ccc(C#CCC[n+]3cccc(C)c3)cc2)c1.[Br-]....            30           28          30           60
+CO[C@@H]1[C@@H](O[C@H]2CC[C@H](OC)[C@@H](C)O2)[C@H](C)[...            71           70          76          152
+C[C@H](/C=C/[C@@H](C)[C@H]1C[C@@H](O)[C@@H]2[C@]1(C)CC[...            50           49          53          106
+
+-- bond-count discrepancy examples (ChEMBL first 100000) --
+SMILES                                                       rdkit_atoms libsml_atoms rdkit_bonds libsml_bonds
+Cc1cc(-c2csc(N=C(N)N)n2)cn1C                                          16           16          17           34
+CC[C@H](C)[C@H](NC(=O)[C@H](CC(C)C)NC(=O)[C@@H](NC(=O)[...           202          202         204          408
+CCCC[C@@H]1NC(=O)[C@@H](NC(=O)[C@H](CC(C)C)NC(=O)[C@@H]...           251          251         254          508
+CC(C)C[C@@H]1NC(=O)CNC(=O)[C@H](c2ccc(O)cc2)NC(=O)[C@@H...           185          185         196          392
+Brc1cccc(Nc2ncnc3ccncc23)c1NCCN1CCOCC1                                27           27          30           60
+COc1c(O)cc(O)c(C(=N)Cc2ccc(O)cc2)c1O                                  21           21          22           44
+CCOC(=O)c1cc2cc(C(=O)O)ccc2[nH]1                                      17           17          18           36
+CC(=O)O[C@@H]1[C@@H](OC(C)=O)/C(C)=C\[C@@H]2OC(=O)[C@]3...            41           41          44           88
+C[C@H](NC(=O)OCc1ccccc1)C(=O)N[C@@H](C)C(=O)NN(CC(N)=O)...            45           45          47           94
+CO[C@H]1C[C@H](COC[C@H]2[C@@H](OC)C[C@H](O[C@H]3CC[C@@]...            94           94         103          206
+
+=== COMBINED (Tox21 + ChEMBL 100k) ===
+total=107831
+both parsed=107819 (99.99% of total)
+only RDKit parsed (libsml failed)=0
+only libsml parsed (RDKit failed)=12
+neither parsed=0
+atom-count agreement: 103739/107819 (96.2159%)
+bond-count agreement (raw smiles_bond_count): 104/107819 (0.0965%)
+  of 4080 atom-count mismatches, 4080 (100.00%) are multi-fragment SMILES (contain '.') -- libsml's parse loop treats the DOT token like EOF and silently returns only the first fragment's graph
+  => single-fragment-only atom-count agreement: 103739/103739 (excluding known multi-fragment truncation cases)
+  of 107715 raw bond-count mismatches, 106076 (98.48%) are exactly libsml == 2 x rdkit (CSR bidirectional edge storage; smiles_bond_count() returns num_edges, the directed-edge count)
+corrected bond-count agreement (rdkit_bonds == smiles_bond_count()/2): 106098/107819 (98.4038%)

@@ -102,3 +102,13 @@ vme/tests/*.txt
 !vme/tests/*.c
 vme/tests/perf.data
 vme/tests/perf.data.old
+# GNN compiled binaries (keep .c/.py source, ignore ELF executables)
+gnn/tests/bench_*
+gnn/tests/test_*
+!gnn/tests/*.c
+!gnn/tests/*.h
+gnn/training/extract_features
+# GNN regenerable feature cache (43M)
+gnn/training/features_cache/
+# VME verify executables (verify_* was missing)
+vme/tests/verify_*

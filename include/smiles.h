@@ -937,9 +937,23 @@ SmilesGraph* smiles_parse_internal(const char* smiles_string, SmilesArena* arena
     while (1) {
         SmilesToken token = smiles_tokenizer_next(&tokenizer);
 
-        if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_DOT || token.type == SMILES_TOKEN_ERROR) {
+        if (token.type == SMILES_TOKEN_EOF || token.type == SMILES_TOKEN_ERROR) {
             if (token.type == SMILES_TOKEN_ERROR) error = true;
             break;
+        }
+
+        if (token.type == SMILES_TOKEN_DOT) {
+            /* '.' separates disconnected components (salts, counter-ions,
+             * mixtures). Break the bond chain -- the next atom starts a NEW
+             * fragment with no edge to the previous one -- but keep parsing
+             * so all fragments accumulate into the same graph. Ring-closure
+             * digits are NOT reset here (valid SMILES may open a ring in one
+             * fragment... though not typically close across '.'; existing
+             * ring-bond bookkeeping is left untouched). */
+            state.last_atom = -1;
+            pending_bond = SMILES_BOND_SINGLE;
+            pending_bond_stereo = SMILES_BOND_STEREO_NONE;
+            continue;
         }
 
         SmilesAtomType atom_type = SMILES_ATOM_UNKNOWN;

@@ -353,7 +353,12 @@ GPU present and functional: AMD Radeon Graphics (RADV RENOIR), Vulkan 1.4.
   demonstrated speedup** for these descriptors. A clean GPU-descriptor-only
   isolation would require fence-instrumenting `vme_prop_dispatch`, and the
   evidence above indicates it would remain transfer-bound.
-- **Recommendation (Plan B per the spec):** demote VME from the paper's abstract
-  and architecture to a **future-work** item (promising for heavier per-molecule
-  descriptors or much larger batches, where transfer amortizes). Do **not** cite
-  a GPU descriptor speedup. Final call pending author decision.
+- **Decision (author, 2026-07-24):** VME is **out of scope for this
+  parser-focused paper** — cut from the abstract and architecture entirely, kept
+  only as a one-line future-work note. Rationale: scalar descriptors are the
+  wrong workload for GPU offload (transfer-bound, shown above). The right home
+  for the Vulkan compute engine is the **deferred GNN phase**, where dense
+  ternary (BitNet 1.58-bit) matrix multiply for message passing is
+  compute-bound and stands to benefit from the GPU — unlike LogP/TPSA/MW. The
+  future-work line frames VME as the GNN GPU backend, not a descriptor
+  accelerator. Do **not** cite any GPU speedup in the parser paper.

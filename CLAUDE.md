@@ -56,10 +56,22 @@ make papers
 ## Architecture
 
 ### Header-Only Library Design
-The library follows the stb-style header-only pattern:
-- **Public API**: `include/smiles.h` - All public types and functions
-- **Implementation**: Included via `#define SMILES_IMPLEMENTATION` before including the header
-- **Single file deployment**: Users only need to copy `smiles.h`
+The library follows the stb-style header-only pattern, split into a lean core plus
+three opt-in modules (each is header-only and independently includable):
+- **`smiles.h`** (core) — types, tokenizer, parser, CSR graph, valence validation,
+  ring perception (SSSR), aromaticity, memory arena. Guard: `SMILES_IMPLEMENTATION`.
+- **`smiles_algorithms.h`** (opt-in) — network science on the molecular graph:
+  PageRank, betweenness, clustering, community detection (Louvain), shortest paths,
+  entropy, substructure search, Morgan canonicalization. Guard: `SMILES_ALGORITHMS_IMPLEMENTATION`.
+- **`smiles_properties.h`** (opt-in) — physicochemical descriptors: LogP, TPSA,
+  molecular weight, Lipinski, hybridization. Guard: `SMILES_PROPERTIES_IMPLEMENTATION`.
+- **`smiles_i18n.h`** (opt-in) — internationalization (error strings) + accessibility
+  (`smiles_describe_structure`). Guard: `SMILES_I18N_IMPLEMENTATION`.
+
+**Deployment**: copy `smiles.h` alone to just parse SMILES into CSR graphs. Add a
+module header (with its `#define ..._IMPLEMENTATION`) only when you need it — each
+opt-in header `#include`s `smiles.h` for the core types. Define the IMPLEMENTATION
+macros in exactly one translation unit per program (stb convention).
 
 ### Core Pipeline
 ```

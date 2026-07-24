@@ -244,7 +244,26 @@ Veja `examples/example_i18n_a11y.c` para demonstração completa.
 
 ## Instalação
 
-Como uma biblioteca header-only, basta copiar `include/smiles.h` para o seu projeto.
+Biblioteca header-only (estilo stb), dividida em um core enxuto + três módulos opcionais:
+
+- **`smiles.h`** (core) — parser SMILES → grafo CSR. Para só parsear, **basta copiar este arquivo**.
+- **`smiles_algorithms.h`** (opcional) — algoritmos de rede (PageRank, Louvain, betweenness, clustering, shortest paths, canonicalização Morgan).
+- **`smiles_properties.h`** (opcional) — descritores físico-químicos (LogP, TPSA, MW, Lipinski, hibridização).
+- **`smiles_i18n.h`** (opcional) — internacionalização + acessibilidade.
+
+Cada módulo opcional inclui o `smiles.h` (para os tipos) e é ativado pelo seu próprio guard de implementação:
+
+```c
+// Só parsing:
+#define SMILES_IMPLEMENTATION
+#include "smiles.h"
+
+// Parsing + algoritmos de rede:
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "smiles_algorithms.h"   // já puxa smiles.h
+```
+
+Defina cada macro `..._IMPLEMENTATION` em exatamente uma unidade de tradução por programa (convenção stb).
 
 Para compilar os testes e benchmarks incluídos:
 ```bash

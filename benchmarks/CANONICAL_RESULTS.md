@@ -68,7 +68,7 @@ Prior logs remain in `benchmarks/results/canonical_2026-07-22/parse_matrix.log`.
 
 | Validation level (flags) | 1 thread | 12 threads |
 |---|---|---|
-| Syntax only (`0x00`) | ~~0.814 M~~ **0.832 M** | ~~5.334 M~~ **4.781 M** |
+| Syntax only (`0x00`) | ~~0.814 M~~ **0.832 M** | ~~5.334 M~~ **5.042 M** (see §8) |
 | **+ Valence** (`0x01`, `smiles_parse` default) | ~~0.630 M~~ **0.634 M** | ~~4.097 M~~ **3.770 M** |
 | + Ring perception SSSR (`0x03`) | **0.437 M** | **2.802 M** |
 | Full: + aromaticity (`0x07`) | **0.417 M** | **2.702 M** |

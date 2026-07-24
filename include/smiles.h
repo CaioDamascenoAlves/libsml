@@ -388,6 +388,16 @@ bool smiles_validate_valence(const SmilesGraph* graph);
  */
 SmilesError smiles_get_last_error(const SmilesGraph* graph);
 
+/* Internal cross-module helpers (not part of public API) */
+/**
+ * @brief Get standard (uncharged) valence for an atom type
+ * @param type Atom type
+ * @return Standard valence (number of bonds), or 0 for unknown types
+ * @note Internal helper shared across module headers (e.g. smiles_properties.h);
+ *       not part of the public API.
+ */
+int smiles__get_standard_valence(SmilesAtomType type);
+
 #ifdef __cplusplus
 }
 #endif
@@ -1286,7 +1296,7 @@ void smiles_print_graph(const SmilesGraph* graph) {
  * @see VSEPR Theory: https://en.wikipedia.org/wiki/VSEPR_theory
  * @see Hypervalency: https://en.wikipedia.org/wiki/Hypervalent_molecule
  */
-static int get_standard_valence(SmilesAtomType type) {
+int smiles__get_standard_valence(SmilesAtomType type) {
     switch (type) {
         case SMILES_ATOM_C:
             return 4;  /* Carbon: 4 bonds (CH₄, C₂H₄, C₂H₂) */
@@ -1460,7 +1470,7 @@ static bool validate_atom_valence(const SmilesGraph* graph, int atom_idx) {
     const SmilesAtom* atom = &graph->atoms[atom_idx];
     
     /* Get standard (uncharged) valence for this atom type */
-    int standard_valence = get_standard_valence(atom->type);
+    int standard_valence = smiles__get_standard_valence(atom->type);
     if (standard_valence == 0) {
         /* Unknown atom type - skip validation (permissive approach) */
         return true;

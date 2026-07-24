@@ -26,8 +26,8 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 all: test
 
 # ===== UNIT TESTS =====
-# OBS: Each test builds all core sources. This is inefficient but simple.
-# For a more advanced setup, consider compiling core sources into an object file.
+# OBS: libsml is header-only; each test includes the headers directly and
+# compiles its own translation unit (no separate core sources to link).
 test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo test-boron test-fast-parse
 
 test-fast-parse:

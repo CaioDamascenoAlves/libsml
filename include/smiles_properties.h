@@ -280,7 +280,7 @@ int smiles_atom_total_hydrogens(const SmilesGraph* graph, int atom_index) {
     /* For organic subset atoms, hydrogen_count == 0 means "not specified",
      * so we infer from valence rules. */
 
-    int standard_val = get_standard_valence(atom->type);
+    int standard_val = smiles__get_standard_valence(atom->type);
     if (standard_val == 0) {
         /* Unknown/metal -- no implicit H inference */
         return atom->hydrogen_count;

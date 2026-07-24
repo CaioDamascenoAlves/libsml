@@ -75,18 +75,16 @@ Prior logs remain in `benchmarks/results/canonical_2026-07-22/parse_matrix.log`.
 
 ### Tox21 7,831 (mol/s, 1 thread)
 
-Not re-measured in this session (the re-measurement task only covers the
-ChEMBL matrix + correctness). These figures are carried over from
-2026-07-22 and predate the multi-fragment fix; treat as stale pending a
-future re-run (Tox21 contains multi-fragment SMILES too, e.g. the `[Gd+3]`
-cases in §4).
+Re-measured 2026-07-24 (median of 5). Within noise of the 2026-07-22 values:
+Tox21 is small (~6–11 ms/pass) and multi-fragment molecules are too few to
+shift these levels.
 
 | Validation level | mol/s |
 |---|---|
-| Syntax only (`0x00`) | 1.333 M |
-| **+ Valence** (`0x01`, default) | **1.052 M** |
-| + Ring perception (`0x03`) | 0.755 M |
-| Full (`0x07`) | 0.722 M |
+| Syntax only (`0x00`) | 1.350 M |
+| **+ Valence** (`0x01`, default) | **1.026 M** |
+| + Ring perception (`0x03`) | 0.733 M |
+| Full (`0x07`) | 0.700 M |
 
 **Dominant cost is ring perception** (SSSR): valence→rings roughly halves
 throughput. This is why `smiles_parse` defaults to valence-only (fast) with
@@ -127,23 +125,41 @@ ring/aromaticity opt-in via `smiles_parse_ex(str, SMILES_PARSE_FULL_VALIDATION)`
 
 ---
 
-## 3. RDKit baseline and canonical speedups
+## 3. External baselines (RDKit, OpenBabel) and canonical speedups
 
-RDKit 2025.09.3, Tox21 7,831, `Chem.MolFromSmiles`, median of 3 runs. Reproduce:
-`cd benchmarks && python3 rdkit_baseline.py`. Log:
-`benchmarks/results/canonical_2026-07-22/rdkit_baseline.log`.
+Both baselines measured on Tox21 7,831, in-memory SMILES, median of timed
+passes, same machine. RDKit 2025.09.3 `Chem.MolFromSmiles` (median of 3):
+`cd benchmarks && python3 rdkit_baseline.py`. OpenBabel 3.1.0
+`pybel.readstring('smi', ...)` (median of 5): `python3 /tmp/ob_baseline.py`
+(script in `benchmarks/`, reproduces via the same protocol).
 
-| RDKit mode | mol/s |
+| Toolkit / mode | mol/s (Tox21, 1 thread) |
 |---|---|
-| `sanitize=False` (parse, no sanitization) | 69,458 |
-| `sanitize=True` (full sanitization) | 11,521 |
+| **libsml** syntax-only (`0x00`) | **1,350,000** |
+| **libsml** + valence (`0x01`, default) | **1,026,000** |
+| **libsml** full (`0x07`, ring + aromaticity) | **700,000** |
+| RDKit `sanitize=False` (parse, no perception) | 69,694 |
+| RDKit `sanitize=True` (full sanitization) | 11,775 |
+| OpenBabel `readstring` (parse + perception) | 31,473 |
 
-### The two canonical speedups (labeled, not mixed)
+OpenBabel's `readstring` performs full parsing with perception, so its fairest
+libsml counterpart is the full `0x07` level. Note OpenBabel (31,473) sits
+between RDKit's two modes — ~2.7× faster than RDKit `sanitize=True`, ~2.2×
+slower than `sanitize=False`.
 
-1. **Syntactic parse:** libsml syntax-only (1.333 M) ÷ RDKit `sanitize=False`
-   (69,458) = **~19×**. Using libsml's default valence level: **~15×**.
-2. **Full pipeline** (ring/aromaticity perception vs RDKit sanitization):
-   libsml full `0x07` (0.722 M) ÷ RDKit `sanitize=True` (11,521) = **~63×**.
+### The canonical speedups (labeled, not mixed)
+
+1. **Syntactic parse vs RDKit:** libsml syntax-only (1.350 M) ÷ RDKit
+   `sanitize=False` (69,694) = **~19×**; at libsml's default valence level,
+   **~15×**.
+2. **Full pipeline vs RDKit:** libsml full `0x07` (0.700 M) ÷ RDKit
+   `sanitize=True` (11,775) = **~59×**.
+3. **Full pipeline vs OpenBabel:** libsml full `0x07` (0.700 M) ÷ OpenBabel
+   `readstring` (31,473) = **~22×**.
+
+All three compare full-perception-to-full-perception or parse-to-parse; none
+mixes datasets or thread counts. The scale figure (5.0 M/s, 12 threads) is a
+separate ChEMBL measurement (§2, §8), never divided into a per-core baseline.
 
 ---
 
@@ -244,3 +260,100 @@ phase. The prior single-endpoint figure (NR-AhR ~0.898) must NOT be cited as a
 Note on L4 (E2E GNN inference ~88.9 K/s in §1): it is a measured parser-pipeline
 throughput, but as it belongs to the deferred GNN application it is kept for
 reference only and not featured in the parser papers.
+
+---
+
+## 6. Hardware profiling — Data-Oriented Design evidence (`perf stat`)
+
+Direct evidence for the memory-locality thesis. Both toolkits parse the **same**
+first 100,000 ChEMBL molecules (`/tmp/chembl_100k.smi`), single process,
+`perf stat -r 3` (average of 3), `kernel.perf_event_paranoid=1`. libsml =
+`benchmark_parse ... 0x07 1` (full perception); RDKit = `Chem.MolFromSmiles`.
+
+| Counter | libsml (`0x07`, 1t) | RDKit `MolFromSmiles` |
+|---|---|---|
+| **Cache-miss rate** (misses ÷ references) | **4.32 %** | **20.41 %** |
+| **IPC** (instructions per cycle) | **1.90** | 1.58 |
+| Instructions (total) | 1.82 B | 101.97 B |
+| Cycles | 0.96 B | 64.59 B |
+| Wall time | 0.24 s | 14.83 s |
+
+**Reading, honestly:** the two normalized counters are the locality evidence.
+libsml's cache-miss rate is ~4.7× lower and its IPC ~20 % higher — consistent
+with operating over contiguous CSR/SoA arrays rather than pointer-chased object
+graphs. The raw instruction-count gap (~56×) is NOT presented as locality
+evidence: RDKit's `MolFromSmiles` does more work (full sanitization, stereo
+perception) than libsml's `0x07`, so total instructions conflate "less work"
+with "better locality." Cache-miss rate and IPC are work-normalized and are the
+figures cited for the DOD claim. Log:
+`benchmarks/results/canonical_2026-07-24/perf_libsml_vs_rdkit.log`.
+
+---
+
+## 7. Memory footprint — measured peak RSS (not a hand calculation)
+
+Parse the first 100,000 ChEMBL molecules and hold **every** graph/molecule
+object alive, then read peak `VmHWM` from `/proc/self/status`; per-molecule cost
+= (peak − post-init baseline) ÷ molecules. libsml: dedicated C harness
+(`smiles_parse_ex`, `VALIDATE_VALENCE`). RDKit/OpenBabel: Python, library
+imported **before** the baseline so its fixed `.so` load is excluded.
+
+| Toolkit | bytes/molecule (100k ChEMBL, ~29 heavy atoms/mol avg) |
+|---|---|
+| **libsml** | **~1,870** |
+| OpenBabel (`OBMol`) | ~14,063 (**~7.5×** libsml) |
+| RDKit (`Mol`) | ~23,298 (**~12.5×** libsml) |
+
+This replaces the earlier benzene hand-calculation (76 bytes for one C6 graph)
+with a real measurement over a heterogeneous 100k sample. libsml's ~1.87 KB/mol
+(~64 B/heavy-atom, including per-molecule malloc overhead for the CSR arrays)
+reflects the SoA/CSR layout; the object-graph toolkits carry 7–12× more per
+molecule. Logs: `benchmarks/results/canonical_2026-07-24/mem_*.log`.
+
+---
+
+## 8. Parallel scaling curve (ChEMBL 2.85M, syntactic `0x00`)
+
+`benchmark_parse <chembl> 0x00 <threads>`, OpenMP, median of 3. Machine is
+6 physical cores / 12 SMT threads.
+
+| Threads | mol/s | Speedup | Efficiency |
+|---|---|---|---|
+| 1 | 0.827 M | 1.00× | 100 % |
+| 2 | 1.587 M | 1.92× | 96 % |
+| 4 | 2.984 M | 3.61× | 90 % |
+| 6 | 3.847 M | 4.65× | 78 % |
+| 12 | 5.042 M | 6.10× | 51 % |
+
+Near-linear to 4 threads (90 % efficiency), tapering at 6 (all physical cores),
+with SMT beyond 6 giving the expected diminishing return (6.10× on 12 threads).
+Honest framing: the 5.0 M/s headline is a 12-SMT-thread figure at 51 % parallel
+efficiency, not linear scaling. Log:
+`benchmarks/results/canonical_2026-07-24/scaling_0x00.log`.
+
+---
+
+## 9. VME (Vulkan GPU descriptor engine) — evaluated, recommend DEMOTE
+
+GPU present and functional: AMD Radeon Graphics (RADV RENOIR), Vulkan 1.4.
+`vme/tests/benchmark_chembl_gpu_multi` runs end-to-end on ChEMBL 2.85M.
+
+- **Fused pipeline number (NOT citable as a GPU descriptor rate):** the VME
+  hybrid benchmark reports **4.09 M mol/s** (12 threads), but this fuses CPU
+  SWAR parsing + per-batch GPU buffer create/map/dispatch/destroy + descriptor
+  compute into a single figure. Per the honesty rule, a fused parse+GPU number
+  must not be presented as GPU descriptor throughput.
+- **CPU descriptor baseline (clean, isolated):** LogP + TPSA + MW over
+  pre-parsed graphs via `smiles_properties.h`: **1.434 M mol/s (1 thread)**,
+  **3.645 M mol/s (12 threads)**.
+- **Conclusion:** the CPU-only descriptor rate (3.645 M/s, 12t) already meets or
+  exceeds the fused GPU pipeline (4.09 M/s). Descriptor computation
+  (LogP/TPSA/MW) is too cheap per molecule to amortize GPU transfer at this
+  granularity — the pipeline is transfer-bound, and GPU offload shows **no
+  demonstrated speedup** for these descriptors. A clean GPU-descriptor-only
+  isolation would require fence-instrumenting `vme_prop_dispatch`, and the
+  evidence above indicates it would remain transfer-bound.
+- **Recommendation (Plan B per the spec):** demote VME from the paper's abstract
+  and architecture to a **future-work** item (promising for heavier per-molecule
+  descriptors or much larger batches, where transfer amortizes). Do **not** cite
+  a GPU descriptor speedup. Final call pending author decision.

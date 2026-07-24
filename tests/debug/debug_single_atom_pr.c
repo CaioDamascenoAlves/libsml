@@ -6,7 +6,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "../../include/smiles_algorithms.h"
 
 int main() {
     printf("=== DEBUGGING SINGLE ATOM PAGERANK ===\n\n");

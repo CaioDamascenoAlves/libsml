@@ -6,6 +6,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../include/smiles.h"
+#define SMILES_PROPERTIES_IMPLEMENTATION
+#include "../include/smiles_properties.h"
 #include <stdio.h>
 #include <string.h>
 

@@ -4,6 +4,8 @@
 #include <math.h>
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_PROPERTIES_IMPLEMENTATION
+#include "../../include/smiles_properties.h"
 
 #define COL_GREEN "\033[0;32m"
 #define COL_RED "\033[0;31m"

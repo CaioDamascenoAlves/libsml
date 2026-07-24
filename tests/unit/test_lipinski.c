@@ -3,6 +3,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_PROPERTIES_IMPLEMENTATION
+#include "../../include/smiles_properties.h"
 
 #define ANSI_COLOR_GREEN   "\x1b[32m"
 #define ANSI_COLOR_RED     "\x1b[31m"

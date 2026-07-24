@@ -19,6 +19,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "../../include/smiles_algorithms.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

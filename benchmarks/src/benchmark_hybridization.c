@@ -14,6 +14,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_PROPERTIES_IMPLEMENTATION
+#include "../../include/smiles_properties.h"
 
 #define MAX_LINE_LENGTH 1024
 #define DATASET_PATH "benchmarks/datasets/tox21_smiles.csv"

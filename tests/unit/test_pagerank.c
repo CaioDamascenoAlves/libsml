@@ -30,6 +30,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "../../include/smiles_algorithms.h"
 
 #define COLOR_GREEN   "\033[0;32m"
 #define COLOR_RED     "\033[0;31m"

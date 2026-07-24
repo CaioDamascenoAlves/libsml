@@ -7,6 +7,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../include/smiles.h"
+#define SMILES_I18N_IMPLEMENTATION
+#include "../include/smiles_i18n.h"
 #include <stdio.h>
 #include <locale.h>
 

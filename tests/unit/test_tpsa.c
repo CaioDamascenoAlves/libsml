@@ -4,6 +4,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_PROPERTIES_IMPLEMENTATION
+#include "../../include/smiles_properties.h"
 
 #define TOLERANCE 5.0f  /* ±5 Ų tolerance */
 #define ANSI_COLOR_GREEN   "\x1b[32m"

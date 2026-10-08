@@ -2,8 +2,10 @@
 
 \usepackage{sbc-template}
 \usepackage{graphicx,url}
+\usepackage{booktabs}
 \usepackage[utf8]{inputenc}
 \usepackage[brazil]{babel}
+\usepackage[hidelinks]{hyperref}
 
 \sloppy
 
@@ -75,14 +77,14 @@ A Tabela~\ref{tab:throughput} decompõe o \emph{throughput} por nível de valida
 \caption{Throughput de parsing SMILES $\rightarrow$ grafo CSR por nível de validação (ChEMBL 36, 2.854.815 moléculas, 100\% de sucesso). Figuras de núcleo único são medianas estáveis ($\pm$1--2\%); as de 12 \emph{threads} carregam maior variância e devem ser lidas como direcionais.}
 \label{tab:throughput}
 \begin{tabular}{lrr}
-\hline
+\toprule
 \textbf{Nível de validação} & \textbf{1 thread} & \textbf{12 threads} \\
-\hline
+\midrule
 Sintático (constrói grafo CSR) & 0,83 M/s & \textbf{5,04 M/s} \\
 + Validação de valência (\emph{default}) & 0,63 M/s & 3,77 M/s \\
 + Percepção de anéis (SSSR) & 0,44 M/s & 2,80 M/s \\
 Completo (+ aromaticidade de Hückel) & 0,42 M/s & 2,70 M/s \\
-\hline
+\bottomrule
 \end{tabular}
 \end{table}
 
@@ -90,43 +92,33 @@ A decomposição revela que o custo dominante da validação química é a perce
 
 \subsection{Escalabilidade Paralela}
 
-A Tabela~\ref{tab:scaling} caracteriza a escalabilidade do \emph{parsing} sintático no ChEMBL~36 completo, de 1 a 12 \emph{threads}. Até 4 \emph{threads} a eficiência paralela mantém-se em 90\% ou mais, aproximando-se do regime ideal; a partir de 6 \emph{threads} --- número de núcleos físicos --- a curva inflete, e o ganho adicional de 6 para 12 \emph{threads} provém de \emph{Simultaneous Multithreading} (SMT) sobre os mesmos núcleos. O \emph{speedup} de 6,10$\times$ com 12 \emph{threads} (eficiência de 51\%) é, portanto, coerente com uma carga limitada por largura de banda de memória em um APU de consumo, não com escalabilidade linear --- e é reportado como tal.
+A Figura~\ref{fig:scaling} caracteriza a escalabilidade do \emph{parsing} sintático no ChEMBL~36 completo, de 1 a 12 \emph{threads}. Até 4 \emph{threads} a curva medida acompanha de perto a reta ideal, com eficiência paralela de 90\% ou mais; a partir de 6 \emph{threads} --- número de núcleos físicos --- ela inflete, e o ganho adicional de 6 para 12 \emph{threads} provém de \emph{Simultaneous Multithreading} (SMT) sobre os mesmos núcleos. O \emph{speedup} de 6,10$\times$ com 12 \emph{threads} (eficiência de 51\%, elevando o \emph{throughput} a 5,04 milhões de moléculas por segundo) é, portanto, coerente com uma carga limitada por largura de banda de memória em um APU de consumo, não com escalabilidade linear --- e é reportado como tal.
 
-\begin{table}[h]
+\begin{figure}[h]
 \centering
-\caption{Escalabilidade do parsing sintático (ChEMBL 36, 2.854.815 moléculas). Eficiência paralela = \emph{speedup} / número de \emph{threads}.}
-\label{tab:scaling}
-\begin{tabular}{rrrr}
-\hline
-\textbf{Threads} & \textbf{Throughput} & \textbf{Speedup} & \textbf{Eficiência} \\
-\hline
-1 & 0,83 M/s & 1,00$\times$ & 100\% \\
-2 & 1,59 M/s & 1,92$\times$ & 96\% \\
-4 & 2,98 M/s & 3,61$\times$ & 90\% \\
-6 & 3,85 M/s & 4,65$\times$ & 78\% \\
-12 & 5,04 M/s & 6,10$\times$ & 51\% \\
-\hline
-\end{tabular}
-\end{table}
+\includegraphics[width=0.72\textwidth]{fig_scaling.pdf}
+\caption{Escalabilidade do parsing sintático (ChEMBL 36, 2.854.815 moléculas): \emph{speedup} medido \emph{vs.} o ideal linear, de 1 a 12 \emph{threads}. Os rótulos indicam o \emph{throughput} absoluto em cada configuração. A eficiência paralela permanece $\geq$90\% até 4 \emph{threads} e decai após os 6 núcleos físicos, onde passa a atuar o \emph{Simultaneous Multithreading}.}
+\label{fig:scaling}
+\end{figure}
 
 \subsection{Comparação com RDKit e OpenBabel}
 
 Uma comparação justa exige alinhar níveis equivalentes de trabalho. O RDKit oferece um modo sem sanitização química (\texttt{sanitize=False}), que apenas constrói o objeto molecular, e o modo padrão (\texttt{sanitize=True}), que valida valências e percebe aromaticidade; o OpenBabel, por sua vez, sempre realiza a percepção completa ao ler uma string. Medimos os três \emph{toolkits} sobre o mesmo conjunto Tox21, em núcleo único (Tabela~\ref{tab:rdkit}). No \emph{parsing} sintático, a libsml é cerca de 19 vezes mais rápida que o RDKit não-sanitizado; no \emph{pipeline} com percepção química completa, a vantagem é de aproximadamente 59 vezes sobre o RDKit sanitizado e 22 vezes sobre o OpenBabel. A diferença entre os fatores é coerente com a arquitetura proposta: por operar sobre memória contígua, a libsml paga um custo proporcionalmente menor pelas análises químicas adicionais.
 
-É importante não confundir os dois eixos de medição. Os fatores de aceleração acima derivam da comparação \emph{head-to-head} em núcleo único sobre o Tox21; a figura de escala de 5,04 milhões de moléculas por segundo é uma medição distinta, obtida no ChEMBL~36 com 12 \emph{threads} (Tabela~\ref{tab:scaling}), e nunca é dividida por um número de núcleos para inflar os fatores comparativos.
+É importante não confundir os dois eixos de medição. Os fatores de aceleração acima derivam da comparação \emph{head-to-head} em núcleo único sobre o Tox21; a figura de escala de 5,04 milhões de moléculas por segundo é uma medição distinta, obtida no ChEMBL~36 com 12 \emph{threads} (Figura~\ref{fig:scaling}), e nunca é dividida por um número de núcleos para inflar os fatores comparativos.
 
 \begin{table}[h]
 \centering
 \caption{Comparação com RDKit 2025.09.3 e OpenBabel 3.1.0, casando níveis equivalentes de trabalho (Tox21, 7.831 moléculas, núcleo único; valores em mol/s).}
 \label{tab:rdkit}
 \begin{tabular}{lrrr}
-\hline
+\toprule
 \textbf{Comparação} & \textbf{libsml} & \textbf{Referência} & \textbf{Aceleração} \\
-\hline
+\midrule
 Sintático \emph{vs.} RDKit \texttt{sanitize=False} & 1.350.000 & 69.694 & 19$\times$ \\
 Completo \emph{vs.} RDKit \texttt{sanitize=True} & 700.000 & 11.775 & 59$\times$ \\
 Completo \emph{vs.} OpenBabel \texttt{readstring} & 700.000 & 31.473 & 22$\times$ \\
-\hline
+\bottomrule
 \end{tabular}
 \end{table}
 
@@ -143,12 +135,12 @@ A tese de que o desempenho decorre do \emph{layout} de dados, e não de um truqu
 \caption{Contadores de hardware (\texttt{perf stat}, média de 3), libsml (nível completo) \emph{vs.} RDKit, sobre as mesmas 100.000 moléculas do ChEMBL 36.}
 \label{tab:perf}
 \begin{tabular}{lrr}
-\hline
+\toprule
 \textbf{Métrica} & \textbf{libsml} & \textbf{RDKit} \\
-\hline
+\midrule
 Taxa de \emph{cache-miss} (\emph{misses}/refs) & \textbf{4,32\%} & 20,41\% \\
 Instruções por ciclo (IPC) & \textbf{1,90} & 1,58 \\
-\hline
+\bottomrule
 \end{tabular}
 \end{table}
 
@@ -161,13 +153,13 @@ O \emph{layout} \emph{Structure-of-Arrays} também reduz drasticamente o consumo
 \caption{Footprint de memória medido (pico de \texttt{VmHWM}), 100.000 moléculas do ChEMBL 36 mantidas em memória.}
 \label{tab:memory}
 \begin{tabular}{lrr}
-\hline
+\toprule
 \textbf{Toolkit} & \textbf{Bytes/molécula} & \textbf{Razão} \\
-\hline
+\midrule
 \textbf{libsml} & \textbf{$\sim$1.870} & 1,0$\times$ \\
 OpenBabel & $\sim$14.063 & 7,5$\times$ \\
 RDKit & $\sim$23.298 & 12,5$\times$ \\
-\hline
+\bottomrule
 \end{tabular}
 \end{table}
 

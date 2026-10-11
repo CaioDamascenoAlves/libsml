@@ -23,7 +23,7 @@ BENCH_BUILD = $(BUILD_DIR)/benchmarks
 # Core source files
 
 # Targets
-.PHONY: all test bench docs papers clean help
+.PHONY: all test bench docs papers clean help memcheck coverage
 
 all: test
 
@@ -447,19 +447,24 @@ clean:
 	cd $(PAPERS_DIR)/sbc_article && rm -f *.aux *.log *.bbl *.blg main.pdf
 	cd $(PAPERS_DIR)/thesis && rm -f *.aux *.log *.bbl *.blg main.pdf
 
-# Memory leak check
-memcheck: test
-	@echo "=== Checking Memory Leaks (Main Tests) ==="
-	valgrind --leak-check=full --show-leak-kinds=all $(TEST_BUILD)/test_main
-	@echo ""
-	@echo "=== Checking Memory Leaks (I18n Tests) ==="
-	valgrind --leak-check=full --show-leak-kinds=all $(TEST_BUILD)/test_i18n
-	@echo ""
-	@echo "=== Checking Memory Leaks (Stereo Tests) ==="
-	valgrind --leak-check=full --show-leak-kinds=all $(TEST_BUILD)/test_stereo
-	@echo ""
-	@echo "=== Checking Memory Leaks (Valence Tests) ==="
-	valgrind --leak-check=full --show-leak-kinds=all $(TEST_BUILD)/test_valence
+# Memory leak check: Valgrind cannot run ASan binaries, so every suite from
+# `make test` is rebuilt here WITHOUT sanitizers into build/memcheck/.
+MEMCHECK_TESTS = test_main test_stereo test_i18n test_valence test_isotopes \
+	test_sssr test_pagerank test_betweenness test_entropy test_substructure \
+	test_degree_closeness test_graph_entropy test_clustering test_communities \
+	test_shortest_paths test_hybridization test_cip_stereochemistry test_logp \
+	test_flags test_ez_stereo test_boron test_rare_metals test_fast_parse \
+	test_multifragment test_tpsa test_lipinski
+VALGRIND = valgrind -q --leak-check=full --errors-for-leak-kinds=definite,indirect --error-exitcode=1
+
+memcheck:
+	@mkdir -p $(BUILD_DIR)/memcheck
+	@set -e; for t in $(MEMCHECK_TESTS); do \
+		echo "=== valgrind $$t ==="; \
+		$(CC) $(CFLAGS) -O1 -g -o $(BUILD_DIR)/memcheck/$$t $(TEST_DIR)/$$t.c -lm; \
+		$(VALGRIND) $(BUILD_DIR)/memcheck/$$t > $(BUILD_DIR)/memcheck/$$t.out; \
+	done
+	@echo "=== memcheck: all suites clean ==="
 
 # Code coverage
 coverage:

@@ -1,26 +1,40 @@
-name: Compile LaTeX
+name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [master]
   pull_request:
-    branches: [ main ]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  latex:
-    runs-on: ubuntu-latest
-
+  test:
+    name: test (${{ matrix.cc }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
     steps:
-    - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+      - name: Toolchain version
+        run: ${{ matrix.cc }} --version
+      - name: Unit tests (ASan + strict UBSan, -Werror)
+        run: make test CC=${{ matrix.cc }} EXTRA_CFLAGS=-Werror
 
-    - name: Compile LaTeX
-      uses: xu-cheng/latex-action@v2
-      with:
-        root_file: papers/thesis/main.tex
-        working_directory: papers/thesis
-
-    - name: Upload PDF
-      uses: actions/upload-artifact@v3
-      with:
-        name: thesis-pdf
-        path: papers/thesis/main.pdf
+  memcheck:
+    name: memcheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+      - name: Valgrind on every suite
+        run: make memcheck

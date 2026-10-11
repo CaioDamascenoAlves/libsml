@@ -2,8 +2,10 @@
 # Facilita compilação de testes, benchmarks, documentação e papers
 
 CC = gcc
-CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -Iinclude -D_POSIX_C_SOURCE=200809L
-TESTFLAGS = -g -fsanitize=address -fsanitize=undefined
+EXTRA_CFLAGS ?=
+CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -Iinclude -D_POSIX_C_SOURCE=200809L $(EXTRA_CFLAGS)
+# -fno-sanitize-recover=all: any UBSan report aborts the test (non-zero exit)
+TESTFLAGS = -g -fsanitize=address -fsanitize=undefined -fno-sanitize-recover=all
 BENCHFLAGS = -O3 -march=native -DNDEBUG -flto
 
 # Directories
@@ -442,8 +444,8 @@ clean:
 	rm -f *.o *.gcov *.gcda *.gcno
 	rm -rf $(DOCS_DIR)/doxygen
 	rm -rf $(DOCS_DIR)/.vitepress/dist
-	cd $(PAPERS_DIR)/sbc_article && rm -f *.aux *.log *.bbl *.blg *.pdf
-	cd $(PAPERS_DIR)/thesis && rm -f *.aux *.log *.bbl *.blg *.pdf
+	cd $(PAPERS_DIR)/sbc_article && rm -f *.aux *.log *.bbl *.blg main.pdf
+	cd $(PAPERS_DIR)/thesis && rm -f *.aux *.log *.bbl *.blg main.pdf
 
 # Memory leak check
 memcheck: test

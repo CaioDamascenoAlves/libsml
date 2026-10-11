@@ -1,0 +1,40 @@
+name: Papers
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "papers/**"
+      - "benchmarks/results/**"
+      - ".github/workflows/papers.yml"
+  pull_request:
+    branches: [master]
+    paths:
+      - "papers/**"
+      - "benchmarks/results/**"
+      - ".github/workflows/papers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  latex:
+    name: latex (${{ matrix.paper }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        paper: [sbc_article, thesis]
+    steps:
+      # Full checkout: the thesis inputs ../../benchmarks/results/plots/stats_table.tex
+      # and the SBC article uses ../bib/references.bib.
+      - uses: actions/checkout@v4
+      - uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: papers/${{ matrix.paper }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.paper }}-pdf
+          path: papers/${{ matrix.paper }}/main.pdf

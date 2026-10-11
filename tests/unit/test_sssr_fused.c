@@ -102,7 +102,7 @@ bool all_rings_distinct(SmilesGraph* g) {
 // TEST CASES: Fused Ring Systems
 // ============================================================================
 
-void test_naphthalene_two_distinct_rings() {
+void test_naphthalene_two_distinct_rings(void) {
     // Naphthalene: c1ccc2ccccc2c1
     // Structure: Two fused benzene rings sharing atoms 3 and 8
     //
@@ -166,7 +166,7 @@ void test_naphthalene_two_distinct_rings() {
     smiles_graph_free(g);
 }
 
-void test_anthracene_three_distinct_rings() {
+void test_anthracene_three_distinct_rings(void) {
     // Anthracene: c1ccc2cc3ccccc3cc2c1
     // Structure: Three fused benzene rings (linear)
     // Expected: 3 rings, all size 6, all 14 atoms covered
@@ -220,7 +220,7 @@ void test_anthracene_three_distinct_rings() {
     smiles_graph_free(g);
 }
 
-void test_biphenyl_two_separate_rings() {
+void test_biphenyl_two_separate_rings(void) {
     // Biphenyl: c1ccccc1c2ccccc2
     // Structure: Two benzene rings connected by single bond (NOT fused)
     // Expected: 2 rings, both size 6, NO shared atoms
@@ -260,7 +260,7 @@ void test_biphenyl_two_separate_rings() {
     smiles_graph_free(g);
 }
 
-void test_simple_rings_still_work() {
+void test_simple_rings_still_work(void) {
     // Regression test: Ensure simple rings still work after refactoring
     
     // Benzene
@@ -289,7 +289,7 @@ void test_simple_rings_still_work() {
 // MAIN TEST RUNNER
 // ============================================================================
 
-int main() {
+int main(void) {
     printf("\n");
     printf("╔════════════════════════════════════════════════════════════╗\n");
     printf("║  SSSR Algorithm Tests - Fused Ring Systems                ║\n");

@@ -37,7 +37,7 @@ int test(const char* smiles, const char* name, float expected_tpsa) {
     return passed;
 }
 
-int main() {
+int main(void) {
     printf("\n" ANSI_COLOR_YELLOW "=== TPSA Calculation Tests ===" ANSI_COLOR_RESET "\n\n");
     
     int total = 0, passed = 0;

@@ -35,7 +35,7 @@ void test_ez(const char* label, const char* s, SmilesBondStereo expected) {
     smiles_graph_free(g);
 }
 
-int main() {
+int main(void) {
     printf("=== Running E/Z Stereochemistry Tests ===\n\n");
 
     test_ez("trans", "F/C=C/F", SMILES_BOND_STEREO_TRANS);

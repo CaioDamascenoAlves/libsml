@@ -8,7 +8,7 @@
 #include <assert.h>
 #include <string.h>
 
-void test_simple_isotope() {
+void test_simple_isotope(void) {
     printf("Test: Simple isotope [13C]... ");
     SmilesGraph* g = smiles_parse("[13C]");
     assert(g != NULL);
@@ -19,7 +19,7 @@ void test_simple_isotope() {
     printf("OK\n");
 }
 
-void test_deuterium() {
+void test_deuterium(void) {
     printf("Test: Deuterium [2H]... ");
     SmilesGraph* g = smiles_parse("[2H]");
     assert(g != NULL);
@@ -31,7 +31,7 @@ void test_deuterium() {
     printf("OK\n");
 }
 
-void test_isotope_in_molecule() {
+void test_isotope_in_molecule(void) {
     printf("Test: Isotope in molecule C[14C]C... ");
     SmilesGraph* g = smiles_parse("C[14C]C");
     assert(g != NULL);
@@ -43,7 +43,7 @@ void test_isotope_in_molecule() {
     printf("OK\n");
 }
 
-void test_isotope_with_charge() {
+void test_isotope_with_charge(void) {
     printf("Test: Isotope with charge [15N+]... ");
     SmilesGraph* g = smiles_parse("[15N+]");
     assert(g != NULL);
@@ -55,7 +55,7 @@ void test_isotope_with_charge() {
     printf("OK\n");
 }
 
-void test_isotope_with_hydrogens() {
+void test_isotope_with_hydrogens(void) {
     printf("Test: Isotope with explicit hydrogens [13CH4]... ");
     SmilesGraph* g = smiles_parse("[13CH4]");
     assert(g != NULL);
@@ -67,7 +67,7 @@ void test_isotope_with_hydrogens() {
     printf("OK\n");
 }
 
-void test_isotope_with_stereochemistry() {
+void test_isotope_with_stereochemistry(void) {
     printf("Test: Isotope with stereochemistry [13C@@H](F)Cl... ");
     SmilesGraph* g = smiles_parse("[13C@@H](F)Cl");
     assert(g != NULL);
@@ -80,7 +80,7 @@ void test_isotope_with_stereochemistry() {
     printf("OK\n");
 }
 
-int main() {
+int main(void) {
     printf("=== Running Isotope Parsing Tests ===\n\n");
 
     test_simple_isotope();

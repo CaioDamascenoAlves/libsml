@@ -116,7 +116,7 @@ static void print_result(const char* test_name, int passed) {
 
 /* ===== GRAPH ENTROPY TESTS ===== */
 
-void test_graph_entropy_methane() {
+void test_graph_entropy_methane(void) {
     // Methane (CH4): simplest molecule, minimal entropy
     // Single carbon, symmetric, no branching
     SmilesGraph* graph = smiles_parse("C");
@@ -136,7 +136,7 @@ void test_graph_entropy_methane() {
     smiles_graph_free(graph);
 }
 
-void test_graph_entropy_ethane() {
+void test_graph_entropy_ethane(void) {
     // Ethane (C-C): simple chain, low entropy
     SmilesGraph* graph = smiles_parse("CC");
     
@@ -155,7 +155,7 @@ void test_graph_entropy_ethane() {
     smiles_graph_free(graph);
 }
 
-void test_graph_entropy_isobutane() {
+void test_graph_entropy_isobutane(void) {
     // Isobutane: branched, higher entropy than linear
     SmilesGraph* graph = smiles_parse("CC(C)C");
     
@@ -174,7 +174,7 @@ void test_graph_entropy_isobutane() {
     smiles_graph_free(graph);
 }
 
-void test_graph_entropy_benzene() {
+void test_graph_entropy_benzene(void) {
     // Benzene: cyclic, symmetric, moderate entropy
     SmilesGraph* graph = smiles_parse("c1ccccc1");
     
@@ -193,7 +193,7 @@ void test_graph_entropy_benzene() {
     smiles_graph_free(graph);
 }
 
-void test_graph_entropy_aspirin() {
+void test_graph_entropy_aspirin(void) {
     // Aspirin: complex structure with ring + functional groups
     // Should have high topological entropy
     SmilesGraph* graph = smiles_parse("CC(=O)Oc1ccccc1C(=O)O");
@@ -215,7 +215,7 @@ void test_graph_entropy_aspirin() {
 
 /* ===== CHIRALITY DETECTION TESTS ===== */
 
-void test_chirality_achiral() {
+void test_chirality_achiral(void) {
     // Ethanol: achiral (no stereocenters)
     SmilesGraph* graph = smiles_parse("CCO");
     
@@ -233,7 +233,7 @@ void test_chirality_achiral() {
     smiles_graph_free(graph);
 }
 
-void test_chirality_lactic_acid() {
+void test_chirality_lactic_acid(void) {
     // Lactic acid: one chiral center (C with OH, CH3, H, COOH)
     // SMILES: CC(O)C(=O)O
     // Note: Simplified detection may count 1-2 centers depending on implementation
@@ -254,7 +254,7 @@ void test_chirality_lactic_acid() {
     smiles_graph_free(graph);
 }
 
-void test_chirality_with_explicit_stereo() {
+void test_chirality_with_explicit_stereo(void) {
     // Explicit (R)-lactic acid: C[C@H](O)C(=O)O
     SmilesGraph* graph = smiles_parse("C[C@H](O)C(=O)O");
     
@@ -274,7 +274,7 @@ void test_chirality_with_explicit_stereo() {
     smiles_graph_free(graph);
 }
 
-void test_chirality_multiple_centers() {
+void test_chirality_multiple_centers(void) {
     // Glucose-like molecule with multiple chiral centers
     // For simplicity, we test a molecule with 2 chiral carbons
     // CC(O)C(O)C
@@ -297,7 +297,7 @@ void test_chirality_multiple_centers() {
 
 /* ===== COMBINED ENTROPY TESTS ===== */
 
-void test_combined_entropy_achiral() {
+void test_combined_entropy_achiral(void) {
     // Benzene: high topology entropy, zero chirality entropy
     SmilesGraph* graph = smiles_parse("c1ccccc1");
     
@@ -319,7 +319,7 @@ void test_combined_entropy_achiral() {
     smiles_graph_free(graph);
 }
 
-void test_combined_entropy_simple_chiral() {
+void test_combined_entropy_simple_chiral(void) {
     // Lactic acid: simple topology, one chiral center
     SmilesGraph* graph = smiles_parse("CC(O)C(=O)O");
     
@@ -341,7 +341,7 @@ void test_combined_entropy_simple_chiral() {
     smiles_graph_free(graph);
 }
 
-void test_combined_entropy_complex_chiral() {
+void test_combined_entropy_complex_chiral(void) {
     // Complex drug molecule with chirality
     // Ibuprofen-like: CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O
     SmilesGraph* graph = smiles_parse("CC(C)Cc1ccc(cc1)C(C)C(=O)O");

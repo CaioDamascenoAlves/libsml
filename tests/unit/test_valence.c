@@ -64,7 +64,7 @@ static int tests_failed = 0;
     } while(0)
 
 /* Test 1: Valid simple molecules */
-void test_valid_simple_molecules() {
+void test_valid_simple_molecules(void) {
     TEST("valid simple molecules");
     
     ASSERT_VALID("C", "Methane (implicit H)");
@@ -78,7 +78,7 @@ void test_valid_simple_molecules() {
 }
 
 /* Test 2: Valid complex molecules */
-void test_valid_complex_molecules() {
+void test_valid_complex_molecules(void) {
     TEST("valid complex molecules");
     
     ASSERT_VALID("CC(C)C", "Isobutane");
@@ -89,7 +89,7 @@ void test_valid_complex_molecules() {
 }
 
 /* Test 3: Invalid - Carbon exceeds valence 4 */
-void test_invalid_carbon_hypervalent() {
+void test_invalid_carbon_hypervalent(void) {
     /* Note: Parser syntax rejects most hypervalent constructs */
     /* This test group is effectively a placeholder */
     printf("Testing invalid carbon hypervalent...\n");
@@ -97,19 +97,19 @@ void test_invalid_carbon_hypervalent() {
 }
 
 /* Test 4: Invalid - Nitrogen exceeds valence */
-void test_invalid_nitrogen_hypervalent() {
+void test_invalid_nitrogen_hypervalent(void) {
     printf("Testing invalid nitrogen hypervalent...\n");
     printf("  [SKIP] Parser rejects hypervalent syntax before valence check\n");
 }
 
 /* Test 5: Invalid - Oxygen exceeds valence */
-void test_invalid_oxygen_hypervalent() {
+void test_invalid_oxygen_hypervalent(void) {
     printf("Testing invalid oxygen hypervalent...\n");
     printf("  [SKIP] Parser rejects hypervalent syntax before valence check\n");
 }
 
 /* Test 6: Valid charged species */
-void test_valid_charged_species() {
+void test_valid_charged_species(void) {
     TEST("valid charged species");
     
     ASSERT_VALID("[NH4+]", "Ammonium (N with 4 bonds, positive charge)");
@@ -118,7 +118,7 @@ void test_valid_charged_species() {
 }
 
 /* Test 7: Edge cases - explicit hydrogens */
-void test_explicit_hydrogens() {
+void test_explicit_hydrogens(void) {
     TEST("explicit hydrogens");
     
     ASSERT_VALID("[CH4]", "Methane with explicit H count");
@@ -127,14 +127,14 @@ void test_explicit_hydrogens() {
 }
 
 /* Test 8: Valid with stereochemistry */
-void test_valid_with_stereochemistry() {
+void test_valid_with_stereochemistry(void) {
     TEST("valid with stereochemistry");
     
     ASSERT_VALID("N[C@H](C)C(=O)O", "L-Alanine (chiral, valid valence)");
     ASSERT_VALID("C[C@@H](O)[C@H](N)C(=O)O", "L-Threonine (2 chiral centers)");
 }
 
-int main() {
+int main(void) {
     printf("========================================\n");
     printf("  Valence Validation Test Suite\n");
     printf("  Methodology: TDD (Red → Green → Refactor)\n");

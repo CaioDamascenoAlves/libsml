@@ -28,7 +28,7 @@ void test(const char* name, const char* smiles, float exp, float tol) {
     smiles_graph_free(g);
 }
 
-int main() {
+int main(void) {
     printf(COL_BLUE "=== LogP Tests (r²=0.80) ===" COL_RESET "\n\n");
     
     test("Methanol", "CO", -0.74, 0.6);

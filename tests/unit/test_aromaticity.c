@@ -49,7 +49,7 @@ void print_result(const char* test_name, int passed) {
 // TEST CASES: Simple Aromatic Rings
 // ============================================================================
 
-void test_benzene_aromatic() {
+void test_benzene_aromatic(void) {
     // Benzene: c1ccccc1 (6 π electrons = 4n+2 with n=1)
     SmilesGraph* g = smiles_parse("c1ccccc1");
 
@@ -79,7 +79,7 @@ void test_benzene_aromatic() {
     smiles_graph_free(g);
 }
 
-void test_pyridine_aromatic() {
+void test_pyridine_aromatic(void) {
     // Pyridine: n1ccccc1 (6 π electrons: N contributes 1, 5 C contribute 5)
     SmilesGraph* g = smiles_parse("n1ccccc1");
 
@@ -106,7 +106,7 @@ void test_pyridine_aromatic() {
     smiles_graph_free(g);
 }
 
-void test_furan_aromatic() {
+void test_furan_aromatic(void) {
     // Furan: o1cccc1 (6 π electrons: O contributes 2, 4 C contribute 4)
     SmilesGraph* g = smiles_parse("o1cccc1");
 
@@ -133,7 +133,7 @@ void test_furan_aromatic() {
     smiles_graph_free(g);
 }
 
-void test_pyrrole_aromatic() {
+void test_pyrrole_aromatic(void) {
     // Pyrrole: n1cccc1 (6 π electrons: N contributes 2 in 5-ring, 4 C contribute 4)
     // NOTE: In 5-membered rings, N lone pair participates in π system (unlike pyridine)
     // Using n1cccc1 instead of [nH]1cccc1 (bracket notation not fully supported yet)
@@ -166,7 +166,7 @@ void test_pyrrole_aromatic() {
 // TEST CASES: Fused Aromatic Systems
 // ============================================================================
 
-void test_naphthalene_aromatic() {
+void test_naphthalene_aromatic(void) {
     // Naphthalene: c1ccc2c(c1)cccc2 (10 π electrons total, 2 aromatic rings)
     // NOTE: Using explicit fusion notation c1ccc2c(c1)cccc2 instead of c1ccc2ccccc2c1
     // because SSSR algorithm has issues with implicit fused ring notation
@@ -199,7 +199,7 @@ void test_naphthalene_aromatic() {
 // TEST CASES: Non-Aromatic Molecules
 // ============================================================================
 
-void test_ethanol_not_aromatic() {
+void test_ethanol_not_aromatic(void) {
     // Ethanol: CCO (no rings, no aromaticity)
     SmilesGraph* g = smiles_parse("CCO");
 
@@ -226,7 +226,7 @@ void test_ethanol_not_aromatic() {
     smiles_graph_free(g);
 }
 
-void test_cyclobutadiene_antiaromatic() {
+void test_cyclobutadiene_antiaromatic(void) {
     // Cyclobutadiene: c1ccc1 (4 π electrons = 4n with n=1, anti-aromatic)
     // Should NOT be detected as aromatic by Huckel's rule
     SmilesGraph* g = smiles_parse("c1ccc1");
@@ -254,7 +254,7 @@ void test_cyclobutadiene_antiaromatic() {
     smiles_graph_free(g);
 }
 
-void test_cyclohexane_not_aromatic() {
+void test_cyclohexane_not_aromatic(void) {
     // Cyclohexane: C1CCCCC1 (saturated ring, no π system)
     SmilesGraph* g = smiles_parse("C1CCCCC1");
 
@@ -285,7 +285,7 @@ void test_cyclohexane_not_aromatic() {
 // TEST CASES: Edge Cases
 // ============================================================================
 
-void test_thiophene_aromatic() {
+void test_thiophene_aromatic(void) {
     // Thiophene: s1cccc1 (6 π electrons: S contributes 2, 4 C contribute 4)
     SmilesGraph* g = smiles_parse("s1cccc1");
 
@@ -312,7 +312,7 @@ void test_thiophene_aromatic() {
     smiles_graph_free(g);
 }
 
-void test_no_rings_no_crash() {
+void test_no_rings_no_crash(void) {
     // Test that function handles molecules without rings gracefully
     SmilesGraph* g = smiles_parse("CCCCCC");
 
@@ -334,7 +334,7 @@ void test_no_rings_no_crash() {
 // MAIN
 // ============================================================================
 
-int main() {
+int main(void) {
     printf("\n");
     printf("=== Aromaticity Detection Tests ===\n");
     printf("Algorithm: Huckel's 4n+2 rule\n");

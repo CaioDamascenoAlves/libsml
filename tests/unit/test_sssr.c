@@ -44,7 +44,7 @@ void print_result(const char* test_name, int passed) {
 // TEST CASES: No Rings
 // ============================================================================
 
-void test_no_rings_linear() {
+void test_no_rings_linear(void) {
     // Ethanol: CCO (no rings)
     SmilesGraph* g = smiles_parse_ex("CCO", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 0);
@@ -52,7 +52,7 @@ void test_no_rings_linear() {
     if (g) smiles_graph_free(g);
 }
 
-void test_no_rings_branched() {
+void test_no_rings_branched(void) {
     // Isobutane: CC(C)C (branched, no rings)
     SmilesGraph* g = smiles_parse_ex("CC(C)C", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 0);
@@ -64,7 +64,7 @@ void test_no_rings_branched() {
 // TEST CASES: Single Rings
 // ============================================================================
 
-void test_benzene() {
+void test_benzene(void) {
     // Benzene: c1ccccc1 (single 6-membered ring)
     SmilesGraph* g = smiles_parse_ex("c1ccccc1", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 1 && g->ring_sizes[0] == 6);
@@ -72,7 +72,7 @@ void test_benzene() {
     if (g) smiles_graph_free(g);
 }
 
-void test_cyclopentane() {
+void test_cyclopentane(void) {
     // Cyclopentane: C1CCCC1 (single 5-membered ring)
     SmilesGraph* g = smiles_parse_ex("C1CCCC1", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 1 && g->ring_sizes[0] == 5);
@@ -80,7 +80,7 @@ void test_cyclopentane() {
     if (g) smiles_graph_free(g);
 }
 
-void test_cyclohexane() {
+void test_cyclohexane(void) {
     // Cyclohexane: C1CCCCC1 (single 6-membered ring)
     SmilesGraph* g = smiles_parse_ex("C1CCCCC1", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 1 && g->ring_sizes[0] == 6);
@@ -92,7 +92,7 @@ void test_cyclohexane() {
 // TEST CASES: Fused Rings (Edge-sharing)
 // ============================================================================
 
-void test_naphthalene() {
+void test_naphthalene(void) {
     // Naphthalene: c1ccc2ccccc2c1 (2 fused 6-membered rings)
     SmilesGraph* g = smiles_parse_ex("c1ccc2ccccc2c1", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 2);
@@ -100,7 +100,7 @@ void test_naphthalene() {
     if (g) smiles_graph_free(g);
 }
 
-void test_anthracene() {
+void test_anthracene(void) {
     // Anthracene: c1ccc2cc3ccccc3cc2c1 (3 fused rings)
     SmilesGraph* g = smiles_parse_ex("c1ccc2cc3ccccc3cc2c1", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 3);
@@ -112,7 +112,7 @@ void test_anthracene() {
 // TEST CASES: Bridged Rings
 // ============================================================================
 
-void test_bicyclo() {
+void test_bicyclo(void) {
     // Bicyclo[2.2.1]heptane (norbornane): C1CC2CCC1C2
     SmilesGraph* g = smiles_parse_ex("C1CC2CCC1C2", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 2);
@@ -120,7 +120,7 @@ void test_bicyclo() {
     if (g) smiles_graph_free(g);
 }
 
-void test_cubane() {
+void test_cubane(void) {
     // Cubane: C12C3C4C1C5C4C3C25 (5 rings in SSSR)
     // Euler's formula: R = E - V + 1 = 12 - 8 + 1 = 5
     SmilesGraph* g = smiles_parse_ex("C12C3C4C1C5C4C3C25", SMILES_PARSE_DETECT_RINGS);
@@ -133,7 +133,7 @@ void test_cubane() {
 // TEST CASES: Spiro Compounds (Atom-sharing)
 // ============================================================================
 
-void test_spiro() {
+void test_spiro(void) {
     // Spiro[4.4]nonane: C1CCC2(C1)CCCC2
     SmilesGraph* g = smiles_parse_ex("C1CCC2(C1)CCCC2", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 2);
@@ -145,7 +145,7 @@ void test_spiro() {
 // TEST CASES: Edge Cases
 // ============================================================================
 
-void test_single_atom() {
+void test_single_atom(void) {
     // Single atom: C (no rings possible)
     SmilesGraph* g = smiles_parse_ex("C", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 0);
@@ -153,7 +153,7 @@ void test_single_atom() {
     if (g) smiles_graph_free(g);
 }
 
-void test_cyclopropane() {
+void test_cyclopropane(void) {
     // Cyclopropane: C1CC1 (smallest possible ring - 3 atoms)
     SmilesGraph* g = smiles_parse_ex("C1CC1", SMILES_PARSE_DETECT_RINGS);
     int passed = (g && g->ring_count == 1 && g->ring_sizes[0] == 3);
@@ -165,7 +165,7 @@ void test_cyclopropane() {
 // TEST CASES: Euler Validation
 // ============================================================================
 
-void test_euler_benzene() {
+void test_euler_benzene(void) {
     // Benzene: V=6, E=6, expected R = E - V + 1 = 1
     // Note: CSR stores edges bidirectionally, so divide by 2
     SmilesGraph* g = smiles_parse_ex("c1ccccc1", SMILES_PARSE_DETECT_RINGS);
@@ -175,7 +175,7 @@ void test_euler_benzene() {
     if (g) smiles_graph_free(g);
 }
 
-void test_euler_naphthalene() {
+void test_euler_naphthalene(void) {
     // Naphthalene: V=10, E=11, expected R = 11 - 10 + 1 = 2
     // Note: CSR stores edges bidirectionally, so divide by 2
     SmilesGraph* g = smiles_parse_ex("c1ccc2ccccc2c1", SMILES_PARSE_DETECT_RINGS);
@@ -189,7 +189,7 @@ void test_euler_naphthalene() {
 // MAIN
 // ============================================================================
 
-int main() {
+int main(void) {
     printf("\n");
     printf("========================================\n");
     printf("  SSSR (Ring Perception) Test Suite\n");

@@ -83,7 +83,7 @@ static void print_result(const char* test_name, int passed) {
 
 /* ===== DEGREE CENTRALITY TESTS ===== */
 
-void test_degree_simple_chain() {
+void test_degree_simple_chain(void) {
     // Propane: C-C-C
     // Degrees: [1, 2, 1] (terminal carbons degree 1, center degree 2)
     SmilesGraph* graph = smiles_parse("CCC");
@@ -107,7 +107,7 @@ void test_degree_simple_chain() {
     smiles_graph_free(graph);
 }
 
-void test_degree_branched() {
+void test_degree_branched(void) {
     // Isobutane: C(C)(C)C - quaternary carbon hub
     // Center carbon has degree 4 (connected to 4 other carbons)
     SmilesGraph* graph = smiles_parse("CC(C)C");
@@ -136,7 +136,7 @@ void test_degree_branched() {
     smiles_graph_free(graph);
 }
 
-void test_degree_benzene_uniform() {
+void test_degree_benzene_uniform(void) {
     // Benzene: all carbons have degree 2 (symmetric)
     SmilesGraph* graph = smiles_parse("c1ccccc1");
     
@@ -162,7 +162,7 @@ void test_degree_benzene_uniform() {
     smiles_graph_free(graph);
 }
 
-void test_degree_normalized() {
+void test_degree_normalized(void) {
     // Propane normalized: degree / (n-1) = degree / 2
     // Degrees: [1, 2, 1] → Normalized: [0.5, 1.0, 0.5]
     SmilesGraph* graph = smiles_parse("CCC");
@@ -186,7 +186,7 @@ void test_degree_normalized() {
     smiles_graph_free(graph);
 }
 
-void test_degree_single_atom() {
+void test_degree_single_atom(void) {
     // Single atom: degree = 0
     SmilesGraph* graph = smiles_parse("C");
     
@@ -208,7 +208,7 @@ void test_degree_single_atom() {
 
 /* ===== CLOSENESS CENTRALITY TESTS ===== */
 
-void test_closeness_linear_chain() {
+void test_closeness_linear_chain(void) {
     // Pentane: C-C-C-C-C
     // Center atom (index 2) should have highest closeness
     // Distances from center: [2,1,0,1,2] → sum = 6 → closeness = 4/6 = 0.667
@@ -238,7 +238,7 @@ void test_closeness_linear_chain() {
     smiles_graph_free(graph);
 }
 
-void test_closeness_branched() {
+void test_closeness_branched(void) {
     // Isobutane: branching point has highest closeness
     // Center is equidistant to all branches
     SmilesGraph* graph = smiles_parse("CC(C)C");
@@ -268,7 +268,7 @@ void test_closeness_branched() {
     smiles_graph_free(graph);
 }
 
-void test_closeness_benzene_uniform() {
+void test_closeness_benzene_uniform(void) {
     // Benzene: all atoms equidistant (symmetric) → all have same closeness
     SmilesGraph* graph = smiles_parse("c1ccccc1");
     
@@ -294,7 +294,7 @@ void test_closeness_benzene_uniform() {
     smiles_graph_free(graph);
 }
 
-void test_closeness_single_atom() {
+void test_closeness_single_atom(void) {
     // Single atom: closeness = 0 (undefined, no other atoms)
     SmilesGraph* graph = smiles_parse("C");
     
@@ -315,7 +315,7 @@ void test_closeness_single_atom() {
     smiles_graph_free(graph);
 }
 
-void test_closeness_star_graph() {
+void test_closeness_star_graph(void) {
     // Neopentane: C(C)(C)(C)C - star graph with center hub
     // Center has closeness = 1.0 (distance 1 to all others)
     // Periphery has closeness = 0.57 (distance 2 to most atoms)
@@ -348,7 +348,7 @@ void test_closeness_star_graph() {
 
 /* ===== COMBINED TESTS ===== */
 
-void test_degree_vs_closeness() {
+void test_degree_vs_closeness(void) {
     // In star graph: center has both high degree AND high closeness
     // In linear chain: center has low degree but high closeness
     // This test verifies they measure different things

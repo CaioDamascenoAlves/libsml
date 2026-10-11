@@ -47,7 +47,7 @@ void print_result(const char* test_name, int passed) {
     }
 }
 
-void test_benzene_uniform() {
+void test_benzene_uniform(void) {
     // Benzene: c1ccccc1
     // All atoms symmetric - equal betweenness
     SmilesGraph* g = smiles_parse("c1ccccc1");
@@ -77,7 +77,7 @@ void test_benzene_uniform() {
     smiles_graph_free(g);
 }
 
-void test_linear_chain() {
+void test_linear_chain(void) {
     // Linear chain: CCCCC
     // Center atom should have highest betweenness
     SmilesGraph* g = smiles_parse("CCCCC");
@@ -104,7 +104,7 @@ void test_linear_chain() {
     smiles_graph_free(g);
 }
 
-void test_branched_molecule() {
+void test_branched_molecule(void) {
     // Isobutane: CC(C)C
     // Branch point (atom 1) should have highest betweenness
     SmilesGraph* g = smiles_parse("CC(C)C");
@@ -126,7 +126,7 @@ void test_branched_molecule() {
     smiles_graph_free(g);
 }
 
-void test_aspirin_linker() {
+void test_aspirin_linker(void) {
     // Aspirin: CC(=O)Oc1ccccc1C(=O)O
     // Ester oxygen (linker) should have high betweenness
     SmilesGraph* g = smiles_parse("CC(=O)Oc1ccccc1C(=O)O");
@@ -159,7 +159,7 @@ void test_aspirin_linker() {
     smiles_graph_free(g);
 }
 
-void test_biphenyl_bridge() {
+void test_biphenyl_bridge(void) {
     // Biphenyl: c1ccccc1c2ccccc2
     // Bridge carbons connecting rings have high betweenness
     SmilesGraph* g = smiles_parse("c1ccccc1c2ccccc2");
@@ -192,7 +192,7 @@ void test_biphenyl_bridge() {
     smiles_graph_free(g);
 }
 
-void test_single_atom() {
+void test_single_atom(void) {
     // Single atom: C
     // Betweenness = 0 (no paths)
     SmilesGraph* g = smiles_parse("C");
@@ -213,7 +213,7 @@ void test_single_atom() {
     smiles_graph_free(g);
 }
 
-void test_cyclopropane() {
+void test_cyclopropane(void) {
     // Cyclopropane: C1CC1
     // All atoms equivalent in cycle
     SmilesGraph* g = smiles_parse("C1CC1");
@@ -243,7 +243,7 @@ void test_cyclopropane() {
     smiles_graph_free(g);
 }
 
-void test_identify_linkers() {
+void test_identify_linkers(void) {
     // Aspirin: CC(=O)Oc1ccccc1C(=O)O
     // Should identify ester linker
     SmilesGraph* g = smiles_parse("CC(=O)Oc1ccccc1C(=O)O");
@@ -268,7 +268,7 @@ void test_identify_linkers() {
     smiles_graph_free(g);
 }
 
-void test_star_graph() {
+void test_star_graph(void) {
     // Star graph: CC(C)(C)C
     // Central carbon has highest betweenness
     SmilesGraph* g = smiles_parse("CC(C)(C)C");
@@ -295,7 +295,7 @@ void test_star_graph() {
     smiles_graph_free(g);
 }
 
-void test_naphthalene() {
+void test_naphthalene(void) {
     // Naphthalene: c1ccc2ccccc2c1
     // Bridge atoms between rings have higher BC
     SmilesGraph* g = smiles_parse("c1ccc2ccccc2c1");
@@ -317,7 +317,7 @@ void test_naphthalene() {
     smiles_graph_free(g);
 }
 
-int main() {
+int main(void) {
     printf("\n");
     printf("╔════════════════════════════════════════════════════════════╗\n");
     printf("║           BETWEENNESS CENTRALITY TEST SUITE               ║\n");

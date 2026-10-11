@@ -59,7 +59,7 @@ void print_result(const char* test_name, int passed) {
 
 /* ===== ENTROPY COMPUTATION TESTS ===== */
 
-void test_single_atom_type() {
+void test_single_atom_type(void) {
     // Diamond: C (all same atom type)
     // Expected: H = 0 (no diversity)
     SmilesGraph* g = smiles_parse("C");
@@ -79,7 +79,7 @@ void test_single_atom_type() {
     smiles_graph_free(g);
 }
 
-void test_methane_simple() {
+void test_methane_simple(void) {
     // Methane: C (ignoring implicit H for now)
     // Expected: H ≈ 0 (single C atom)
     SmilesGraph* g = smiles_parse("C");
@@ -99,7 +99,7 @@ void test_methane_simple() {
     smiles_graph_free(g);
 }
 
-void test_ethanol_low_entropy() {
+void test_ethanol_low_entropy(void) {
     // Ethanol: CCO
     // 2 C, 1 O → p(C)=2/3, p(O)=1/3
     // H = -(2/3*log2(2/3) + 1/3*log2(1/3)) ≈ 0.918
@@ -120,7 +120,7 @@ void test_ethanol_low_entropy() {
     smiles_graph_free(g);
 }
 
-void test_benzene_moderate() {
+void test_benzene_moderate(void) {
     // Benzene: c1ccccc1
     // 6 C → H = 0 (single type)
     SmilesGraph* g = smiles_parse("c1ccccc1");
@@ -140,7 +140,7 @@ void test_benzene_moderate() {
     smiles_graph_free(g);
 }
 
-void test_toluene_moderate() {
+void test_toluene_moderate(void) {
     // Toluene: Cc1ccccc1
     // 7 C → H = 0 (single type)
     SmilesGraph* g = smiles_parse("Cc1ccccc1");
@@ -160,7 +160,7 @@ void test_toluene_moderate() {
     smiles_graph_free(g);
 }
 
-void test_aspirin_drug_like() {
+void test_aspirin_drug_like(void) {
     // Aspirin: CC(=O)Oc1ccccc1C(=O)O
     // 9 C, 4 O → diversity
     // p(C)=9/13≈0.692, p(O)=4/13≈0.308
@@ -182,7 +182,7 @@ void test_aspirin_drug_like() {
     smiles_graph_free(g);
 }
 
-void test_pyridine_heteroatom() {
+void test_pyridine_heteroatom(void) {
     // Pyridine: c1ccncc1
     // 5 C, 1 N → p(C)=5/6, p(N)=1/6
     // H = -(5/6*log2(5/6) + 1/6*log2(1/6)) ≈ 0.65 bits
@@ -203,7 +203,7 @@ void test_pyridine_heteroatom() {
     smiles_graph_free(g);
 }
 
-void test_equal_distribution() {
+void test_equal_distribution(void) {
     // Hypothetical: CNOS (4 different atoms)
     // p(C)=p(N)=p(O)=p(S)=0.25
     // H = -4*(0.25*log2(0.25)) = 2.0 bits (maximum for 4 types)
@@ -226,7 +226,7 @@ void test_equal_distribution() {
 
 /* ===== COMPLEXITY CLASSIFICATION TESTS ===== */
 
-void test_classify_simple() {
+void test_classify_simple(void) {
     // Methane: simple molecule
     SmilesGraph* g = smiles_parse("C");
 
@@ -244,7 +244,7 @@ void test_classify_simple() {
     smiles_graph_free(g);
 }
 
-void test_classify_drug_like() {
+void test_classify_drug_like(void) {
     // Aspirin: CC(=O)Oc1ccccc1C(=O)O
     // H ≈ 0.89 bits → "simple" classification
     SmilesGraph* g = smiles_parse("CC(=O)Oc1ccccc1C(=O)O");
@@ -265,7 +265,7 @@ void test_classify_drug_like() {
     smiles_graph_free(g);
 }
 
-void test_edge_case_single_atom() {
+void test_edge_case_single_atom(void) {
     // Single atom: simplest case
     SmilesGraph* g = smiles_parse("C");
 
@@ -284,7 +284,7 @@ void test_edge_case_single_atom() {
     smiles_graph_free(g);
 }
 
-int main() {
+int main(void) {
     printf("\n");
     printf("╔════════════════════════════════════════════════════════════╗\n");
     printf("║           MOLECULAR ENTROPY TEST SUITE                    ║\n");

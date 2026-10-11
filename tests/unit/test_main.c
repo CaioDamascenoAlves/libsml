@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <assert.h>
 
-void test_parse_simple_molecule() {
+void test_parse_simple_molecule(void) {
     printf("Test: Parse CCO (Etanol)... ");
 
     SmilesGraph* g = smiles_parse("CCO");
@@ -22,7 +22,7 @@ void test_parse_simple_molecule() {
     printf("OK\n");
 }
 
-void test_parse_empty_string() {
+void test_parse_empty_string(void) {
     printf("Test: Parse empty string... ");
     
     SmilesGraph* g = smiles_parse("");
@@ -31,7 +31,7 @@ void test_parse_empty_string() {
     printf("OK\n");
 }
 
-void test_atom_count() {
+void test_atom_count(void) {
     printf("Test: Atom count... ");
 
     SmilesGraph* g = smiles_parse("CCCCCC");
@@ -43,7 +43,7 @@ void test_atom_count() {
 
 /* ===== PARSER TESTS (CSR Graph Construction) ===== */
 
-void test_parser_single_bond_implicit() {
+void test_parser_single_bond_implicit(void) {
     printf("Test: Parser CC (ethane) with implicit single bond... ");
 
     SmilesGraph* g = smiles_parse("CC");
@@ -71,7 +71,7 @@ void test_parser_single_bond_implicit() {
     printf("OK\n");
 }
 
-void test_parser_double_bond_explicit() {
+void test_parser_double_bond_explicit(void) {
     printf("Test: Parser C=C (ethene) with explicit double bond... ");
 
     SmilesGraph* g = smiles_parse("C=C");
@@ -87,7 +87,7 @@ void test_parser_double_bond_explicit() {
     printf("OK\n");
 }
 
-void test_parser_triple_bond() {
+void test_parser_triple_bond(void) {
     printf("Test: Parser C#C (ethyne) with triple bond... ");
 
     SmilesGraph* g = smiles_parse("C#C");
@@ -102,7 +102,7 @@ void test_parser_triple_bond() {
     printf("OK\n");
 }
 
-void test_parser_linear_chain() {
+void test_parser_linear_chain(void) {
     printf("Test: Parser CCCC (butane) linear chain... ");
 
     SmilesGraph* g = smiles_parse("CCCC");
@@ -121,7 +121,7 @@ void test_parser_linear_chain() {
     printf("OK\n");
 }
 
-void test_parser_branching() {
+void test_parser_branching(void) {
     printf("Test: Parser CC(C)C (isobutane) with branch... ");
 
     SmilesGraph* g = smiles_parse("CC(C)C");
@@ -137,7 +137,7 @@ void test_parser_branching() {
     printf("OK\n");
 }
 
-void test_parser_ring_closure() {
+void test_parser_ring_closure(void) {
     printf("Test: Parser C1CCC1 (cyclobutane) with ring... ");
 
     SmilesGraph* g = smiles_parse("C1CCC1");
@@ -155,7 +155,7 @@ void test_parser_ring_closure() {
     printf("OK\n");
 }
 
-void test_parser_benzene() {
+void test_parser_benzene(void) {
     printf("Test: Parser c1ccccc1 (benzene) aromatic ring... ");
 
     SmilesGraph* g = smiles_parse("c1ccccc1");
@@ -175,7 +175,7 @@ void test_parser_benzene() {
 
 /* ===== PARSER SEMANTIC TESTS ===== */
 
-void test_parser_valence_check() {
+void test_parser_valence_check(void) {
     printf("Test: Parser C(=O)(=O)C (hypervalent carbon) must fail... ");
 
     SmilesGraph* g = smiles_parse("C(=O)(=O)C");
@@ -184,7 +184,7 @@ void test_parser_valence_check() {
     printf("OK\n");
 }
 
-void test_parser_bracketed_atom_nh4() {
+void test_parser_bracketed_atom_nh4(void) {
     printf("Test: Parser [NH4+] (ammonium) ... ");
 
     SmilesGraph* g = smiles_parse("[NH4+]");
@@ -197,7 +197,7 @@ void test_parser_bracketed_atom_nh4() {
     printf("OK\n");
 }
 
-void test_parser_disconnected_components() {
+void test_parser_disconnected_components(void) {
     printf("Test: Parser CCO.N (disconnected)... ");
 
     /* '.' separates disconnected components (salts, counter-ions, mixtures);
@@ -220,7 +220,7 @@ void test_parser_disconnected_components() {
 
 /* ===== TOKENIZER TESTS (TDD) ===== */
 
-void test_tokenizer_single_atom() {
+void test_tokenizer_single_atom(void) {
     printf("Test: Tokenizer single atom... ");
 
     SmilesTokenizer tokenizer;
@@ -237,7 +237,7 @@ void test_tokenizer_single_atom() {
     printf("OK\n");
 }
 
-void test_tokenizer_multi_char_atom() {
+void test_tokenizer_multi_char_atom(void) {
     printf("Test: Tokenizer multi-char atom (Cl, Br)... ");
 
     SmilesTokenizer tokenizer;
@@ -252,7 +252,7 @@ void test_tokenizer_multi_char_atom() {
     printf("OK\n");
 }
 
-void test_tokenizer_bonds() {
+void test_tokenizer_bonds(void) {
     printf("Test: Tokenizer bonds (-, =, #, :)... ");
 
     SmilesTokenizer tokenizer;
@@ -273,7 +273,7 @@ void test_tokenizer_bonds() {
     printf("OK\n");
 }
 
-void test_tokenizer_branches() {
+void test_tokenizer_branches(void) {
     printf("Test: Tokenizer branches ( and )... ");
 
     SmilesTokenizer tokenizer;
@@ -288,7 +288,7 @@ void test_tokenizer_branches() {
     printf("OK\n");
 }
 
-void test_tokenizer_ring_closure() {
+void test_tokenizer_ring_closure(void) {
     printf("Test: Tokenizer ring closure (1-9)... ");
 
     SmilesTokenizer tokenizer;
@@ -301,7 +301,7 @@ void test_tokenizer_ring_closure() {
     printf("OK\n");
 }
 
-void test_tokenizer_ring_closure_double_digit() {
+void test_tokenizer_ring_closure_double_digit(void) {
     printf("Test: Tokenizer ring closure (%%10-%%99)... ");
 
     SmilesTokenizer tokenizer;
@@ -314,7 +314,7 @@ void test_tokenizer_ring_closure_double_digit() {
     printf("OK\n");
 }
 
-void test_tokenizer_ethanol() {
+void test_tokenizer_ethanol(void) {
     printf("Test: Tokenizer CCO (ethanol)... ");
 
     SmilesTokenizer tokenizer;
@@ -338,7 +338,7 @@ void test_tokenizer_ethanol() {
     printf("OK\n");
 }
 
-void test_tokenizer_benzene() {
+void test_tokenizer_benzene(void) {
     printf("Test: Tokenizer c1ccccc1 (benzene)... ");
 
     SmilesTokenizer tokenizer;
@@ -369,7 +369,7 @@ void test_tokenizer_benzene() {
 
 /* ===== CANONICALIZATION TESTS ===== */
 
-void test_canonicalize_simple() {
+void test_canonicalize_simple(void) {
     printf("Test: Canonicalize simple molecule... ");
 
     char* canonical = smiles_canonicalize("CC");
@@ -380,7 +380,7 @@ void test_canonicalize_simple() {
     printf("OK\n");
 }
 
-void test_canonicalize_isomers() {
+void test_canonicalize_isomers(void) {
     printf("Test: Canonicalize produces consistent output... ");
 
     /* Same input should produce same output */
@@ -397,7 +397,7 @@ void test_canonicalize_isomers() {
     printf("OK\n");
 }
 
-void test_canonicalize_branching() {
+void test_canonicalize_branching(void) {
     printf("Test: Canonicalize handles branching... ");
 
     /* Should generate valid output for branched molecules */
@@ -411,7 +411,7 @@ void test_canonicalize_branching() {
     printf("OK\n");
 }
 
-void test_canonicalize_ring() {
+void test_canonicalize_ring(void) {
     printf("Test: Canonicalize handles rings... ");
 
     /* Should generate valid output for rings */
@@ -425,7 +425,7 @@ void test_canonicalize_ring() {
     printf("OK\n");
 }
 
-int main() {
+int main(void) {
     printf("=== Running libsml Tests ===\n\n");
 
     /* Old parser tests */

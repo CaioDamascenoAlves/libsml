@@ -14,7 +14,7 @@
 #include "../../include/smiles.h"
 
 /* Gallium: bracket atom with charge, group 13 (trivalent). */
-void test_gallium() {
+void test_gallium(void) {
     printf("Test: Gallium [Ga+3]... ");
     SmilesGraph* g = smiles_parse("[Ga+3]");
     assert(g != NULL);
@@ -26,7 +26,7 @@ void test_gallium() {
 }
 
 /* Gallium with isotope, as it appears in ChEMBL ([68Ga+3]). */
-void test_gallium_isotope() {
+void test_gallium_isotope(void) {
     printf("Test: Gallium isotope [68Ga+3]... ");
     SmilesGraph* g = smiles_parse("[68Ga+3]");
     assert(g != NULL);
@@ -37,7 +37,7 @@ void test_gallium_isotope() {
 }
 
 /* Gadolinium: lanthanide (trivalent). */
-void test_gadolinium() {
+void test_gadolinium(void) {
     printf("Test: Gadolinium [Gd+3]... ");
     SmilesGraph* g = smiles_parse("[Gd+3]");
     assert(g != NULL);
@@ -49,7 +49,7 @@ void test_gadolinium() {
 }
 
 /* A Gd salt (multi-fragment) must parse both fragments now. */
-void test_gadolinium_salt() {
+void test_gadolinium_salt(void) {
     printf("Test: Gd salt [Gd+3].[OH-]... ");
     SmilesGraph* g = smiles_parse("[Gd+3].[OH-]");
     assert(g != NULL);
@@ -58,7 +58,7 @@ void test_gadolinium_salt() {
     printf("OK\n");
 }
 
-int main() {
+int main(void) {
     printf("=== Rare-Metal Element Tests (Ga, Gd) ===\n\n");
 
     test_gallium();

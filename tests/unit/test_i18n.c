@@ -10,7 +10,7 @@
 #include <string.h>
 #include <assert.h>
 
-void test_error_messages_english() {
+void test_error_messages_english(void) {
     printf("Testing error messages (English)...\n");
     
     const char* msg = smiles_strerror(SMILES_ERR_VALENCE_EXCEEDED, "en");
@@ -25,7 +25,7 @@ void test_error_messages_english() {
     printf("[OK] English error messages OK\n");
 }
 
-void test_error_messages_portuguese() {
+void test_error_messages_portuguese(void) {
     printf("Testing error messages (Portuguese)...\n");
     
     const char* msg = smiles_strerror(SMILES_ERR_VALENCE_EXCEEDED, "pt-BR");
@@ -44,7 +44,7 @@ void test_error_messages_portuguese() {
     printf("[OK] Portuguese error messages OK\n");
 }
 
-void test_error_messages_spanish() {
+void test_error_messages_spanish(void) {
     printf("Testing error messages (Spanish)...\n");
     
     const char* msg = smiles_strerror(SMILES_ERR_VALENCE_EXCEEDED, "es");
@@ -59,7 +59,7 @@ void test_error_messages_spanish() {
     printf("[OK] Spanish error messages OK\n");
 }
 
-void test_error_messages_default() {
+void test_error_messages_default(void) {
     printf("Testing error messages (default = English)...\n");
     
     /* NULL should default to English */
@@ -73,7 +73,7 @@ void test_error_messages_default() {
     printf("[OK] Default language handling OK\n");
 }
 
-void test_describe_ethanol_english() {
+void test_describe_ethanol_english(void) {
     printf("Testing structure description (Ethanol, English)...\n");
     
     SmilesGraph* graph = smiles_parse("CCO");
@@ -94,7 +94,7 @@ void test_describe_ethanol_english() {
     printf("[OK] English structure description OK\n");
 }
 
-void test_describe_ethanol_portuguese() {
+void test_describe_ethanol_portuguese(void) {
     printf("Testing structure description (Ethanol, Portuguese)...\n");
     
     SmilesGraph* graph = smiles_parse("CCO");
@@ -115,7 +115,7 @@ void test_describe_ethanol_portuguese() {
     printf("[OK] Portuguese structure description OK\n");
 }
 
-void test_describe_ethanol_spanish() {
+void test_describe_ethanol_spanish(void) {
     printf("Testing structure description (Ethanol, Spanish)...\n");
     
     SmilesGraph* graph = smiles_parse("CCO");
@@ -136,7 +136,7 @@ void test_describe_ethanol_spanish() {
     printf("[OK] Spanish structure description OK\n");
 }
 
-void test_describe_benzene() {
+void test_describe_benzene(void) {
     printf("Testing structure description (Benzene, multilingual)...\n");
     
     SmilesGraph* graph = smiles_parse("c1ccccc1");
@@ -168,7 +168,7 @@ void test_describe_benzene() {
     printf("[OK] Benzene multilingual description OK\n");
 }
 
-void test_describe_branched() {
+void test_describe_branched(void) {
     printf("Testing structure description (Isobutane, branched)...\n");
     
     SmilesGraph* graph = smiles_parse("CC(C)C");
@@ -187,7 +187,7 @@ void test_describe_branched() {
     printf("[OK] Branched structure description OK\n");
 }
 
-void test_null_handling() {
+void test_null_handling(void) {
     printf("Testing NULL pointer handling...\n");
     
     /* NULL graph should return NULL */
@@ -201,7 +201,7 @@ void test_null_handling() {
     printf("[OK] NULL handling OK\n");
 }
 
-int main() {
+int main(void) {
     printf("========================================\n");
     printf("  libsml i18n & a11y Test Suite\n");
     printf("========================================\n\n");

@@ -77,7 +77,7 @@ int argmax(const float* arr, int size) {
 // TEST CASES: Symmetric Molecules
 // ============================================================================
 
-void test_benzene_uniform_pagerank() {
+void test_benzene_uniform_pagerank(void) {
     // Benzene: c1ccccc1 (6 carbons, symmetric)
     // Expected: All PageRank values ≈ 1/6 = 0.1667
     SmilesGraph* g = smiles_parse("c1ccccc1");
@@ -113,7 +113,7 @@ void test_benzene_uniform_pagerank() {
     smiles_graph_free(g);
 }
 
-void test_cyclopentane_uniform() {
+void test_cyclopentane_uniform(void) {
     // Cyclopentane: C1CCCC1 (5 carbons, symmetric, non-aromatic)
     // Expected: All PageRank values ≈ 1/5 = 0.20
     SmilesGraph* g = smiles_parse("C1CCCC1");
@@ -140,7 +140,7 @@ void test_cyclopentane_uniform() {
 // TEST CASES: Asymmetric Molecules
 // ============================================================================
 
-void test_toluene_substituent_effect() {
+void test_toluene_substituent_effect(void) {
     // Toluene: Cc1ccccc1 (methyl group breaks symmetry)
     // Expected: Methyl carbon has lower PageRank than ring carbons
     SmilesGraph* g = smiles_parse("Cc1ccccc1");
@@ -171,7 +171,7 @@ void test_toluene_substituent_effect() {
     smiles_graph_free(g);
 }
 
-void test_pyridine_heteroatom_effect() {
+void test_pyridine_heteroatom_effect(void) {
     // Pyridine: n1ccccc1 (nitrogen is more electronegative)
     // Expected: Nitrogen may have different PR than carbons
     SmilesGraph* g = smiles_parse("n1ccccc1");
@@ -203,7 +203,7 @@ void test_pyridine_heteroatom_effect() {
 // TEST CASES: Fused Aromatic Systems
 // ============================================================================
 
-void test_naphthalene_fused_rings() {
+void test_naphthalene_fused_rings(void) {
     // Naphthalene: c1ccc2ccccc2c1 (two fused benzene rings)
     // Expected: Fusion atoms (atoms 3 and 8) have higher degree → different PR
     SmilesGraph* g = smiles_parse("c1ccc2ccccc2c1");
@@ -244,7 +244,7 @@ void test_naphthalene_fused_rings() {
 // TEST CASES: Reactive Site Prediction
 // ============================================================================
 
-void test_predict_reactive_site_benzene() {
+void test_predict_reactive_site_benzene(void) {
     // Benzene: All sites equally reactive (symmetric)
     SmilesGraph* g = smiles_parse("c1ccccc1");
 
@@ -269,7 +269,7 @@ void test_predict_reactive_site_benzene() {
     smiles_graph_free(g);
 }
 
-void test_predict_reactive_site_toluene() {
+void test_predict_reactive_site_toluene(void) {
     // Toluene: Ring should be predicted, not methyl
     SmilesGraph* g = smiles_parse("Cc1ccccc1");
 
@@ -302,7 +302,7 @@ void test_predict_reactive_site_toluene() {
 // TEST CASES: Edge Cases
 // ============================================================================
 
-void test_linear_chain() {
+void test_linear_chain(void) {
     // Propane: CCC (no rings, linear chain)
     // Expected: Middle carbon has higher PR (higher degree)
     SmilesGraph* g = smiles_parse("CCC");
@@ -329,7 +329,7 @@ void test_linear_chain() {
     smiles_graph_free(g);
 }
 
-void test_single_atom() {
+void test_single_atom(void) {
     // Methane: C (single atom)
     // Expected: PR = 1.0
     SmilesGraph* g = smiles_parse("C");
@@ -350,7 +350,7 @@ void test_single_atom() {
     smiles_graph_free(g);
 }
 
-void test_convergence_parameters() {
+void test_convergence_parameters(void) {
     // Test with different damping factors and iterations
     SmilesGraph* g = smiles_parse("c1ccccc1");
 
@@ -381,7 +381,7 @@ void test_convergence_parameters() {
 // MAIN TEST RUNNER
 // ============================================================================
 
-int main() {
+int main(void) {
     printf("\n");
     printf("╔════════════════════════════════════════════════════════════╗\n");
     printf("║           MOLECULAR PAGERANK TEST SUITE                   ║\n");

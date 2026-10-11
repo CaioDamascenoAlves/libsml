@@ -41,7 +41,7 @@ void test(const char* smiles, const char* name, bool expected_pass) {
     smiles_graph_free(graph);
 }
 
-int main() {
+int main(void) {
     printf("\n" ANSI_COLOR_YELLOW "=== Lipinski Rule of Five Tests ===" ANSI_COLOR_RESET "\n\n");
     
     printf(ANSI_COLOR_BLUE "--- FDA-Approved Drugs (Should PASS) ---\n" ANSI_COLOR_RESET);

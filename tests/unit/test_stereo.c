@@ -8,7 +8,7 @@
 #include <string.h>
 #include <assert.h>
 
-void test_tetrahedral_clockwise() {
+void test_tetrahedral_clockwise(void) {
     printf("Testing tetrahedral clockwise (@)...\n");
     
     // L-alanine: N[C@H](C)C(=O)O
@@ -26,7 +26,7 @@ void test_tetrahedral_clockwise() {
     printf("[OK] Tetrahedral clockwise (@) OK\n");
 }
 
-void test_tetrahedral_counterclockwise() {
+void test_tetrahedral_counterclockwise(void) {
     printf("Testing tetrahedral counterclockwise (@@)...\n");
     
     // D-alanine: N[C@@H](C)C(=O)O
@@ -44,7 +44,7 @@ void test_tetrahedral_counterclockwise() {
     printf("[OK] Tetrahedral counterclockwise (@@) OK\n");
 }
 
-void test_no_stereochemistry() {
+void test_no_stereochemistry(void) {
     printf("Testing no stereochemistry...\n");
     
     // Glycine: NCC(=O)O (no chiral center)
@@ -63,7 +63,7 @@ void test_no_stereochemistry() {
     printf("[OK] No stereochemistry OK\n");
 }
 
-void test_multiple_chiral_centers() {
+void test_multiple_chiral_centers(void) {
     printf("Testing multiple chiral centers...\n");
     
     // L-threonine: C[C@@H](O)[C@H](N)C(=O)O
@@ -83,13 +83,13 @@ void test_multiple_chiral_centers() {
     printf("[OK] Multiple chiral centers OK\n");
 }
 
-void test_placeholder() {
+void test_placeholder(void) {
     printf("Testing stereochemistry placeholder...\n");
     assert(1 == 1);
     printf("[OK] Stereochemistry placeholder OK\n");
 }
 
-int main() {
+int main(void) {
     printf("========================================\n");
     printf("  libsml Stereochemistry Test Suite\n");
     printf("========================================\n\n");

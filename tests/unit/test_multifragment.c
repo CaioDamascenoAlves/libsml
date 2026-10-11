@@ -16,7 +16,7 @@
 #include "../../include/smiles.h"
 
 // Test case 1: Ethanol + HCl (salt form) -- 4 heavy atoms, 2 undirected bonds
-void test_ethanol_hcl() {
+void test_ethanol_hcl(void) {
     printf("Test: CCO.Cl (ethanol + chloride)... ");
     SmilesGraph* g = smiles_parse_ex("CCO.Cl", SMILES_PARSE_DETECT_RINGS);
     assert(g != NULL);
@@ -34,7 +34,7 @@ void test_ethanol_hcl() {
 }
 
 // Test case 2: Sodium chloride salt -- two isolated ions, no bonds
-void test_sodium_chloride() {
+void test_sodium_chloride(void) {
     printf("Test: [Na+].[Cl-] (sodium chloride)... ");
     SmilesGraph* g = smiles_parse_ex("[Na+].[Cl-]", SMILES_PARSE_DETECT_RINGS);
     assert(g != NULL);
@@ -51,7 +51,7 @@ void test_sodium_chloride() {
 }
 
 // Test case 3: Benzene + water -- 7 heavy atoms total
-void test_benzene_water() {
+void test_benzene_water(void) {
     printf("Test: c1ccccc1.O (benzene + water)... ");
     SmilesGraph* g = smiles_parse_ex("c1ccccc1.O", SMILES_PARSE_DETECT_RINGS);
     assert(g != NULL);
@@ -65,7 +65,7 @@ void test_benzene_water() {
 
 // Test case 4: Acetic acid + ethylamine mixture -- 7 heavy atoms total
 // (acetic acid CC(=O)O = C,C,O,O = 4 atoms; ethylamine CCN = C,C,N = 3 atoms)
-void test_acetic_acid_ethylamine() {
+void test_acetic_acid_ethylamine(void) {
     printf("Test: CC(=O)O.CCN (acetic acid + ethylamine)... ");
     SmilesGraph* g = smiles_parse_ex("CC(=O)O.CCN", SMILES_PARSE_DETECT_RINGS);
     assert(g != NULL);
@@ -78,7 +78,7 @@ void test_acetic_acid_ethylamine() {
 }
 
 // Control: single-fragment SMILES must still parse correctly (no regression)
-void test_single_fragment_control() {
+void test_single_fragment_control(void) {
     printf("Test: CCO (single fragment control)... ");
     SmilesGraph* g = smiles_parse_ex("CCO", SMILES_PARSE_DETECT_RINGS);
     assert(g != NULL);
@@ -103,7 +103,7 @@ void test_single_fragment_control() {
  */
 
 // Ring in the FIRST fragment
-void test_ring_first_fragment() {
+void test_ring_first_fragment(void) {
     printf("Test: c1ccccc1.O ring_count == 1 (ring in first fragment)... ");
     SmilesGraph* g = smiles_parse_ex("c1ccccc1.O", SMILES_PARSE_DETECT_RINGS);
     assert(g != NULL);
@@ -116,7 +116,7 @@ void test_ring_first_fragment() {
 }
 
 // Ring in the SECOND fragment -- catches a DFS that only roots at atom 0
-void test_ring_second_fragment() {
+void test_ring_second_fragment(void) {
     printf("Test: O.c1ccccc1 ring_count == 1 (ring in second fragment)... ");
     SmilesGraph* g = smiles_parse_ex("O.c1ccccc1", SMILES_PARSE_DETECT_RINGS);
     assert(g != NULL);
@@ -129,7 +129,7 @@ void test_ring_second_fragment() {
 }
 
 // A ring in EACH of two fragments
-void test_ring_both_fragments_aromatic() {
+void test_ring_both_fragments_aromatic(void) {
     printf("Test: c1ccccc1.c1ccccc1 ring_count == 2 (ring in each fragment)... ");
     SmilesGraph* g = smiles_parse_ex("c1ccccc1.c1ccccc1", SMILES_PARSE_DETECT_RINGS);
     assert(g != NULL);
@@ -142,7 +142,7 @@ void test_ring_both_fragments_aromatic() {
 }
 
 // Control: single-fragment ring must still be detected correctly (C=1)
-void test_ring_single_fragment_control() {
+void test_ring_single_fragment_control(void) {
     printf("Test: c1ccccc1 ring_count == 1 (single fragment control)... ");
     SmilesGraph* g = smiles_parse_ex("c1ccccc1", SMILES_PARSE_DETECT_RINGS);
     assert(g != NULL);
@@ -155,7 +155,7 @@ void test_ring_single_fragment_control() {
 }
 
 // Control: two aliphatic rings, one per fragment (non-aromatic)
-void test_ring_both_fragments_aliphatic() {
+void test_ring_both_fragments_aliphatic(void) {
     printf("Test: C1CCCCC1.C1CCCCC1 ring_count == 2... ");
     SmilesGraph* g = smiles_parse_ex("C1CCCCC1.C1CCCCC1", SMILES_PARSE_DETECT_RINGS);
     assert(g != NULL);
@@ -167,7 +167,7 @@ void test_ring_both_fragments_aliphatic() {
     printf("OK\n");
 }
 
-int main() {
+int main(void) {
     printf("=== Multi-fragment SMILES Tests ('.' separator) ===\n\n");
 
     test_ethanol_hcl();

@@ -53,7 +53,7 @@ void print_result(const char* test_name, int passed) {
 
 /* ===== BASIC SUBSTRUCTURE TESTS ===== */
 
-void test_self_match() {
+void test_self_match(void) {
     // Benzene should match itself
     SmilesGraph* query = smiles_parse("c1ccccc1");
     SmilesGraph* target = smiles_parse("c1ccccc1");
@@ -73,7 +73,7 @@ void test_self_match() {
     smiles_graph_free(target);
 }
 
-void test_simple_chain() {
+void test_simple_chain(void) {
     // Methyl (C) in ethane (CC)
     SmilesGraph* query = smiles_parse("C");
     SmilesGraph* target = smiles_parse("CC");
@@ -93,7 +93,7 @@ void test_simple_chain() {
     smiles_graph_free(target);
 }
 
-void test_benzene_in_toluene() {
+void test_benzene_in_toluene(void) {
     // Benzene ring in toluene
     SmilesGraph* query = smiles_parse("c1ccccc1");
     SmilesGraph* target = smiles_parse("Cc1ccccc1");
@@ -113,7 +113,7 @@ void test_benzene_in_toluene() {
     smiles_graph_free(target);
 }
 
-void test_benzene_in_naphthalene() {
+void test_benzene_in_naphthalene(void) {
     // Benzene ring in naphthalene (fused rings)
     SmilesGraph* query = smiles_parse("c1ccccc1");
     SmilesGraph* target = smiles_parse("c1ccc2ccccc2c1");
@@ -133,7 +133,7 @@ void test_benzene_in_naphthalene() {
     smiles_graph_free(target);
 }
 
-void test_benzene_not_in_chain() {
+void test_benzene_not_in_chain(void) {
     // Benzene NOT in linear chain
     SmilesGraph* query = smiles_parse("c1ccccc1");
     SmilesGraph* target = smiles_parse("CCCCCC");
@@ -156,7 +156,7 @@ void test_benzene_not_in_chain() {
 
 /* ===== FUNCTIONAL GROUP TESTS ===== */
 
-void test_carboxyl_in_aspirin() {
+void test_carboxyl_in_aspirin(void) {
     // Carboxyl group (C(=O)O) in aspirin
     SmilesGraph* query = smiles_parse("C(=O)O");
     SmilesGraph* target = smiles_parse("CC(=O)Oc1ccccc1C(=O)O");
@@ -176,7 +176,7 @@ void test_carboxyl_in_aspirin() {
     smiles_graph_free(target);
 }
 
-void test_ester_linkage() {
+void test_ester_linkage(void) {
     // Ester (COC) in aspirin
     SmilesGraph* query = smiles_parse("COC");
     SmilesGraph* target = smiles_parse("CC(=O)Oc1ccccc1");
@@ -196,7 +196,7 @@ void test_ester_linkage() {
     smiles_graph_free(target);
 }
 
-void test_pyridine_in_nicotine() {
+void test_pyridine_in_nicotine(void) {
     // Pyridine ring in nicotine (if we had it)
     // For now, test pyridine in itself
     SmilesGraph* query = smiles_parse("c1ccncc1");
@@ -219,7 +219,7 @@ void test_pyridine_in_nicotine() {
 
 /* ===== EDGE CASES ===== */
 
-void test_empty_query() {
+void test_empty_query(void) {
     // Empty query should match anything (vacuous truth)
     SmilesGraph* query = smiles_parse("C");
     SmilesGraph* target = smiles_parse("CC");
@@ -239,7 +239,7 @@ void test_empty_query() {
     smiles_graph_free(target);
 }
 
-void test_query_larger_than_target() {
+void test_query_larger_than_target(void) {
     // Query larger than target should NOT match
     SmilesGraph* query = smiles_parse("CCCC");
     SmilesGraph* target = smiles_parse("CC");
@@ -260,7 +260,7 @@ void test_query_larger_than_target() {
     smiles_graph_free(target);
 }
 
-void test_heteroatom_mismatch() {
+void test_heteroatom_mismatch(void) {
     // Carbon chain should NOT match nitrogen chain
     SmilesGraph* query = smiles_parse("CCC");
     SmilesGraph* target = smiles_parse("NNN");
@@ -283,7 +283,7 @@ void test_heteroatom_mismatch() {
 
 /* ===== MULTIPLE MATCHES TEST ===== */
 
-void test_find_multiple_matches() {
+void test_find_multiple_matches(void) {
     // Find all methyl groups in isobutane CC(C)C
     // Should find 3 methyl groups
     SmilesGraph* query = smiles_parse("C");
@@ -308,7 +308,7 @@ void test_find_multiple_matches() {
     smiles_graph_free(target);
 }
 
-int main() {
+int main(void) {
     printf("\n");
     printf("╔════════════════════════════════════════════════════════════╗\n");
     printf("║           SUBSTRUCTURE SEARCH TEST SUITE                  ║\n");

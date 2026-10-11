@@ -13,7 +13,7 @@
 #include "../../include/smiles.h"
 
 // Test case 1: Simple borane (BH3)
-void test_borane() {
+void test_borane(void) {
     printf("Test: Simple Borane (B)... ");
     SmilesGraph* g = smiles_parse("B");
     assert(g != NULL);
@@ -26,7 +26,7 @@ void test_borane() {
 }
 
 // Test case 2: Trimethylborane
-void test_trimethylborane() {
+void test_trimethylborane(void) {
     printf("Test: Trimethylborane B(C)(C)C... ");
     SmilesGraph* g = smiles_parse("B(C)(C)C");
     assert(g != NULL);
@@ -50,7 +50,7 @@ void test_trimethylborane() {
 }
 
 // Test case 3: Borabenzene (aromatic)
-void test_borabenzene() {
+void test_borabenzene(void) {
     printf("Test: Borabenzene c1bcccc1... ");
     // printf("Test: Borabenzene c1bcccc1... SKIPPED (aromaticity detection WIP)\n");
     // return;
@@ -86,7 +86,7 @@ void test_borabenzene() {
 }
 
 // Test case 4: A simple boronic acid
-void test_boronic_acid() {
+void test_boronic_acid(void) {
     printf("Test: Methylboronic acid OB(O)C... ");
     SmilesGraph* g = smiles_parse("OB(O)C");
     assert(g != NULL);
@@ -103,7 +103,7 @@ void test_boronic_acid() {
 }
 
 // Test case 5: Boron trifluoride to check valence
-void test_boron_valence() {
+void test_boron_valence(void) {
     printf("Test: Boron Trifluoride B(F)(F)F... ");
     SmilesGraph* g = smiles_parse("B(F)(F)F");
     assert(g != NULL);
@@ -122,7 +122,7 @@ void test_boron_valence() {
 }
 
 
-int main() {
+int main(void) {
     printf("=== Boron Support Tests (Sprint 2) ===\n\n");
 
     test_borane();

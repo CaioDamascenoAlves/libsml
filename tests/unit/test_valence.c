@@ -12,6 +12,7 @@
 /* Test counter */
 static int tests_passed = 0;
 static int tests_total = 0;
+static int tests_failed = 0;
 
 #define TEST(name) \
     do { \
@@ -24,13 +25,15 @@ static int tests_total = 0;
         tests_total++; \
         SmilesGraph* g = smiles_parse(smiles); \
         if (!g || g->last_error != SMILES_SUCCESS) { \
-            printf("  [FAIL] %s - Expected valid, got error: %d\n", desc, g ? g->last_error : -1); \
+            printf("  [FAIL] %s - Expected valid, got error: %d\n", desc, g ? (int)g->last_error : -1); \
+            tests_failed++; \
             if (g) smiles_graph_free(g); \
             return; \
         } \
         bool valid = smiles_validate_valence(g); \
         if (!valid) { \
             printf("  [FAIL] %s - Valence validation failed\n", desc); \
+            tests_failed++; \
             smiles_graph_free(g); \
             return; \
         } \
@@ -45,11 +48,13 @@ static int tests_total = 0;
         SmilesGraph* g = smiles_parse(smiles); \
         if (!g) { \
             printf("  [FAIL] %s - Parse failed (should fail at valence check)\n", desc); \
+            tests_failed++; \
             return; \
         } \
         bool valid = smiles_validate_valence(g); \
         if (valid) { \
             printf("  [FAIL] %s - Should be invalid but passed\n", desc); \
+            tests_failed++; \
             smiles_graph_free(g); \
             return; \
         } \
@@ -148,6 +153,6 @@ int main() {
     printf("  Results: %d/%d tests passed\n", tests_passed, tests_total);
     printf("========================================\n");
     
-    /* Consider SKIP as pass since they're expected limitations */
-    return 0;  /* All functional tests passed */
+    /* SKIPs are expected limitations and do not count as failures */
+    return tests_failed == 0 ? 0 : 1;
 }

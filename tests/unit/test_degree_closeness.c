@@ -70,7 +70,10 @@
 #include "../../include/smiles_algorithms.h"
 
 /* Test result formatting */
+static int failures = 0;
+
 static void print_result(const char* test_name, int passed) {
+    if (!passed) failures++;
     if (passed) {
         printf("  [OK] %s\n", test_name);
     } else {
@@ -427,5 +430,5 @@ int main(void) {
     printf("║      All Degree/Closeness tests completed!               ║\n");
     printf("╚════════════════════════════════════════════════════════════╝\n");
     
-    return 0;
+    return failures == 0 ? 0 : 1;
 }

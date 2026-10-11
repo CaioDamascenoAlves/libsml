@@ -46,7 +46,10 @@
 
 #define EPSILON 1e-4f
 
+static int failures = 0;
+
 void print_result(const char* test_name, int passed) {
+    if (!passed) failures++;
     if (passed) {
         printf("  [OK] %s\n", test_name);
     } else {
@@ -311,5 +314,5 @@ int main() {
     printf("╚════════════════════════════════════════════════════════════╝\n");
     printf("\n");
 
-    return 0;
+    return failures == 0 ? 0 : 1;
 }

@@ -40,7 +40,10 @@
 
 #define EPSILON 0.01f  /* Tolerance for float comparison */
 
+static int failures = 0;
+
 void print_result(const char* test_name, int passed) {
+    if (!passed) failures++;
     printf("  %s[%s]%s %s\n",
            passed ? COLOR_GREEN : COLOR_RED,
            passed ? "OK" : "FAIL",
@@ -411,5 +414,5 @@ int main() {
     printf("╚════════════════════════════════════════════════════════════╝\n");
     printf("\n");
 
-    return 0;
+    return failures == 0 ? 0 : 1;
 }

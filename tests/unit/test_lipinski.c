@@ -12,10 +12,13 @@
 #define ANSI_COLOR_BLUE    "\x1b[34m"
 #define ANSI_COLOR_RESET   "\x1b[0m"
 
+static int failures = 0;
+
 void test(const char* smiles, const char* name, bool expected_pass) {
     SmilesGraph* graph = smiles_parse(smiles);
     if (!graph) {
         printf(ANSI_COLOR_RED "✗ %s: Parse failed\n" ANSI_COLOR_RESET, name);
+        failures++;
         return;
     }
     
@@ -29,6 +32,7 @@ void test(const char* smiles, const char* name, bool expected_pass) {
     } else {
         printf(ANSI_COLOR_RED "✗ %s: Expected %s, got %s\n" ANSI_COLOR_RESET,
                name, expected_pass ? "PASS" : "FAIL", result.passes ? "PASS" : "FAIL");
+        failures++;
     }
     
     printf("    MW=%.1f LogP=%.2f HBD=%d HBA=%d | %s\n",
@@ -67,5 +71,5 @@ int main() {
     
     printf("\n" ANSI_COLOR_YELLOW "=== Test Complete ===" ANSI_COLOR_RESET "\n\n");
     
-    return 0;
+    return failures == 0 ? 0 : 1;
 }

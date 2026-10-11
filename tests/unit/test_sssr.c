@@ -30,7 +30,10 @@
 #define COLOR_YELLOW  "\033[0;33m"
 #define COLOR_RESET   "\033[0m"
 
+static int failures = 0;
+
 void print_result(const char* test_name, int passed) {
+    if (!passed) failures++;
     printf("  %s[%s]%s %s\n", 
            passed ? COLOR_GREEN : COLOR_RED,
            passed ? "OK" : "FAIL",
@@ -223,5 +226,5 @@ int main() {
     printf("  All tests completed!\n");
     printf("========================================\n\n");
     
-    return 0;
+    return failures == 0 ? 0 : 1;
 }

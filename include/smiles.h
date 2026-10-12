@@ -1816,6 +1816,162 @@ bool smiles_validate_valence(const SmilesGraph* graph) {
 
 
 
+/* ===== RING PERCEPTION: SSSR, Relevant Cycles, Unique Ring Families =====
+ *
+ * design/specs/2026-10-11-ring-perception-urf-design.md
+ *   1. simple-graph check, acyclic fast path;
+ *   2. ring systems = biconnected components with a cycle (iterative
+ *      Hopcroft-Tarjan, no recursion);
+ *   3. per system: single cycle (nu = 1), or Vismara cycle families with a
+ *      two-pass BFS, GF(2) relevance with B< / B=, and the URF relation of
+ *      Kolodzik et al. (2012), mirroring RingDecomposerLib (Flachsenberg,
+ *      Andresen & Rarey 2017);
+ *   4. SSSR = greedy minimum basis over relevant prototypes in canonical order
+ *      (integer Weisfeiler-Lehman ranks, atom index as last tie-break).
+ * Internal helpers use the smiles__ring_ prefix and external linkage so the
+ * test suites can call them; they are not part of the public API.
+ */
+
+typedef int (*SmilesRingCmp)(int a, int b, const void* ctx);
+
+/* Grow a typed dynamic array to hold `need` elements; ok becomes false on OOM. */
+#define SMILES_RING_RESERVE(ptr, cap, need, ok)                              \
+    do {                                                                     \
+        if ((need) > (cap)) {                                                \
+            int nc_ = (cap) > 0 ? (cap) : 16;                                \
+            while (nc_ < (need)) nc_ *= 2;                                   \
+            void* q_ = SMILES_REALLOC((ptr), (size_t)nc_ * sizeof(*(ptr)));  \
+            if (q_) { (ptr) = q_; (cap) = nc_; } else { (ok) = false; }      \
+        }                                                                    \
+    } while (0)
+
+/**
+ * Stable merge sort of an index array with a context comparator (qsort has no
+ * context and a global would not be thread-safe). tmp must hold n ints.
+ * @complexity O(n log n)
+ */
+void smiles__ring_sort(int* idx, int* tmp, int n, SmilesRingCmp cmp, const void* ctx) {
+    if (n < 2) return;
+    int h = n / 2;
+    smiles__ring_sort(idx, tmp, h, cmp, ctx);
+    smiles__ring_sort(idx + h, tmp, n - h, cmp, ctx);
+    int i = 0, j = h, k = 0;
+    while (i < h && j < n) tmp[k++] = (cmp(idx[j], idx[i], ctx) < 0) ? idx[j++] : idx[i++];
+    while (i < h) tmp[k++] = idx[i++];
+    while (j < n) tmp[k++] = idx[j++];
+    memcpy(idx, tmp, (size_t)n * sizeof(int));
+}
+
+/* Comparator on the values themselves (sorting plain int arrays). */
+int smiles__ring_cmp_int(int a, int b, const void* ctx) {
+    (void)ctx;
+    return (a > b) - (a < b);
+}
+
+typedef struct {
+    const int* rows;
+    int width;
+} SmilesRingRowCtx;
+
+static int smiles__ring_cmp_rows(int a, int b, const void* ctx) {
+    const SmilesRingRowCtx* c = (const SmilesRingRowCtx*)ctx;
+    const int* ra = c->rows + (size_t)a * (size_t)c->width;
+    const int* rb = c->rows + (size_t)b * (size_t)c->width;
+    for (int k = 0; k < c->width; k++) {
+        if (ra[k] != rb[k]) return ra[k] < rb[k] ? -1 : 1;
+    }
+    return 0;
+}
+
+/* Dense ranks from a sorted index order; returns the number of classes. */
+static int smiles__ring_dense_ranks(const int* idx, int n, int* rank,
+                                    SmilesRingCmp cmp, const void* ctx) {
+    int cls = 0;
+    for (int i = 0; i < n; i++) {
+        if (i > 0 && cmp(idx[i - 1], idx[i], ctx) != 0) cls++;
+        rank[idx[i]] = cls;
+    }
+    return n > 0 ? cls + 1 : 0;
+}
+
+/**
+ * Integer Weisfeiler-Lehman colour refinement. rank[v] depends only on the
+ * labelled graph (element, charge, isotope, input aromaticity, degree, explicit
+ * H, bond orders), never on atom order, except among atoms the refinement
+ * cannot separate. Integer-only: identical on every platform.
+ * @return false on allocation failure
+ * @complexity O(k (V + E) log V), k = rounds until the partition is stable (k <= V)
+ */
+bool smiles__ring_wl_ranks(const SmilesGraph* g, int* rank) {
+    int n = g->num_atoms;
+    if (n <= 0) return true;
+    int maxdeg = 0;
+    for (int v = 0; v < n; v++) {
+        int d = g->row_ptr[v + 1] - g->row_ptr[v];
+        if (d > maxdeg) maxdeg = d;
+    }
+    int width = 1 + 2 * maxdeg;
+    if (width < 6) width = 6;
+    int* rows = (int*)SMILES_MALLOC((size_t)n * (size_t)width * sizeof(int));
+    int* idx = (int*)SMILES_MALLOC((size_t)n * sizeof(int));
+    int* tmp = (int*)SMILES_MALLOC((size_t)n * sizeof(int));
+    int* pairs = (int*)SMILES_MALLOC((size_t)(2 * maxdeg + 2) * sizeof(int));
+    if (!rows || !idx || !tmp || !pairs) {
+        SMILES_FREE(rows); SMILES_FREE(idx); SMILES_FREE(tmp); SMILES_FREE(pairs);
+        return false;
+    }
+    SmilesRingRowCtx ctx = { rows, width };
+    for (int v = 0; v < n; v++) {
+        int* r = rows + (size_t)v * (size_t)width;
+        const SmilesAtom* a = &g->atoms[v];
+        for (int k = 0; k < width; k++) r[k] = INT_MIN;
+        r[0] = (int)a->type;
+        r[1] = a->charge;
+        r[2] = (int)a->isotope;
+        r[3] = (int)a->is_aromatic;
+        r[4] = g->row_ptr[v + 1] - g->row_ptr[v];
+        r[5] = a->hydrogen_count;
+        idx[v] = v;
+    }
+    smiles__ring_sort(idx, tmp, n, smiles__ring_cmp_rows, &ctx);
+    int classes = smiles__ring_dense_ranks(idx, n, rank, smiles__ring_cmp_rows, &ctx);
+    for (;;) {
+        for (int v = 0; v < n; v++) {
+            int* r = rows + (size_t)v * (size_t)width;
+            int d = 0;
+            for (int e = g->row_ptr[v]; e < g->row_ptr[v + 1]; e++) {
+                int u = g->col_indices[e];
+                int b = (int)g->bond_types[e], c = rank[u];
+                /* The parser labels some bonds between two aromatic atoms as
+                 * single (a ring digit resets the pending bond), so the same
+                 * ring can carry mixed labels. Normalise them to aromatic. */
+                if (b == (int)SMILES_BOND_SINGLE && g->atoms[v].is_aromatic && g->atoms[u].is_aromatic)
+                    b = (int)SMILES_BOND_AROMATIC;
+                int p = d;
+                while (p > 0 && (pairs[2 * (p - 1)] > b ||
+                                 (pairs[2 * (p - 1)] == b && pairs[2 * (p - 1) + 1] > c))) {
+                    pairs[2 * p] = pairs[2 * (p - 1)];
+                    pairs[2 * p + 1] = pairs[2 * (p - 1) + 1];
+                    p--;
+                }
+                pairs[2 * p] = b;
+                pairs[2 * p + 1] = c;
+                d++;
+            }
+            r[0] = rank[v];
+            for (int k = 0; k < 2 * d; k++) r[1 + k] = pairs[k];
+            for (int k = 1 + 2 * d; k < width; k++) r[k] = INT_MIN;
+            idx[v] = v;
+        }
+        smiles__ring_sort(idx, tmp, n, smiles__ring_cmp_rows, &ctx);
+        int next = smiles__ring_dense_ranks(idx, n, rank, smiles__ring_cmp_rows, &ctx);
+        if (next == classes) break;
+        classes = next;
+    }
+    SMILES_FREE(rows); SMILES_FREE(idx); SMILES_FREE(tmp); SMILES_FREE(pairs);
+    return true;
+}
+
 /* ===== SSSR (Ring Perception) - DFS Helper ===== */
 
 /*

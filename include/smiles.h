@@ -2139,6 +2139,605 @@ bool smiles__ring_decompose(const SmilesGraph* g, const int* twin, SmilesRingSys
     return ok;
 }
 
+/* One ring system with local vertex ids in canonical (rank, global index)
+ * order, local CSR with neighbours ascending, and all-pairs shortest-path
+ * data (filled by smiles__ring_local_apsp). */
+typedef struct {
+    int n, m, words;          /* vertices, edges, 64-bit words per edge bitset */
+    int* gv;                  /* [n] global atom */
+    int* ge;                  /* [m] global canonical slot */
+    int* eu; int* ev;         /* [m] local endpoints */
+    int* row; int* col; int* eid;  /* local CSR: [n+1], [2m], [2m] */
+    int* pos;                 /* [n] Vismara order position (degree, local id) */
+    int* dist; int* pred;     /* [n*n] row r = BFS from root r */
+    unsigned char* reach;     /* [n*n] v in V_r (shortest path through vertices before r) */
+    double* npath;            /* [n*n] shortest paths r -> v inside the restricted DAG */
+    int* queue; unsigned char* color; int* mark; int* stack; int* cand;  /* [n] scratch */
+    int stamp;
+} SmilesRingLocal;
+
+void smiles__ring_local_free(SmilesRingLocal* L) {
+    SMILES_FREE(L->gv); SMILES_FREE(L->ge); SMILES_FREE(L->eu); SMILES_FREE(L->ev);
+    SMILES_FREE(L->row); SMILES_FREE(L->col); SMILES_FREE(L->eid); SMILES_FREE(L->pos);
+    SMILES_FREE(L->dist); SMILES_FREE(L->pred); SMILES_FREE(L->reach); SMILES_FREE(L->npath);
+    SMILES_FREE(L->queue); SMILES_FREE(L->color); SMILES_FREE(L->mark);
+    SMILES_FREE(L->stack); SMILES_FREE(L->cand);
+    memset(L, 0, sizeof(*L));
+}
+
+typedef struct {
+    const int* rank;
+} SmilesRingRankCtx;
+
+static int smiles__ring_cmp_global(int a, int b, const void* ctx) {
+    const int* rank = ((const SmilesRingRankCtx*)ctx)->rank;
+    int ra = rank ? rank[a] : 0, rb = rank ? rank[b] : 0;
+    if (ra != rb) return ra < rb ? -1 : 1;
+    return (a > b) - (a < b);
+}
+
+static int smiles__ring_cmp_pos(int a, int b, const void* ctx) {
+    const int* row = (const int*)ctx;
+    int da = row[a + 1] - row[a], db = row[b + 1] - row[b];
+    if (da != db) return da < db ? -1 : 1;
+    return (a > b) - (a < b);
+}
+
+/**
+ * Local view of one ring system. Local ids follow (WL rank, global index), so
+ * every later tie-break by local id is a canonical tie-break.
+ * @return false on allocation failure (L freed)
+ * @complexity O(m log m)
+ */
+bool smiles__ring_local_build(const SmilesGraph* g, const int* sys_edges, int m,
+                              const int* rank, int* loc, SmilesRingLocal* L) {
+    memset(L, 0, sizeof(*L));
+    L->m = m;
+    L->words = (m + 63) / 64;
+    int nv = 0;   /* declared before the first goto: the fail path reads it */
+    int* verts = (int*)SMILES_MALLOC((size_t)(2 * m + 1) * sizeof(int));
+    int* tmp = (int*)SMILES_MALLOC((size_t)(2 * m + 1) * sizeof(int));
+    L->ge = (int*)SMILES_MALLOC((size_t)m * sizeof(int));
+    L->eu = (int*)SMILES_MALLOC((size_t)m * sizeof(int));
+    L->ev = (int*)SMILES_MALLOC((size_t)m * sizeof(int));
+    if (!verts || !tmp || !L->ge || !L->eu || !L->ev) goto fail;
+    for (int k = 0; k < m; k++) {
+        int e = sys_edges[k];
+        int ends[2] = { smiles__ring_slot_src(g, e), g->col_indices[e] };
+        for (int t = 0; t < 2; t++) {
+            if (loc[ends[t]] == -1) { loc[ends[t]] = 0; verts[nv++] = ends[t]; }
+        }
+    }
+    SmilesRingRankCtx rctx = { rank };
+    smiles__ring_sort(verts, tmp, nv, smiles__ring_cmp_global, &rctx);
+    for (int i = 0; i < nv; i++) loc[verts[i]] = i;
+    L->n = nv;
+    L->gv = verts;
+    verts = NULL;
+    L->row = (int*)SMILES_CALLOC((size_t)nv + 1, sizeof(int));
+    L->col = (int*)SMILES_MALLOC((size_t)(2 * m) * sizeof(int));
+    L->eid = (int*)SMILES_MALLOC((size_t)(2 * m) * sizeof(int));
+    L->pos = (int*)SMILES_MALLOC((size_t)nv * sizeof(int));
+    int* fill = (int*)SMILES_MALLOC(((size_t)nv + 1) * sizeof(int));
+    if (!L->row || !L->col || !L->eid || !L->pos || !fill) { SMILES_FREE(fill); goto fail; }
+    for (int k = 0; k < m; k++) {
+        int e = sys_edges[k];
+        int u = loc[smiles__ring_slot_src(g, e)], v = loc[g->col_indices[e]];
+        L->ge[k] = e; L->eu[k] = u; L->ev[k] = v;
+        L->row[u + 1]++; L->row[v + 1]++;
+    }
+    for (int i = 0; i < nv; i++) L->row[i + 1] += L->row[i];
+    for (int i = 0; i < nv; i++) fill[i] = L->row[i];
+    for (int k = 0; k < m; k++) {
+        int u = L->eu[k], v = L->ev[k];
+        L->col[fill[u]] = v; L->eid[fill[u]++] = k;
+        L->col[fill[v]] = u; L->eid[fill[v]++] = k;
+    }
+    SMILES_FREE(fill);
+    /* neighbours ascending by local id (= canonical order); degrees are small */
+    for (int i = 0; i < nv; i++) {
+        for (int a = L->row[i] + 1; a < L->row[i + 1]; a++) {
+            int c = L->col[a], d = L->eid[a], b = a;
+            while (b > L->row[i] && L->col[b - 1] > c) {
+                L->col[b] = L->col[b - 1]; L->eid[b] = L->eid[b - 1]; b--;
+            }
+            L->col[b] = c; L->eid[b] = d;
+        }
+    }
+    for (int i = 0; i < nv; i++) tmp[i] = i;
+    smiles__ring_sort(tmp, tmp + nv, nv, smiles__ring_cmp_pos, L->row);
+    for (int i = 0; i < nv; i++) L->pos[tmp[i]] = i;
+    for (int i = 0; i < nv; i++) loc[L->gv[i]] = -1;
+    SMILES_FREE(tmp);
+    return true;
+fail:
+    if (verts) {
+        for (int i = 0; i < nv; i++) loc[verts[i]] = -1;
+    } else if (L->gv) {
+        for (int i = 0; i < L->n; i++) loc[L->gv[i]] = -1;
+    }
+    SMILES_FREE(verts);
+    SMILES_FREE(tmp);
+    smiles__ring_local_free(L);
+    return false;
+}
+
+/* Local edge id of the bond a-b, or -1. */
+static int smiles__ring_edge_between(const SmilesRingLocal* L, int a, int b) {
+    for (int k = L->row[a]; k < L->row[a + 1]; k++) {
+        if (L->col[k] == b) return L->eid[k];
+    }
+    return -1;
+}
+
+/**
+ * Two-pass BFS from root r, exactly as RingDecomposerLib's RDL_findpaths:
+ * pass 1 visits only vertices before r in the Vismara order and marks them
+ * reachable; pass 2 visits everything and un-marks a vertex whose distance
+ * shrinks (it is not in V_r), keeping the pass-1 predecessor otherwise.
+ * Then counts shortest paths in the DAG {z -> y : (z == r or reach[z]),
+ * reach[y], dist[z] + 1 == dist[y]}.
+ * @complexity O(n + m)
+ */
+void smiles__ring_bfs_root(const SmilesRingLocal* L, int r, int* dist, int* pred,
+                           unsigned char* reach, double* npath, int* queue,
+                           unsigned char* color) {
+    int n = L->n, t = 0;
+    for (int j = 0; j < n; j++) { dist[j] = INT_MAX; pred[j] = -1; reach[j] = 0; }
+    for (int run = 1; run <= 2; run++) {
+        int h = 0;
+        t = 0;
+        for (int j = 0; j < n; j++) color[j] = 0;
+        dist[r] = 0; pred[r] = r; color[r] = 1; queue[t++] = r;
+        while (h < t) {
+            int w = queue[h++];
+            for (int k = L->row[w]; k < L->row[w + 1]; k++) {
+                int j = L->col[k];
+                if (run == 1 && L->pos[j] >= L->pos[r]) continue;
+                if (color[j]) continue;
+                if (run == 2 && dist[w] + 1 < dist[j]) { reach[j] = 0; pred[j] = w; }
+                if (run == 1) pred[j] = w;
+                if (dist[j] > dist[w] + 1) dist[j] = dist[w] + 1;
+                color[j] = 1;
+                queue[t++] = j;
+                if (run == 1) reach[j] = 1;
+            }
+        }
+    }
+    for (int j = 0; j < n; j++) npath[j] = 0.0;
+    npath[r] = 1.0;
+    for (int h = 1; h < t; h++) {   /* pass-2 queue: nondecreasing distance */
+        int y = queue[h];
+        if (!reach[y]) continue;
+        double s = 0.0;
+        for (int k = L->row[y]; k < L->row[y + 1]; k++) {
+            int z = L->col[k];
+            if ((z == r || reach[z]) && dist[z] + 1 == dist[y]) s += npath[z];
+        }
+        npath[y] = s;
+    }
+}
+
+/* Allocate the APSP matrices and scratch, then run every root. */
+static bool smiles__ring_local_apsp(SmilesRingLocal* L) {
+    size_t n = (size_t)L->n;
+    L->dist = (int*)SMILES_MALLOC(n * n * sizeof(int));
+    L->pred = (int*)SMILES_MALLOC(n * n * sizeof(int));
+    L->reach = (unsigned char*)SMILES_MALLOC(n * n);
+    L->npath = (double*)SMILES_MALLOC(n * n * sizeof(double));
+    L->queue = (int*)SMILES_MALLOC(n * sizeof(int));
+    L->color = (unsigned char*)SMILES_MALLOC(n);
+    L->mark = (int*)SMILES_CALLOC(n, sizeof(int));
+    L->stack = (int*)SMILES_MALLOC(n * sizeof(int));
+    L->cand = (int*)SMILES_MALLOC(n * sizeof(int));
+    if (!L->dist || !L->pred || !L->reach || !L->npath || !L->queue || !L->color ||
+        !L->mark || !L->stack || !L->cand) return false;
+    L->stamp = 0;
+    for (int r = 0; r < L->n; r++) {
+        smiles__ring_bfs_root(L, r, L->dist + (size_t)r * n, L->pred + (size_t)r * n,
+                              L->reach + (size_t)r * n, L->npath + (size_t)r * n,
+                              L->queue, L->color);
+    }
+    return true;
+}
+
+/* P(r, y) and P(r, z) (predecessor paths) meet only at r. */
+static bool smiles__ring_share_only_root(SmilesRingLocal* L, const int* pred, int r, int y, int z) {
+    int s = ++L->stamp;
+    for (int a = y;; a = pred[a]) { L->mark[a] = s; if (a == r) break; }
+    for (int b = z; b != r; b = pred[b]) {
+        if (L->mark[b] == s) return false;
+    }
+    return true;
+}
+
+static void smiles__ring_set_bit(uint64_t* bits, int e) {
+    bits[e >> 6] |= (uint64_t)1 << (e & 63);
+}
+
+/* Edges of the predecessor path r -> v. */
+static void smiles__ring_set_path(const SmilesRingLocal* L, const int* pred, int r, int v, uint64_t* bits) {
+    while (v != r) {
+        int p = pred[v];
+        smiles__ring_set_bit(bits, smiles__ring_edge_between(L, p, v));
+        v = p;
+    }
+}
+
+/* Every edge of every DAG path r -> v (the family's U_r part). */
+static void smiles__ring_dag_edges(SmilesRingLocal* L, const int* dist, const unsigned char* reach,
+                                   int r, int v, uint64_t* bits) {
+    int s = ++L->stamp, sp = 0;
+    L->stack[sp++] = v;
+    L->mark[v] = s;
+    while (sp > 0) {
+        int y = L->stack[--sp];
+        if (y == r) continue;
+        for (int k = L->row[y]; k < L->row[y + 1]; k++) {
+            int z = L->col[k];
+            if ((z == r || reach[z]) && dist[z] + 1 == dist[y]) {
+                smiles__ring_set_bit(bits, L->eid[k]);
+                if (L->mark[z] != s) { L->mark[z] = s; L->stack[sp++] = z; }
+            }
+        }
+    }
+}
+
+/* A Vismara cycle family (local ids). x = -1 for odd families. */
+typedef struct {
+    int r, p, q, x, weight;
+    int urf;      /* URF id inside the system; -1 if not relevant */
+    double rc;    /* relevant cycles in the family (relevant families only) */
+} SmilesRingFamily;
+
+typedef struct {
+    SmilesRingFamily* fam; int nfam, capfam;
+    uint64_t* proto; int capproto;   /* nfam * words: prototype edge bitsets */
+    uint64_t* uni;                   /* nfam * words: union of all family edges */
+    int num_urfs;
+    int* sssr; int nsssr;            /* chosen family indices (minimum basis) */
+} SmilesRingSolution;
+
+void smiles__ring_solution_free(SmilesRingSolution* S) {
+    SMILES_FREE(S->fam); SMILES_FREE(S->proto); SMILES_FREE(S->uni); SMILES_FREE(S->sssr);
+    memset(S, 0, sizeof(*S));
+}
+
+static bool smiles__ring_add_family(SmilesRingLocal* L, SmilesRingSolution* S,
+                                    int r, int p, int q, int x) {
+    bool ok = true;
+    int W = L->words;
+    SMILES_RING_RESERVE(S->fam, S->capfam, S->nfam + 1, ok);
+    SMILES_RING_RESERVE(S->proto, S->capproto, (S->nfam + 1) * W, ok);
+    if (!ok) return false;
+    const int* pred = L->pred + (size_t)r * (size_t)L->n;
+    const int* dist = L->dist + (size_t)r * (size_t)L->n;
+    uint64_t* bits = S->proto + (size_t)S->nfam * (size_t)W;
+    memset(bits, 0, (size_t)W * sizeof(uint64_t));
+    smiles__ring_set_path(L, pred, r, p, bits);
+    smiles__ring_set_path(L, pred, r, q, bits);
+    SmilesRingFamily* f = &S->fam[S->nfam++];
+    f->r = r; f->p = p; f->q = q; f->x = x; f->urf = -1; f->rc = 0.0;
+    if (x < 0) {
+        smiles__ring_set_bit(bits, smiles__ring_edge_between(L, p, q));
+        f->weight = dist[p] + dist[q] + 1;
+    } else {
+        smiles__ring_set_bit(bits, smiles__ring_edge_between(L, p, x));
+        smiles__ring_set_bit(bits, smiles__ring_edge_between(L, q, x));
+        f->weight = dist[p] + dist[q] + 2;
+    }
+    return true;
+}
+
+/* Vismara (1997) families, following RingDecomposerLib's RDL_vismara. */
+static bool smiles__ring_vismara(SmilesRingLocal* L, SmilesRingSolution* S) {
+    size_t n = (size_t)L->n;
+    for (int r = 0; r < L->n; r++) {
+        const int* dist = L->dist + (size_t)r * n;
+        const int* pred = L->pred + (size_t)r * n;
+        const unsigned char* reach = L->reach + (size_t)r * n;
+        for (int y = 0; y < L->n; y++) {
+            if (!reach[y]) continue;
+            int nc = 0;
+            for (int k = L->row[y]; k < L->row[y + 1]; k++) {
+                int z = L->col[k];
+                if (!reach[z]) continue;
+                if (dist[z] + 1 == dist[y]) {
+                    L->cand[nc++] = z;
+                } else if (dist[z] != dist[y] + 1 && L->pos[z] < L->pos[y] &&
+                           smiles__ring_share_only_root(L, pred, r, y, z)) {
+                    if (!smiles__ring_add_family(L, S, r, y, z, -1)) return false;
+                }
+            }
+            for (int i = 0; i < nc; i++) {
+                for (int j = i + 1; j < nc; j++) {
+                    if (smiles__ring_share_only_root(L, pred, r, L->cand[i], L->cand[j]) &&
+                        !smiles__ring_add_family(L, S, r, L->cand[i], L->cand[j], y)) return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+static int smiles__ring_cmp_weight(int a, int b, const void* ctx) {
+    const SmilesRingFamily* f = (const SmilesRingFamily*)ctx;
+    return (f[a].weight > f[b].weight) - (f[a].weight < f[b].weight);
+}
+
+static bool smiles__ring_is_zero(const uint64_t* v, int W) {
+    for (int w = 0; w < W; w++) if (v[w]) return false;
+    return true;
+}
+
+static int smiles__ring_low_bit(const uint64_t* v, int W) {
+    for (int w = 0; w < W; w++) {
+        if (v[w]) {
+            int b = 0;
+            uint64_t x = v[w];
+            while (!(x & 1)) { x >>= 1; b++; }
+            return w * 64 + b;
+        }
+    }
+    return -1;
+}
+
+/* Reduce v by basis rows [a, b): rows have distinct pivots and row k is zero
+ * at the pivots of all earlier rows, so the result is the canonical
+ * representative of v modulo span(rows[a, b)) when a == 0. */
+static void smiles__ring_reduce(uint64_t* v, const uint64_t* rows, const int* piv, int a, int b, int W) {
+    for (int k = a; k < b; k++) {
+        if ((v[piv[k] >> 6] >> (piv[k] & 63)) & 1) {
+            const uint64_t* row = rows + (size_t)k * (size_t)W;
+            for (int w = 0; w < W; w++) v[w] ^= row[w];
+        }
+    }
+}
+
+static int smiles__ring_uf_find(int* uf, int a) {
+    while (uf[a] != a) { uf[a] = uf[uf[a]]; a = uf[a]; }
+    return a;
+}
+
+/* SSSR candidate keys: sorted atom ranks, sorted edge rank pairs, sorted
+ * global slots, compared in that order (all families have equal weight when
+ * compared, so keys have equal length). */
+typedef struct {
+    const SmilesRingFamily* fam;
+    const int* key;
+    const int* key_off;
+} SmilesRingKeyCtx;
+
+static int smiles__ring_cmp_cand(int a, int b, const void* ctx) {
+    const SmilesRingKeyCtx* c = (const SmilesRingKeyCtx*)ctx;
+    if (c->fam[a].weight != c->fam[b].weight) return c->fam[a].weight < c->fam[b].weight ? -1 : 1;
+    const int* ka = c->key + c->key_off[a];
+    const int* kb = c->key + c->key_off[b];
+    int len = 4 * c->fam[a].weight;
+    for (int i = 0; i < len; i++) {
+        if (ka[i] != kb[i]) return ka[i] < kb[i] ? -1 : 1;
+    }
+    return (a > b) - (a < b);
+}
+
+/**
+ * Relevant cycle families, URFs and an SSSR for one ring system with nu >= 2.
+ * Relevance and the URF relation follow RingDecomposerLib's
+ * RDL_checkDependencies / RDL_checkEdges / RDL_findTransitiveClosure.
+ * @return false on allocation failure or internal inconsistency
+ * @complexity O(n (n + m)) BFS + O(F * nu * m / 64) elimination, F = families
+ */
+bool smiles__ring_solve(SmilesRingLocal* L, int nu, const int* rank, SmilesRingSolution* S) {
+    memset(S, 0, sizeof(*S));
+    int W = L->words, F = 0;
+    uint64_t* basis = NULL; int* piv = NULL; uint64_t* red = NULL; int* relfam = NULL;
+    uint64_t* tmpv = NULL; int* uf = NULL; int* pairs = NULL; int npairs = 0, cappairs = 0;
+    int* idx = NULL; int* tmpi = NULL; int* key = NULL; int* key_off = NULL; int* urf_of = NULL;
+    int* ktmp = NULL;   /* sort area for per-cycle keys (ring size <= m) */
+    SmilesRingFamily* fam2 = NULL; uint64_t* proto2 = NULL;
+    bool ok = smiles__ring_local_apsp(L) && smiles__ring_vismara(L, S);
+    if (!ok) goto done;
+    F = S->nfam;
+
+    /* stable sort of families by weight */
+    idx = (int*)SMILES_MALLOC(((size_t)F + 1) * sizeof(int));
+    tmpi = (int*)SMILES_MALLOC(((size_t)F + 1) * sizeof(int));
+    fam2 = (SmilesRingFamily*)SMILES_MALLOC(((size_t)F + 1) * sizeof(SmilesRingFamily));
+    proto2 = (uint64_t*)SMILES_MALLOC(((size_t)F * (size_t)W + 1) * sizeof(uint64_t));
+    if (!idx || !tmpi || !fam2 || !proto2) { ok = false; goto done; }
+    for (int i = 0; i < F; i++) idx[i] = i;
+    smiles__ring_sort(idx, tmpi, F, smiles__ring_cmp_weight, S->fam);
+    for (int i = 0; i < F; i++) {
+        fam2[i] = S->fam[idx[i]];
+        memcpy(proto2 + (size_t)i * (size_t)W, S->proto + (size_t)idx[i] * (size_t)W,
+               (size_t)W * sizeof(uint64_t));
+    }
+    SMILES_FREE(S->fam); S->fam = fam2; S->capfam = F; fam2 = NULL;
+    SMILES_FREE(S->proto); S->proto = proto2; S->capproto = F * W; proto2 = NULL;
+
+    /* relevance (B<) and URF condition (iii) candidates (B=) */
+    basis = (uint64_t*)SMILES_MALLOC(((size_t)nu * (size_t)W + 1) * sizeof(uint64_t));
+    piv = (int*)SMILES_MALLOC(((size_t)nu + 1) * sizeof(int));
+    red = (uint64_t*)SMILES_MALLOC(((size_t)F * (size_t)W + 1) * sizeof(uint64_t));
+    relfam = (int*)SMILES_MALLOC(((size_t)F + 1) * sizeof(int));
+    tmpv = (uint64_t*)SMILES_MALLOC(((size_t)W + 1) * sizeof(uint64_t));
+    uf = (int*)SMILES_MALLOC(((size_t)F + 1) * sizeof(int));
+    S->uni = (uint64_t*)SMILES_CALLOC((size_t)F * (size_t)W + 1, sizeof(uint64_t));
+    if (!basis || !piv || !red || !relfam || !tmpv || !uf || !S->uni) { ok = false; goto done; }
+    int nrows = 0, nrel = 0;
+    for (int g0 = 0, g1; g0 < F; g0 = g1) {
+        g1 = g0;
+        while (g1 < F && S->fam[g1].weight == S->fam[g0].weight) g1++;
+        int smaller = nrows, rel0 = nrel;
+        for (int i = g0; i < g1; i++) {
+            uint64_t* v = red + (size_t)nrel * (size_t)W;
+            memcpy(v, S->proto + (size_t)i * (size_t)W, (size_t)W * sizeof(uint64_t));
+            smiles__ring_reduce(v, basis, piv, 0, smaller, W);
+            if (smiles__ring_is_zero(v, W)) continue;          /* not relevant */
+            S->fam[i].urf = 0;                                  /* relevant (id set below) */
+            uf[i] = i;
+            relfam[nrel++] = i;
+            memcpy(tmpv, v, (size_t)W * sizeof(uint64_t));
+            smiles__ring_reduce(tmpv, basis, piv, smaller, nrows, W);
+            if (smiles__ring_is_zero(tmpv, W)) {
+                for (int k = rel0; k < nrel - 1; k++) {
+                    if (memcmp(v, red + (size_t)k * (size_t)W, (size_t)W * sizeof(uint64_t)) == 0) {
+                        SMILES_RING_RESERVE(pairs, cappairs, npairs * 2 + 2, ok);
+                        if (!ok) goto done;
+                        pairs[2 * npairs] = i;
+                        pairs[2 * npairs + 1] = relfam[k];
+                        npairs++;
+                    }
+                }
+            } else {
+                if (nrows >= nu) { ok = false; goto done; }   /* impossible for a valid system */
+                memcpy(basis + (size_t)nrows * (size_t)W, tmpv, (size_t)W * sizeof(uint64_t));
+                piv[nrows] = smiles__ring_low_bit(tmpv, W);
+                nrows++;
+            }
+        }
+    }
+    if (nrows != nu) { ok = false; goto done; }
+
+    /* family edge unions, cycle counts */
+    for (int i = 0; i < F; i++) {
+        SmilesRingFamily* f = &S->fam[i];
+        if (f->urf < 0) continue;
+        const int* dist = L->dist + (size_t)f->r * (size_t)L->n;
+        const unsigned char* reach = L->reach + (size_t)f->r * (size_t)L->n;
+        const double* np = L->npath + (size_t)f->r * (size_t)L->n;
+        uint64_t* u = S->uni + (size_t)i * (size_t)W;
+        smiles__ring_dag_edges(L, dist, reach, f->r, f->p, u);
+        smiles__ring_dag_edges(L, dist, reach, f->r, f->q, u);
+        if (f->x < 0) {
+            smiles__ring_set_bit(u, smiles__ring_edge_between(L, f->p, f->q));
+        } else {
+            smiles__ring_set_bit(u, smiles__ring_edge_between(L, f->p, f->x));
+            smiles__ring_set_bit(u, smiles__ring_edge_between(L, f->q, f->x));
+        }
+        f->rc = np[f->p] * np[f->q];
+    }
+
+    /* URF condition (ii): shared edge on the family edge unions */
+    for (int k = 0; k < npairs; k++) {
+        int a = pairs[2 * k], b = pairs[2 * k + 1];
+        const uint64_t* ua = S->uni + (size_t)a * (size_t)W;
+        const uint64_t* ub = S->uni + (size_t)b * (size_t)W;
+        bool shared = false;
+        for (int w = 0; w < W && !shared; w++) shared = (ua[w] & ub[w]) != 0;
+        if (shared) {
+            int ra = smiles__ring_uf_find(uf, a), rb = smiles__ring_uf_find(uf, b);
+            if (ra != rb) { if (ra < rb) uf[rb] = ra; else uf[ra] = rb; }
+        }
+    }
+    urf_of = (int*)SMILES_MALLOC(((size_t)F + 1) * sizeof(int));
+    if (!urf_of) { ok = false; goto done; }
+    for (int i = 0; i < F; i++) urf_of[i] = -1;
+    S->num_urfs = 0;
+    for (int i = 0; i < F; i++) {
+        if (S->fam[i].urf < 0) continue;
+        int root = smiles__ring_uf_find(uf, i);
+        if (urf_of[root] < 0) urf_of[root] = S->num_urfs++;
+        S->fam[i].urf = urf_of[root];
+    }
+
+    /* SSSR: greedy over relevant prototypes in canonical order */
+    {
+        int nc = 0, total = 0;
+        for (int i = 0; i < F; i++) if (S->fam[i].urf >= 0) { idx[nc++] = i; total += 4 * S->fam[i].weight; }
+        key = (int*)SMILES_MALLOC(((size_t)total + 1) * sizeof(int));
+        key_off = (int*)SMILES_MALLOC(((size_t)F + 1) * sizeof(int));
+        ktmp = (int*)SMILES_MALLOC((2 * (size_t)L->m + 2) * sizeof(int));
+        S->sssr = (int*)SMILES_MALLOC(((size_t)nu + 1) * sizeof(int));
+        if (!key || !key_off || !ktmp || !S->sssr) { ok = false; goto done; }
+        int off = 0;
+        for (int c = 0; c < nc; c++) {
+            int i = idx[c], w = S->fam[i].weight, na = 0, ne = 0;
+            int* kk = key + off;
+            int* atoms = kk;                 /* w ranks */
+            int* epairs = kk + w;            /* 2w ints */
+            int* slots = kk + 3 * w;         /* w slots */
+            const uint64_t* bits = S->proto + (size_t)i * (size_t)W;
+            int s = ++L->stamp;
+            for (int e = 0; e < L->m; e++) {
+                if (!((bits[e >> 6] >> (e & 63)) & 1)) continue;
+                int a = L->eu[e], b = L->ev[e];
+                int ra = rank ? rank[L->gv[a]] : 0, rb = rank ? rank[L->gv[b]] : 0;
+                if (L->mark[a] != s) { L->mark[a] = s; atoms[na++] = ra; }
+                if (L->mark[b] != s) { L->mark[b] = s; atoms[na++] = rb; }
+                epairs[2 * ne] = ra < rb ? ra : rb;
+                epairs[2 * ne + 1] = ra < rb ? rb : ra;
+                slots[ne] = L->ge[e];
+                ne++;
+            }
+            smiles__ring_sort(atoms, ktmp, na, smiles__ring_cmp_int, NULL);
+            /* sort edge pairs lexicographically: insertion sort on pairs */
+            for (int a = 1; a < ne; a++) {
+                int x0 = epairs[2 * a], x1 = epairs[2 * a + 1], b = a;
+                while (b > 0 && (epairs[2 * (b - 1)] > x0 ||
+                                 (epairs[2 * (b - 1)] == x0 && epairs[2 * (b - 1) + 1] > x1))) {
+                    epairs[2 * b] = epairs[2 * (b - 1)];
+                    epairs[2 * b + 1] = epairs[2 * (b - 1) + 1];
+                    b--;
+                }
+                epairs[2 * b] = x0; epairs[2 * b + 1] = x1;
+            }
+            smiles__ring_sort(slots, ktmp, ne, smiles__ring_cmp_int, NULL);
+            key_off[i] = off;
+            off += 4 * w;
+        }
+        SmilesRingKeyCtx kc = { S->fam, key, key_off };
+        smiles__ring_sort(idx, tmpi, nc, smiles__ring_cmp_cand, &kc);
+        int rows2 = 0;
+        for (int c = 0; c < nc && rows2 < nu; c++) {
+            int i = idx[c];
+            memcpy(tmpv, S->proto + (size_t)i * (size_t)W, (size_t)W * sizeof(uint64_t));
+            /* `basis`/`piv` are reused as the fresh SSSR basis (rows2 starts at 0) */
+            smiles__ring_reduce(tmpv, basis, piv, 0, rows2, W);
+            if (smiles__ring_is_zero(tmpv, W)) continue;
+            memcpy(basis + (size_t)rows2 * (size_t)W, tmpv, (size_t)W * sizeof(uint64_t));
+            piv[rows2] = smiles__ring_low_bit(tmpv, W);
+            rows2++;
+            S->sssr[S->nsssr++] = i;
+        }
+        if (S->nsssr != nu) ok = false;
+    }
+
+done:
+    SMILES_FREE(basis); SMILES_FREE(piv); SMILES_FREE(red); SMILES_FREE(relfam);
+    SMILES_FREE(tmpv); SMILES_FREE(uf); SMILES_FREE(pairs); SMILES_FREE(idx);
+    SMILES_FREE(tmpi); SMILES_FREE(key); SMILES_FREE(key_off); SMILES_FREE(urf_of);
+    SMILES_FREE(ktmp);
+    SMILES_FREE(fam2); SMILES_FREE(proto2);
+    if (!ok) smiles__ring_solution_free(S);
+    return ok;
+}
+
+/* Ordered cycle from an edge bitset: start at the smallest local id (local ids
+ * are canonical), continue to its smaller cycle neighbour. nb1/nb2: [n] scratch. */
+void smiles__ring_cycle_order(const SmilesRingLocal* L, const uint64_t* bits,
+                              int* out_local, int* nb1, int* nb2) {
+    int start = -1, len = 0;
+    for (int v = 0; v < L->n; v++) { nb1[v] = -1; nb2[v] = -1; }
+    for (int e = 0; e < L->m; e++) {
+        if (!((bits[e >> 6] >> (e & 63)) & 1)) continue;
+        int a = L->eu[e], b = L->ev[e];
+        if (nb1[a] < 0) nb1[a] = b; else nb2[a] = b;
+        if (nb1[b] < 0) nb1[b] = a; else nb2[b] = a;
+        if (start < 0 || a < start) start = a;
+        if (b < start) start = b;
+    }
+    int prev = -1, cur = start;
+    do {
+        out_local[len++] = cur;
+        int next;
+        if (prev < 0) next = nb1[cur] < nb2[cur] ? nb1[cur] : nb2[cur];
+        else next = (nb1[cur] == prev) ? nb2[cur] : nb1[cur];
+        prev = cur;
+        cur = next;
+    } while (cur != start);
+}
+
 /* ===== SSSR (Ring Perception) - DFS Helper ===== */
 
 /*

@@ -137,6 +137,66 @@ static void test_slot_src_and_components(void) {
     smiles_graph_free(g);
 }
 
+/* Sum over all systems of a molecule using the internal solver (nu = 1
+ * systems counted directly), so totals match the public-API table. */
+static bool solve_totals(const char* smi, int* nu_out, int* rc_out, int* urf_out, int* sssr, int* nsssr) {
+    SmilesGraph* g = smiles_parse_ex(smi, SMILES_PARSE_SYNTAX_ONLY);
+    if (!g) return false;
+    int n = g->num_atoms;
+    int* twin = (int*)malloc((size_t)(g->num_edges + 1) * sizeof(int));
+    int* rank = (int*)malloc((size_t)n * sizeof(int));
+    int* loc = (int*)malloc((size_t)n * sizeof(int));
+    for (int i = 0; i < n; i++) loc[i] = -1;
+    smiles__ring_twins(g, twin);
+    SmilesRingSystems s;
+    bool ok = smiles__ring_decompose(g, twin, &s) && smiles__ring_wl_ranks(g, rank);
+    int nu_t = 0, urf_t = 0, k = 0;
+    double rc_t = 0;
+    for (int i = 0; ok && i < s.num_systems; i++) {
+        SmilesRingLocal L;
+        int m = s.edge_ptr[i + 1] - s.edge_ptr[i];
+        ok = smiles__ring_local_build(g, s.edges + s.edge_ptr[i], m, rank, loc, &L);
+        if (!ok) break;
+        int nu = m - L.n + 1;
+        nu_t += nu;
+        if (nu == 1) {
+            rc_t += 1; urf_t += 1; sssr[k++] = m;
+        } else {
+            SmilesRingSolution S;
+            ok = smiles__ring_solve(&L, nu, rank, &S);
+            if (ok) {
+                urf_t += S.num_urfs;
+                for (int f = 0; f < S.nfam; f++) if (S.fam[f].urf >= 0) rc_t += S.fam[f].rc;
+                for (int j = 0; j < S.nsssr; j++) sssr[k++] = S.fam[S.sssr[j]].weight;
+                ok = (S.nsssr == nu);
+                smiles__ring_solution_free(&S);
+            }
+        }
+        smiles__ring_local_free(&L);
+    }
+    qsort(sssr, (size_t)k, sizeof(int), rt_cmp_int);
+    *nu_out = nu_t; *rc_out = (int)rc_t; *urf_out = urf_t; *nsssr = k;
+    smiles__ring_systems_free(&s);
+    free(twin); free(rank); free(loc);
+    smiles_graph_free(g);
+    return ok;
+}
+
+static void test_solver_table(void) {
+    for (int c = 0; c < RT_TABLE_LEN; c++) {
+        const RtCase* t = &RT_TABLE[c];
+        int nu, rc, urf, sssr[64], ns;
+        bool ok = solve_totals(t->smiles, &nu, &rc, &urf, sssr, &ns);
+        RT_CHECK(ok, "%s: solver ok", t->name);
+        if (!ok) continue;
+        RT_CHECK(nu == t->nu, "%s: nu %d (expected %d)", t->name, nu, t->nu);
+        RT_CHECK(rc == t->rc, "%s: relevant cycles %d (expected %d)", t->name, rc, t->rc);
+        RT_CHECK(urf == t->urf, "%s: URFs %d (expected %d)", t->name, urf, t->urf);
+        RT_CHECK(ns == t->nu && memcmp(sssr, t->sssr, (size_t)ns * sizeof(int)) == 0,
+                 "%s: SSSR sizes", t->name);
+    }
+}
+
 int main(void) {
     printf("=== Ring perception: internals ===\n");
     test_sort_stable();
@@ -147,6 +207,7 @@ int main(void) {
     test_slot_src_and_components();
     test_decompose_cases();
     test_decompose_no_recursion();
+    test_solver_table();
     printf(rt_failures ? "  %d failure(s)\n" : "  all internal ring tests passed\n", rt_failures);
     return rt_failures == 0 ? 0 : 1;
 }

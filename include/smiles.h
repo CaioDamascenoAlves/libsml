@@ -352,11 +352,16 @@ bool smiles_detect_rings(SmilesGraph* graph);
 /* Aromaticity Detection (Hückel Rule) */
 /**
  * @brief Detect aromatic atoms in molecular graph using Hückel's rule
- * @note Basic implementation covering common cases (benzene, pyridine, furan)
- *       Uses 4n+2 π electron rule for planar cyclic systems
- *       Limitation: Does not handle complex fused aromatics or metals
+ * @note Candidates are the relevant cycles of size 3..SMILES_AROMATIC_MAX_RING (8)
+ *       of every Unique Ring Family (a unique set, unlike one particular SSSR).
+ *       At most SMILES_AROMATIC_CYCLE_CAP (default 1000, overridable by a #define
+ *       before the implementation) cycles are tested per URF; if a URF has more,
+ *       the result is approximate and smiles_aromaticity_is_approximate() is true.
+ *       Policy: aromaticity written in the SMILES is never removed, only extended
+ *       (so c1ccc1 stays aromatic; cyclobutadiene handling is out of scope).
+ *       Limitation: does not handle metals.
  *
- * @param graph Parsed molecular graph (requires ring_count > 0)
+ * @param graph Parsed molecular graph (ring_info is filled by smiles_detect_rings)
  * @return true if aromaticity detection succeeded, false on error
  *
  * @example
@@ -365,7 +370,7 @@ bool smiles_detect_rings(SmilesGraph* graph);
  *   smiles_detect_aromaticity(g);
  *   // g->atoms[0].is_aromatic == SMILES_AROMATIC_TRUE
  *
- * @complexity O(R·V) where R=rings, V=atoms per ring (typically R·V < 100)
+ * @complexity O(sum over URFs of size <= 8 of cycles * size), cycles capped per URF
  * @reference Weininger (1988) - SMILES specification
  * @reference Hückel (1931) - Molecular orbital theory
  */
@@ -3177,6 +3182,13 @@ int smiles_urf_enumerate_cycles(const SmilesGraph* graph, int urf, int max_cycle
 
 /* ===== AROMATICITY DETECTION (Hückel Rule) ===== */
 
+/* Candidate rings for Hückel: relevant cycles up to this size (is_ring_aromatic
+ * rejects larger rings, so enumerating them would be wasted work). */
+#define SMILES_AROMATIC_MAX_RING 8
+#ifndef SMILES_AROMATIC_CYCLE_CAP
+#define SMILES_AROMATIC_CYCLE_CAP 1000
+#endif
+
 /**
  * @brief Count π electrons contributed by an atom in a ring (context-aware)
  * @note Improved Hückel rule implementation with ring size consideration
@@ -3307,41 +3319,33 @@ static bool is_ring_aromatic(const SmilesGraph* graph, const int* ring_atoms, in
     return false;
 }
 
+static bool smiles__aromatic_cycle_cb(const int* atoms, int size, void* ctx) {
+    SmilesGraph* graph = (SmilesGraph*)ctx;
+    if (is_ring_aromatic(graph, atoms, size)) {
+        for (int i = 0; i < size; i++) graph->atoms[atoms[i]].is_aromatic = SMILES_AROMATIC_TRUE;
+    }
+    return true;
+}
+
 bool smiles_detect_aromaticity(SmilesGraph* graph) {
     if (!graph) return false;
 
-    /* If no rings detected, preserve parser-assigned aromaticity.
-     * Ring detection may miss some rings in complex fused systems,
-     * but the SMILES notation (lowercase) is still valid. */
-    if (graph->ring_count == 0) {
-        return true;
+    /* No rings: keep the parser-assigned aromaticity (lowercase atoms). */
+    SmilesRingInfo* ri = graph->ring_info;
+    if (!ri) return true;
+
+    /* Preserve aromaticity written in the SMILES and only EXTEND it with
+     * Hückel's rule, applied to every relevant cycle (not to one particular
+     * SSSR, which is not unique). Never removes input aromaticity. */
+    ri->aromaticity_approximate = false;
+    for (int u = 0; u < ri->num_urfs; u++) {
+        int size = ri->urf_size[u];
+        if (size < 3 || size > SMILES_AROMATIC_MAX_RING) continue;
+        int got = smiles_urf_enumerate_cycles(graph, u, SMILES_AROMATIC_CYCLE_CAP,
+                                              smiles__aromatic_cycle_cb, graph);
+        if (got == -2) return false;
+        if (got == -1) ri->aromaticity_approximate = true;
     }
-
-    /* Preserve original aromaticity from SMILES parsing (lowercase c/n/o/s/p).
-     * Only EXTEND aromaticity for atoms detected by Huckel's rule that the
-     * parser didn't mark. Never remove parser-assigned aromaticity -- the
-     * SMILES notation is the ground truth for atom aromaticity, and removing
-     * it breaks implicit hydrogen inference for fused ring systems. */
-
-    /* Check each ring for aromaticity and mark newly detected atoms */
-    for (int ring_idx = 0; ring_idx < graph->ring_count; ring_idx++) {
-        int ring_size = graph->ring_sizes[ring_idx];
-        int* ring_atoms = graph->ring_atoms[ring_idx];
-
-        if (!ring_atoms) continue;
-
-        /* Apply Hückel's rule */
-        bool aromatic = is_ring_aromatic(graph, ring_atoms, ring_size);
-
-        if (aromatic) {
-            /* Mark atoms not already flagged by the parser */
-            for (int i = 0; i < ring_size; i++) {
-                int atom_idx = ring_atoms[i];
-                graph->atoms[atom_idx].is_aromatic = SMILES_AROMATIC_TRUE;
-            }
-        }
-    }
-
     return true;
 }
 

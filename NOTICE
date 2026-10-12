@@ -1,0 +1,15 @@
+libsml
+Copyright (c) 2025-2026 Caio Damasceno Alves. MIT License (see LICENSE).
+
+This repository includes third-party material:
+
+- tests/data/rdl/molecule_*.dimacs: regression graphs from RingDecomposerLib
+  (https://github.com/rareylab/RingDecomposerLib, commit 3a7ff93),
+  Copyright (c) 2016 University of Hamburg, ZBH - Center for Bioinformatics,
+  Niek Andresen, Florian Flachsenberg, Matthias Rarey. BSD-3-Clause; full text
+  in tests/data/rdl/LICENSE.
+
+The ring perception algorithm in include/smiles.h is an independent C99
+implementation of Vismara (1997) and Kolodzik, Urbaczek & Rarey (2012); its
+structure follows the description and source of RingDecomposerLib
+(Flachsenberg, Andresen & Rarey, J. Chem. Inf. Model. 57(2):122-126, 2017).

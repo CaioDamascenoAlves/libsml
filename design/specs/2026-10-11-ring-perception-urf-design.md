@@ -266,3 +266,14 @@ Somente com a máquina ociosa (harness canônico, `benchmarks/CANONICAL_RESULTS.
 - **Mudança de saída** em aromaticidade/TPSA/features: é o objetivo (correção), mas exige o relatório 8.5 e nota no CHANGELOG.
 - **Valores da tabela 8.1** vindos de execução da revisão: reconfirmados pelo oráculo antes de virar assert.
 - **ABI**: binários compilados contra o `SmilesGraph` antigo não são compatíveis (campo novo); header-only, então recompilar basta — registrar no CHANGELOG.
+
+## 10. Erratas / desvios registrados (2026-10-12)
+
+Registro dos pontos em que a implementação (Tarefas 1–11) difere do texto acima. O texto original é mantido como histórico.
+
+- **Retorno de `smiles_urf_enumerate_cycles`:** devolve o número de ciclos entregues, `-1` quando o teto é atingido e **`-2`** (não `-1`) para entrada inválida ou falta de memória.
+- **Grafos de regressão da RingDecomposerLib:** são **26** (não 28), atribuídos em `tests/data/rdl/LICENSE` e `tests/data/rdl/README.md` e no arquivo `NOTICE`.
+- **Estrutura `SmilesRingInfo`:** usa `num_systems`, `sys_edge_ptr`, `sys_edges` e `atom_rank`, e um descritor `rcf_desc` de 6 inteiros, em vez de `atom_comp` e `atom_pi`.
+- **Tamanho máximo de anel aromático:** `SMILES_AROMATIC_MAX_RING` é **8**; `is_ring_aromatic` rejeita anéis maiores que 8 (e não o limite de 24 citado na seção 7).
+- **Pré-condição sp2 na aromaticidade (decisão da Tarefa 11):** um anel candidato de Hückel exige átomos capazes de sp2 e não aromáticos na entrada. Um carbono precisa de ligação dupla com um vizinho de anel no ciclo; ligação dupla exocíclica contribui com 0 elétrons pi; carbono saturado desqualifica o anel; heteroátomos mantêm a regra do par isolado (ligação dupla no anel conta 1; 4 ou mais vizinhos desqualificam). Isso corrigiu um defeito preexistente que o SSSR incorreto anterior ocultava. A aromaticidade da entrada continua nunca sendo removida (`c1ccc1` permanece aromático); `C1:C:C:C:C:C1` deixou de ser percebido como aromático (RDKit: aromático), registrado como problema conhecido.
+- **Refinamento de Weisfeiler–Lehman:** uma ligação SIMPLES entre dois átomos aromáticos na entrada é tratada como AROMÁTICA (peculiaridade do parser, que tipifica como simples a ligação logo após o dígito de fechamento de anel).

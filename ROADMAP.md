@@ -7,14 +7,8 @@ in `design/plans/`. Performance numbers are only quoted from
 
 ## Now
 
-- **Correct ring perception.** Replace the DFS fundamental cycle basis with a
-  minimum cycle basis (SSSR), Relevant Cycles and Unique Ring Families, and
-  migrate aromaticity and ring-size features to them.
-  Design: `design/specs/2026-10-11-ring-perception-urf-design.md`.
-- **Reject multigraph SMILES** (`C11`, `C12CC12`, `C1=C1`), which OpenSMILES
-  forbids (part of the ring perception work).
-- **Re-measure** the ring-perception and full-validation throughput levels after
-  the fix, on an idle machine.
+- **Re-measure ring/full levels.** The `0x03` and `0x07` throughput levels were
+  measured with the previous ring perception; re-run them on an idle machine.
 
 ## Next
 
@@ -23,6 +17,11 @@ in `design/plans/`. Performance numbers are only quoted from
 - **Aromaticity model.** Stop trusting input aromaticity blindly (for example
   `c1ccc1` is anti-aromatic but stays aromatic today) and evaluate fused systems
   jointly.
+- **Parser fixes.** Type the bond after a ring-closure digit between aromatic
+  atoms correctly, keep a bond symbol written only on the closing ring digit
+  (`C1CCC=1`), and surface error codes when `smiles_parse` returns NULL.
+- **Aromaticity follow-ups.** Aliphatic NH/S in 6-rings, exocyclic C=C pi
+  electrons, `C1:C:C:C:C:C1`, and TPSA of non-aromatic amide N in fused systems.
 - **Parser cleanup.** Remove the write-only `current_valence` bookkeeping and the
   orphaned `MAX_VALENCE*` tables, with a before/after throughput check.
 - **Scale validation** on 1B+ molecule datasets (ZINC20, Enamine REAL).
@@ -30,8 +29,8 @@ in `design/plans/`. Performance numbers are only quoted from
 ## Paused / future work
 
 - **GNN inference with 1.58-bit (ternary) weights** for toxicity prediction.
-  Paused while the papers focus on the parser; ring features will change after
-  the ring perception fix, so any trained model must be retrained.
+  Paused while the papers focus on the parser; ring features changed with the
+  ring perception rewrite, so any trained model must be retrained.
   Plan: `design/plans/2026-01-20-gnn-bitnet-implementation.md`.
 - **VME (Vulkan GPU backend).** Out of scope for now: the measured CPU
   descriptor rate matches the fused CPU+GPU pipeline, which is transfer-bound
@@ -42,6 +41,12 @@ in `design/plans/`. Performance numbers are only quoted from
 
 ## Done
 
+- **Correct ring perception.** True minimum cycle basis (SSSR), Relevant Cycles
+  and Unique Ring Families, with aromaticity and ring-size features migrated;
+  0 divergences against RingDecomposerLib on ChEMBL 36
+  (`design/specs/2026-10-11-ring-perception-urf-design.md`).
+- **Reject multigraph SMILES** (`C11`, `C12CC12`, `C1=C1`) and unclosed ring
+  closures.
 - CSR graph parser with valence validation, isotopes, tetrahedral and E/Z
   stereochemistry, multi-fragment SMILES.
 - Modular headers: core `smiles.h` plus opt-in `smiles_algorithms.h`,

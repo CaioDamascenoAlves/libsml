@@ -49,6 +49,20 @@ SmilesGraph* g = smiles_parse_ex("c1ccc2ccccc2c1",   /* naphthalene */
 printf("%d rings\n", g->ring_count);   /* 2 */
 ```
 
+## Ring perception
+
+`smiles_detect_rings` computes a true minimum cycle basis (SSSR) that is
+deterministic and independent of atom order up to Weisfeiler-Lehman symmetry,
+plus the Relevant Cycles and Unique Ring Families (URFs) of the molecule
+(`smiles_urf_*`, `smiles_atom_urfs`). `smiles_atom_smallest_ring` and
+`smiles_bond_smallest_ring` return the exact smallest ring size, and
+`smiles_urf_enumerate_cycles` streams the cycles of a family in O(n) memory.
+There are no limits on ring size or count, and the decomposition is iterative.
+On ChEMBL 36 (2,854,815 molecules) the results show 0 divergences against
+RingDecomposerLib (number of URFs, relevant cycles, URF atom and bond sets).
+See [`benchmarks/ring_oracle/README.md`](benchmarks/ring_oracle/README.md) and
+[`NOTICE`](NOTICE) for the method and attribution.
+
 ## Performance
 
 Measured on an AMD Ryzen 5 5500U (6 cores / 12 threads, AVX2), GCC
@@ -69,7 +83,7 @@ project's single source of truth for performance figures.
 perception, which returned a DFS fundamental cycle basis instead of a true
 SSSR (wrong ring sizes in fused systems). The corrected implementation (minimum
 cycle basis + Unique Ring Families, see `design/specs/`) does more work and will
-be re-benchmarked; until then, treat both rows and the full-pipeline speedups
+be re-benchmarked on an idle machine; until then, treat both rows and the full-pipeline speedups
 below as provisional.
 
 Single-thread figures are stable (±1–2%); 12-thread figures carry more variance

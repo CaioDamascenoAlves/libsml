@@ -1,65 +1,51 @@
-# ROADMAP - libsml
+# Roadmap
 
-Este roadmap define a trajetória do `libsml` de um parser acadêmico para o motor de quimioinformática mais rápido do mundo.
+This is the single plan of record for libsml. Completed and in-progress work is
+tracked here; detailed designs live in `design/specs/` and implementation plans
+in `design/plans/`. Performance numbers are only quoted from
+`benchmarks/CANONICAL_RESULTS.md`.
 
-## 2025 Q4: Fundamentos e Robustez (Concluído) ✅
-- **Meta**: 100% de compatibilidade com ChEMBL e algoritmos de grafos.
-- **Marcos**:
-  - [x] Parser CSR (Compressed Sparse Row) de alto desempenho.
-  - [x] Detecção de anéis (SSSR) e Aromaticidade.
-  - [x] Suporte completo a Isótopos e Estereoquímica E/Z.
+## Now
 
-## 2026 Q1: A Era da Performance Extrema (Atual) 🚀
-- **Meta**: Superar 10M mol/s e domar aceleração por GPU.
-- **Marcos**:
-  - [x] **VME (Vulkan Molecular Engine)**: Cálculo paralelo de propriedades.
-  - [x] **SWAR Tokenization**: 17.28M mol/s atingidos via AVX2.
-  - [x] **Parallel IO Scan**: Fim do gargalo de leitura (100M mol/s scan).
-  - [x] **API de Multi-Propriedades**: Expor LogP/TPSA/MW em despacho único.
+- **Correct ring perception.** Replace the DFS fundamental cycle basis with a
+  minimum cycle basis (SSSR), Relevant Cycles and Unique Ring Families, and
+  migrate aromaticity and ring-size features to them.
+  Design: `design/specs/2026-10-11-ring-perception-urf-design.md`.
+- **Reject multigraph SMILES** (`C11`, `C12CC12`, `C1=C1`), which OpenSMILES
+  forbids (part of the ring perception work).
+- **Re-measure** the ring-perception and full-validation throughput levels after
+  the fix, on an idle machine.
 
-## 2026 Q1-Q2: Inteligência Molecular 🧠
+## Next
 
-### Por Que BitNet 1.58-bit?
+- **First public release, `v0.1.0`**, with CHANGELOG, citation metadata and
+  release notes (plan: `design/plans/2026-10-11-repo-health-ci-cleanup.md`).
+- **Aromaticity model.** Stop trusting input aromaticity blindly (for example
+  `c1ccc1` is anti-aromatic but stays aromatic today) and evaluate fused systems
+  jointly.
+- **Parser cleanup.** Remove the write-only `current_valence` bookkeeping and the
+  orphaned `MAX_VALENCE*` tables, with a before/after throughput check.
+- **Scale validation** on 1B+ molecule datasets (ZINC20, Enamine REAL).
 
-**Problema**: Modelos tradicionais (RDKit + TensorFlow FP32) processam apenas ~50K moléculas/segundo, 340x mais lento que nosso parser.
+## Paused / future work
 
-**Solução**: BitNet 1.58-bit (Microsoft Research, 2024-2026) usa pesos ternários `{-1, 0, +1}`, substituindo multiplicação-acumulação FP32 por operações XNOR+Popcount, atingindo:
-- **16x redução de memória** (4 bytes → 2 bits/peso)
-- **20-100x speedup** via vetorização AVX2
-- **50x energia eficiente** (eliminação de FPUs)
-- **AUC-ROC >0.83** em Tox21 (vs 0.85 FP32, trade-off aceitável)
+- **GNN inference with 1.58-bit (ternary) weights** for toxicity prediction.
+  Paused while the papers focus on the parser; ring features will change after
+  the ring perception fix, so any trained model must be retrained.
+  Plan: `design/plans/2026-01-20-gnn-bitnet-implementation.md`.
+- **VME (Vulkan GPU backend).** Out of scope for now: the measured CPU
+  descriptor rate matches the fused CPU+GPU pipeline, which is transfer-bound
+  (see `benchmarks/CANONICAL_RESULTS.md`). Candidate future backend for GNN
+  inference.
+- **Bindings.** The Python binding (`bindings/python`) exists; packaging and a
+  Rust binding are future work.
 
-**Oportunidade Única**: Nenhuma biblioteca combina tokenização SIMD (~17.6M mol/s) + parse→CSR (5.3M mol/s, 12 threads) + GNN ternária. Potencial de publicação SBC 2026 e liderança em high-performance cheminformatics.
+## Done
 
-### Marcos de Implementação
-
-- **Meta**: Inferência de Redes Neurais de Grafos (GNN) em escala de bilhões.
-- **Status**: **EM ANDAMENTO** (Plano detalhado: `design/plans/2026-01-20-gnn-bitnet-implementation.md`)
-- **Timeline**: 9 semanas (2026-01-20 a 2026-03-23)
-- **Marcos**:
-  - [ ] **Sprint 1 (1 sem)**: Zero-Copy Connectivity - Extração de bonds via SIMD bit-scanning
-  - [ ] **Sprint 2 (1 sem)**: Message Passing Shader - Agregação de grafos em Vulkan compute
-  - [ ] **Sprint 3 (2 sem)**: 1.58-bit GNN - Ternary MatMul com AVX2 XNOR/Popcount
-  - [ ] **Sprint 4 (2 sem)**: End-to-End Pipeline - Tox21 training + validação (AUC-ROC >0.85)
-  - [ ] **Sprint 5 (1 sem)**: Real-time Toxicity Screening - 5M+ predições/s em ZINC20
-  - [ ] **Buffer (2 sem)**: Paper writing para SBC 2026
-
-### Arquitetura Híbrida CPU-GPU
-
-**Decisão**: Combinar Vulkan compute (message passing paralelo) + AVX2 CPU (ternary matmul).
-
-**Rationale**:
-- GPU ideal para agregação de grafos (milhares de nós/segundo)
-- CPU superior para popcount (AVX2 `_mm256_popcnt_epi64()` > GPU warp divergence)
-- APU Ryzen 5500U com unified memory elimina overhead de transferência PCIe
-
-## 2026 Q3: Escala Global e Indústria 🌍
-- **Meta**: Processamento de 100M mol/s e integração com Big Data.
-- **Marcos**:
-  - [ ] **Huge Dataset Support**: Processar ZINC20 (1B+ mols) em < 1 minuto.
-  - [ ] **DDR5/PCIe 5.0 Optimization**: Explorar largura de banda de hardware de última geração.
-  - [ ] **Python/Rust Bindings**: Trazer a performance do C para ecossistemas modernos.
-
----
-
-> "In bits we trust, in vectors we process." ⚡
+- CSR graph parser with valence validation, isotopes, tetrahedral and E/Z
+  stereochemistry, multi-fragment SMILES.
+- Modular headers: core `smiles.h` plus opt-in `smiles_algorithms.h`,
+  `smiles_properties.h`, `smiles_i18n.h`.
+- Canonical, reproducible benchmarks against RDKit and OpenBabel.
+- Continuous integration: gcc and clang with `-Werror`, ASan/UBSan, Valgrind,
+  and LaTeX builds of the papers.

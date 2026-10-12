@@ -140,12 +140,15 @@ Use conventional commits with scope:
 - [ ] All tests pass (`make test`)
 - [ ] No memory leaks (`make memcheck`)
 - [ ] Public functions have Doxygen comments
-- [ ] Update TODO.md if adding/completing major features
+- [ ] Update ROADMAP.md / CHANGELOG.md if adding/completing major features
 - [ ] Update relevant documentation if architecture changes
+
+### Design records
+Specs live in `design/specs/` and implementation plans in `design/plans/` (outside `docs/`, which is the published site).
 
 ### Test-Driven Development
 1. Write test in `tests/test_main.c`
-2. Implement feature in `include/smiles.h`
+2. Implement feature in `include/smiles.h` (or the relevant opt-in module header)
 3. Verify with `make test`
 4. Check memory safety with `make memcheck`
 
@@ -159,7 +162,7 @@ When completing a feature:
 ## Project Context
 
 ### Current Status (Ultra-Optimization Phase)
-- **Performance** (Ryzen 5 5500U, see `benchmarks/CANONICAL_RESULTS.md`): SWAR tokenization ~17.6M mol/s (no graph/validation); parse→CSR up to 5.3M mol/s (12 threads), 0.63M single-thread w/ valence default; 19–63× faster than RDKit.
+- **Performance** (Ryzen 5 5500U, see `benchmarks/CANONICAL_RESULTS.md`): SWAR tokenization ~17.6M mol/s (no graph/validation); parse→CSR up to 5.04M mol/s (12 threads, syntactic), 0.63M single-thread with default valence validation; ~19× (syntactic) to ~59× (full) faster than RDKit; ~22× vs OpenBabel. Ring-perception/full levels pending re-measurement after the SSSR/URF fix.
 - **VME Engine**: Operational Vulkan compute core for molecular descriptors.
 - **Parallel SIMD Scan**: 100M mol/s IO scan speed using AVX2.
 - **SWAR Fusion**: Vectorized parsing integrated with GPU bridge (Zero-copy).

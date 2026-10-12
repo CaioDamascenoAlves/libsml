@@ -8,8 +8,8 @@ By offloading property calculations to the GPU and using vector instructions (AV
 
 | Stage | Throughput | Implementation |
 |-------|------------|----------------|
-| Parse → CSR graph (1 thread) | 0.81M mol/s | Single-thread C99 |
-| Parse → CSR graph (12 threads) | **5.33M mol/s** | OpenMP multi-core |
+| Parse → CSR graph (1 thread) | 0.83M mol/s | Single-thread C99 |
+| Parse → CSR graph (12 threads) | **5.04M mol/s** | OpenMP multi-core |
 | SWAR tokenization | ~17.6M mol/s | AVX2 SWAR (no graph/validation) |
 | SIMD boundary scan | ~106M mol/s | Parallel AVX2 pre-scan |
 

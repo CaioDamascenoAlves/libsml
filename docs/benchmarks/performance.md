@@ -1,22 +1,24 @@
 # Performance Benchmarks
 
-> **SWAR tokenization**: ~17.6M mol/s · **Parse → CSR graph**: up to 5.3M mol/s (12 threads)
+> **SWAR tokenization**: ~17.6M mol/s · **Parse → CSR graph**: up to 5.0M mol/s (12 threads)
 > **Hardware**: AMD Ryzen 5 5500U APU (Zen 3) · **Dataset**: ChEMBL Full (2.85M molecules)
 > Reproducible numbers: [`benchmarks/CANONICAL_RESULTS.md`](https://github.com/CaioDamascenoAlves/libsml/blob/master/benchmarks/CANONICAL_RESULTS.md)
 
 ## Parsing Throughput
 
-libsml combines AVX2 vectorization, zero-copy memory mapping and multi-threading. Two distinct numbers must not be conflated: the **SWAR tokenizer** reaches ~17.6M mol/s (atom/boundary tokenization only — no graph, no chemical validation), while **full parsing into a CSR molecular graph** reaches up to **5.3M mol/s on 12 threads** (0.81M single-thread). The ChEMBL database (2.85M) is tokenized in ~0.16 s and fully parsed to CSR in ~0.54 s (12 threads).
+libsml combines AVX2 vectorization, zero-copy memory mapping and multi-threading. Two distinct numbers must not be conflated: the **SWAR tokenizer** reaches ~17.6M mol/s (atom/boundary tokenization only — no graph, no chemical validation), while **full parsing into a CSR molecular graph** reaches up to **5.0M mol/s on 12 threads** (0.83M single-thread). The ChEMBL database (2.85M) is tokenized in ~0.16 s and fully parsed to CSR in ~0.57 s (12 threads).
 
 ## Throughput by stage (ChEMBL 2.85M, 100% parse success)
 
 | Stage | 1 thread | 12 threads |
 |-------|----------|------------|
-| Parse → CSR graph (syntactic) | 0.81M mol/s | **5.33M mol/s** |
-| Parse + valence validation (default) | 0.63M mol/s | 4.10M mol/s |
-| Full (+ rings + aromaticity) | 0.42M mol/s | 2.78M mol/s |
+| Parse → CSR graph (syntactic) | 0.83M mol/s | **5.04M mol/s** |
+| Parse + valence validation (default) | 0.63M mol/s | 3.77M mol/s |
+| Full (+ rings + aromaticity) † | 0.42M mol/s | 2.70M mol/s |
 | SWAR tokenization (no graph/validation) | — | ~17.6M mol/s |
 | SIMD boundary scan | — | ~106M mol/s |
+
+† Provisional: measured with the previous ring perception, which did not compute a true SSSR. Pending re-measurement after the ring perception fix.
 
 ## Deep Hardware Exploitation
 
@@ -30,8 +32,10 @@ The secret to these numbers isn't "more hardware," but **better hardware utiliza
 
 | Comparison (Tox21, single-thread) | libsml | RDKit 2025.09.3 | Gain |
 |-----------------------------------|--------|-----------------|------|
-| Syntactic parse | 1.333M mol/s | 69,458 (`sanitize=False`) | **~19×** |
-| Full validated pipeline | 0.722M mol/s | 11,521 (`sanitize=True`) | **~63×** |
+| Syntactic parse | 1.350M mol/s | 69,694 (`sanitize=False`) | **~19×** |
+| Full validated pipeline † | 0.700M mol/s | 11,775 (`sanitize=True`) | **~59×** |
+
+† Provisional: measured with the previous ring perception, which did not compute a true SSSR. Pending re-measurement after the ring perception fix.
 
 ## Profiling the Limits
 

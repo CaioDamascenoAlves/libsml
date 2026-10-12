@@ -166,7 +166,8 @@ The current focus is the parser and its validated chemistry. Planned next:
 - [Known limitations (PT-BR)](docs/pt-BR/guide/limitacoes.md)
 - [API reference](docs/api/reference.md)
 - [Contributing](CONTRIBUTING.md)
-- [Roadmap / TODO](TODO.md)
+- [Roadmap](ROADMAP.md)
+- [Changelog](CHANGELOG.md)
 
 ## Citation
 

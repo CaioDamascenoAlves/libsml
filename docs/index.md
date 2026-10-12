@@ -7,9 +7,9 @@ libsml is a blazingly fast, header-only SMILES parser that outperforms industry-
 ## Why libsml?
 
 ### Performance First
-- **Up to 5.3M mol/s** parsing SMILES → CSR graph (12 threads) 🚀
+- **Up to 5.0M mol/s** parsing SMILES → CSR graph (12 threads)
 - **~17.6M mol/s** SWAR tokenization (no graph/validation)
-- **19–63× faster** than RDKit (syntactic parse to full validated pipeline)
+- **19–59× faster** than RDKit (syntactic parse to full validated pipeline)
 - **Hardware Accelerated**: Vulkan Molecular Engine (VME)
 - **Vectorized Parsing**: SWAR (AVX2) technology
 
@@ -21,13 +21,15 @@ Performance on ChEMBL Full dataset (2.85M molecules):
 
 | Stage (100% parse success) | 1 thread | 12 threads |
 |----------------------------|----------|------------|
-| Parse → CSR graph (syntactic) | 0.81M mol/s | **5.33M mol/s** |
-| Parse + valence validation (default) | 0.63M mol/s | 4.10M mol/s |
-| Full (+ rings + aromaticity) | 0.42M mol/s | 2.78M mol/s |
+| Parse → CSR graph (syntactic) | 0.83M mol/s | **5.04M mol/s** |
+| Parse + valence validation (default) | 0.63M mol/s | 3.77M mol/s |
+| Full (+ rings + aromaticity) † | 0.42M mol/s | 2.70M mol/s |
 | SWAR tokenization (no graph/validation) | — | ~17.6M mol/s |
 | SIMD boundary scan | — | ~106M mol/s |
 
-vs **RDKit 2025.09.3** (Tox21, single-thread): ~19× at syntactic parsing (`sanitize=False`), ~63× at the full validated pipeline (`sanitize=True`). Reproducible in [`CANONICAL_RESULTS.md`](https://github.com/CaioDamascenoAlves/libsml/blob/master/benchmarks/CANONICAL_RESULTS.md).
+† Provisional: measured with the previous ring perception, which did not compute a true SSSR. Pending re-measurement after the ring perception fix.
+
+vs **RDKit 2025.09.3** (Tox21, single-thread): ~19× at syntactic parsing (`sanitize=False`), ~59× at the full validated pipeline (`sanitize=True`, provisional †). Reproducible in [`CANONICAL_RESULTS.md`](https://github.com/CaioDamascenoAlves/libsml/blob/master/benchmarks/CANONICAL_RESULTS.md).
 
 Hardware: AMD Ryzen 5 5500U APU (Zen 3), 20GB RAM, Vulkan 1.2
 

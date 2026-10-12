@@ -4,7 +4,7 @@ Biblioteca de análisis SMILES de alto rendimiento en C
 
 ## Características Principales
 
-- **Rápido**: parse → grafo CSR a hasta 5,3M mol/s (12 threads); 19–63× más rápido que RDKit
+- **Rápido**: parse → grafo CSR a hasta 5,0M mol/s (12 threads); 19–59× más rápido que RDKit
 - **Ligero**: Header-only, cero dependencias
 - **Portable**: C99 puro
 - **Multilingüe**: Mensajes de error en 3 idiomas (en, pt-BR, es)
@@ -47,8 +47,10 @@ Benchmark en el dataset Tox21 (7.831 moléculas):
 |------------|------------|---------|
 | Comparación (single-thread) | libsml | RDKit 2025.09.3 | Speedup |
 |-----------------------------|--------|-----------------|---------|
-| Parsing sintáctico | 1.333.000 mol/s | 69.458 (`sanitize=False`) | **~19×** |
-| Pipeline completo (valencia+anillos+aromaticidad) | 722.000 mol/s | 11.521 (`sanitize=True`) | **~63×** |
+| Parsing sintáctico | 1.350.000 mol/s | 69.694 (`sanitize=False`) | **~19×** |
+| Pipeline completo (valencia+anillos+aromaticidad) † | 700.000 mol/s | 11.775 (`sanitize=True`) | **~59×** |
+
+† Provisional: medido con la percepción de anillos anterior, que no calculaba un SSSR verdadero. Se medirá de nuevo tras la corrección.
 
 ## Accesibilidad
 

@@ -29,7 +29,7 @@ benchmarks/
 - Average latency: microseconds/molecule
 - Success rate: percentage of successfully parsed molecules
 
-**Expected Performance**: ~1.33M mol/s syntactic parse (single-thread, Tox21), ~19–63× faster than RDKit depending on validation level. See [`CANONICAL_RESULTS.md`](CANONICAL_RESULTS.md).
+**Expected Performance**: ~1.35M mol/s syntactic parse (single-thread, Tox21), ~19–59× faster than RDKit depending on validation level. See [`CANONICAL_RESULTS.md`](CANONICAL_RESULTS.md).
 
 ### 2. Canonicalization Benchmark
 **Source**: `src/benchmark_canonicalization.c`  

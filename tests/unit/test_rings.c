@@ -119,6 +119,36 @@ static void test_giant_ring_and_fragments(void) {
     smiles_graph_free(g);
 }
 
+typedef struct { const SmilesGraph* g; int count; int size; bool ordered; } EnumCheck;
+
+static bool enum_cb(const int* atoms, int size, void* ctx) {
+    EnumCheck* c = (EnumCheck*)ctx;
+    c->count++;
+    if (size != c->size || !rt_is_ordered_cycle(c->g, atoms, size)) c->ordered = false;
+    return true;
+}
+
+static void test_enumeration(void) {
+    SmilesGraph* g = rings_of("C1Cc2ccc(cc2)CCc2ccc1cc2");
+    int big = -1;
+    for (int u = 0; u < smiles_urf_count(g); u++) if (smiles_urf_size(g, u) == 12) big = u;
+    RT_CHECK(big >= 0 && smiles_urf_cycle_count(g, big) == 4.0, "paracyclophane 12-ring URF has 4 cycles");
+    EnumCheck c = { g, 0, 12, true };
+    RT_CHECK(smiles_urf_enumerate_cycles(g, big, 100, enum_cb, &c) == 4 && c.count == 4 && c.ordered,
+             "enumerates 4 ordered 12-cycles");
+    c.count = 0;
+    RT_CHECK(smiles_urf_enumerate_cycles(g, big, 4, enum_cb, &c) == 4, "cap equal to count is not truncation");
+    c.count = 0;
+    RT_CHECK(smiles_urf_enumerate_cycles(g, big, 2, enum_cb, &c) == -1 && c.count == 2, "cap 2 truncates");
+    RT_CHECK(smiles_urf_enumerate_cycles(g, 99, 10, enum_cb, &c) == -2, "invalid URF");
+    RT_CHECK(smiles_urf_enumerate_cycles(NULL, 0, 10, enum_cb, &c) == -2, "NULL graph");
+    smiles_graph_free(g);
+    g = rings_of("C1CCCCC1");
+    c.count = 0; c.size = 6; c.g = g; c.ordered = true;
+    RT_CHECK(smiles_urf_enumerate_cycles(g, 0, 10, enum_cb, &c) == 1 && c.ordered, "single ring enumerates itself");
+    smiles_graph_free(g);
+}
+
 int main(void) {
     printf("=== Ring perception: public API ===\n");
     test_api_null_and_acyclic();
@@ -127,6 +157,7 @@ int main(void) {
     test_smallest_rings();
     test_idempotent();
     test_giant_ring_and_fragments();
+    test_enumeration();
     printf(rt_failures ? "  %d failure(s)\n" : "  all ring API tests passed\n", rt_failures);
     return rt_failures == 0 ? 0 : 1;
 }

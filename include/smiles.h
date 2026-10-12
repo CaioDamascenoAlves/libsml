@@ -3047,6 +3047,132 @@ out:
     return ok;
 }
 
+/* Up to `cap` shortest paths r -> v in the restricted DAG, each stored as
+ * len = dist[v] + 1 local vertices starting at r. Returns the number stored
+ * (never more than cap). */
+static int smiles__ring_dag_paths(const SmilesRingLocal* L, int r, int v, const int* dist,
+                                  const unsigned char* reach, int cap, int* out,
+                                  int* stack_v, int* stack_k, int* cur) {
+    int len = dist[v] + 1, count = 0, sp = 0;
+    stack_v[sp] = v; stack_k[sp] = L->row[v]; cur[len - 1] = v; sp++;
+    while (sp > 0 && count < cap) {
+        int y = stack_v[sp - 1];
+        if (y == r) {
+            memcpy(out + (size_t)count * (size_t)len, cur, (size_t)len * sizeof(int));
+            count++;
+            sp--;
+            continue;
+        }
+        int k = stack_k[sp - 1], found = -1;
+        while (k < L->row[y + 1]) {
+            int z = L->col[k++];
+            if ((z == r || reach[z]) && dist[z] + 1 == dist[y]) { found = z; break; }
+        }
+        stack_k[sp - 1] = k;
+        if (found < 0) { sp--; continue; }
+        stack_v[sp] = found; stack_k[sp] = L->row[found]; cur[len - 1 - sp] = found; sp++;
+    }
+    return count;
+}
+
+int smiles_urf_enumerate_cycles(const SmilesGraph* graph, int urf, int max_cycles,
+                                SmilesCycleCallback callback, void* ctx) {
+    const SmilesRingInfo* ri = smiles__ring_info_for_urf(graph, urf);
+    if (!ri || max_cycles < 0 || !callback) return -2;
+    int n = graph->num_atoms, delivered = 0, result = 0;
+    int* loc = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
+    int* atoms = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
+    if (!loc || !atoms) { SMILES_FREE(loc); SMILES_FREE(atoms); return -2; }
+    for (int i = 0; i < n; i++) loc[i] = -1;
+    for (int f = 0; f < ri->num_rcfs && result == 0; f++) {
+        if (ri->rcf_urf[f] != urf) continue;
+        const int* d = ri->rcf_desc + 6 * f;   /* sys, r, p, q, x, length */
+        int sys = d[0], w = d[5];
+        SmilesRingLocal L;
+        if (!smiles__ring_local_build(graph, ri->sys_edges + ri->sys_edge_ptr[sys],
+                                      ri->sys_edge_ptr[sys + 1] - ri->sys_edge_ptr[sys],
+                                      ri->atom_rank, loc, &L)) { result = -2; break; }
+        if (d[4] == -2) {   /* single-cycle system */
+            uint64_t* all = (uint64_t*)SMILES_CALLOC((size_t)L.words + 1, sizeof(uint64_t));
+            int* order = (int*)SMILES_MALLOC(3 * ((size_t)L.n + 1) * sizeof(int));
+            if (!all || !order) { result = -2; }
+            else if (delivered == max_cycles) { result = -1; }
+            else {
+                for (int e = 0; e < L.m; e++) smiles__ring_set_bit(all, e);
+                smiles__ring_cycle_order(&L, all, order, order + L.n, order + 2 * L.n);
+                for (int i = 0; i < w; i++) atoms[i] = L.gv[order[i]];
+                delivered++;
+                if (!callback(atoms, w, ctx)) result = -1;
+            }
+            SMILES_FREE(all); SMILES_FREE(order);
+            smiles__ring_local_free(&L);
+            continue;
+        }
+        int r = -1, p = -1, q = -1, x = -1;
+        for (int i = 0; i < L.n; i++) {
+            if (L.gv[i] == d[1]) r = i;
+            if (L.gv[i] == d[2]) p = i;
+            if (L.gv[i] == d[3]) q = i;
+            if (d[4] >= 0 && L.gv[i] == d[4]) x = i;
+        }
+        size_t ln = (size_t)L.n;
+        int* dist = (int*)SMILES_MALLOC((ln + 1) * sizeof(int));
+        int* pred = (int*)SMILES_MALLOC((ln + 1) * sizeof(int));
+        unsigned char* reach = (unsigned char*)SMILES_MALLOC(ln + 1);
+        double* np = (double*)SMILES_MALLOC((ln + 1) * sizeof(double));
+        int* queue = (int*)SMILES_MALLOC((ln + 1) * sizeof(int));
+        unsigned char* color = (unsigned char*)SMILES_MALLOC(ln + 1);
+        int* sv = (int*)SMILES_MALLOC((ln + 1) * sizeof(int));
+        int* sk = (int*)SMILES_MALLOC((ln + 1) * sizeof(int));
+        int* cur = (int*)SMILES_MALLOC((ln + 1) * sizeof(int));
+        int* mark = (int*)SMILES_CALLOC(ln + 1, sizeof(int));
+        int* pp = NULL; int* pq = NULL;
+        if (!dist || !pred || !reach || !np || !queue || !color || !sv || !sk || !cur || !mark) result = -2;
+        if (result == 0) {
+            smiles__ring_bfs_root(&L, r, dist, pred, reach, np, queue, color);
+            int remaining = max_cycles - delivered;
+            double cp = np[p] < (double)remaining + 1.0 ? np[p] : (double)remaining + 1.0;
+            double cq = np[q] < (double)remaining + 1.0 ? np[q] : (double)remaining + 1.0;
+            int capp = (int)cp, capq = (int)cq;
+            int lp = dist[p] + 1, lq = dist[q] + 1;
+            pp = (int*)SMILES_MALLOC(((size_t)capp * (size_t)lp + 1) * sizeof(int));
+            pq = (int*)SMILES_MALLOC(((size_t)capq * (size_t)lq + 1) * sizeof(int));
+            if (!pp || !pq) result = -2;
+            if (result == 0) {
+                int npp = smiles__ring_dag_paths(&L, r, p, dist, reach, capp, pp, sv, sk, cur);
+                int npq = smiles__ring_dag_paths(&L, r, q, dist, reach, capq, pq, sv, sk, cur);
+                int stamp = 0;
+                for (int a = 0; a < npp && result == 0; a++) {
+                    for (int b = 0; b < npq && result == 0; b++) {
+                        const int* A = pp + (size_t)a * (size_t)lp;
+                        const int* Bq = pq + (size_t)b * (size_t)lq;
+                        stamp++;
+                        bool simple = true;
+                        for (int i = 1; i < lp; i++) mark[A[i]] = stamp;
+                        for (int i = 1; i < lq && simple; i++) if (mark[Bq[i]] == stamp) simple = false;
+                        if (x >= 0 && mark[x] == stamp) simple = false;
+                        if (!simple) continue;
+                        if (delivered == max_cycles) { result = -1; break; }
+                        int k = 0;
+                        for (int i = 0; i < lp; i++) atoms[k++] = L.gv[A[i]];
+                        if (x >= 0) atoms[k++] = L.gv[x];
+                        for (int i = lq - 1; i >= 1; i--) atoms[k++] = L.gv[Bq[i]];
+                        delivered++;
+                        if (!callback(atoms, k, ctx)) result = -1;
+                    }
+                }
+            }
+        }
+        SMILES_FREE(dist); SMILES_FREE(pred); SMILES_FREE(reach); SMILES_FREE(np);
+        SMILES_FREE(queue); SMILES_FREE(color); SMILES_FREE(sv); SMILES_FREE(sk);
+        SMILES_FREE(cur); SMILES_FREE(mark); SMILES_FREE(pp); SMILES_FREE(pq);
+        smiles__ring_local_free(&L);
+    }
+    SMILES_FREE(loc);
+    SMILES_FREE(atoms);
+    return result == 0 ? delivered : result;
+}
+
 /* ===== AROMATICITY DETECTION (Hückel Rule) ===== */
 
 /**

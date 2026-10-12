@@ -1042,42 +1042,9 @@ SmilesGraph* smiles_parse_internal(const char* smiles_string, SmilesArena* arena
                     state.current_valence[state.last_atom] += bond_valence;
                     state.current_valence[atom_idx] += bond_valence;
 
-                    /* Only validate inline for bracketed atoms with explicit H
-                     * For organic atoms (C, N, O without brackets), H is inferred later */
-
-                    /* Determine valence limit for EACH atom based on its own aromaticity (not bond type) */
-                    int max_valence1 = state.atoms[state.last_atom].is_aromatic ?
-                        MAX_VALENCE_AROMATIC[state.atoms[state.last_atom].type] :
-                        MAX_VALENCE[state.atoms[state.last_atom].type];
-                    max_valence1 += state.atoms[state.last_atom].charge;
-
-                    int max_valence2 = state.atoms[atom_idx].is_aromatic ?
-                        MAX_VALENCE_AROMATIC[state.atoms[atom_idx].type] :
-                        MAX_VALENCE[state.atoms[atom_idx].type];
-                    max_valence2 += state.atoms[atom_idx].charge;
-
-                    /* Special handling for hypervalent atoms */
-                    if (state.atoms[state.last_atom].type == SMILES_ATOM_S) max_valence1 = 6;
-                    if (state.atoms[state.last_atom].type == SMILES_ATOM_P) max_valence1 = 5;
-                    /* N+ can have valence 4 (nitro groups, ammonium) */
-                    if (state.atoms[state.last_atom].type == SMILES_ATOM_N && state.atoms[state.last_atom].charge > 0) {
-                        max_valence1 = 4;
-                    }
-
-                    if (state.atoms[atom_idx].type == SMILES_ATOM_S) max_valence2 = 6;
-                    if (state.atoms[atom_idx].type == SMILES_ATOM_P) max_valence2 = 5;
-                    /* N+ can have valence 4 (nitro groups, ammonium) */
-                    if (state.atoms[atom_idx].type == SMILES_ATOM_N && state.atoms[atom_idx].charge > 0) {
-                        max_valence2 = 4;
-                    }
-
-                    /* TEMPORARY: Disable inline validation - validate post-parse instead
-                     * (Implicit H not yet inferred during parsing)
-                    if (valence1 > max_valence1 || valence2 > max_valence2) {
-                        error = true;
-                        break;
-                    }
-                    */
+                    /* Valence is validated after parsing (smiles_validate_valence),
+                     * once implicit hydrogens are known; nitro groups and other
+                     * charge-separated forms would be rejected inline. */
                 }
             }
             state.last_atom = atom_idx;
@@ -1145,38 +1112,6 @@ SmilesGraph* smiles_parse_internal(const char* smiles_string, SmilesArena* arena
                     }
                     state.current_valence[state.last_atom] += ring_bond_valence;
                     state.current_valence[other_atom_idx] += ring_bond_valence;
-                    /* Determine valence limit for EACH atom based on its own aromaticity (not bond type) */
-                    int max_valence1 = state.atoms[state.last_atom].is_aromatic ?
-                        MAX_VALENCE_AROMATIC[state.atoms[state.last_atom].type] :
-                        MAX_VALENCE[state.atoms[state.last_atom].type];
-                    max_valence1 += state.atoms[state.last_atom].charge;
-
-                    int max_valence2 = state.atoms[other_atom_idx].is_aromatic ?
-                        MAX_VALENCE_AROMATIC[state.atoms[other_atom_idx].type] :
-                        MAX_VALENCE[state.atoms[other_atom_idx].type];
-                    max_valence2 += state.atoms[other_atom_idx].charge;
-
-                    /* Special handling for hypervalent atoms */
-                    if (state.atoms[state.last_atom].type == SMILES_ATOM_S) max_valence1 = 6;
-                    if (state.atoms[state.last_atom].type == SMILES_ATOM_P) max_valence1 = 5;
-                    /* N+ can have valence 4 (nitro groups, ammonium) */
-                    if (state.atoms[state.last_atom].type == SMILES_ATOM_N && state.atoms[state.last_atom].charge > 0) {
-                        max_valence1 = 4;
-                    }
-
-                    if (state.atoms[other_atom_idx].type == SMILES_ATOM_S) max_valence2 = 6;
-                    if (state.atoms[other_atom_idx].type == SMILES_ATOM_P) max_valence2 = 5;
-                    /* N+ can have valence 4 (nitro groups, ammonium) */
-                    if (state.atoms[other_atom_idx].type == SMILES_ATOM_N && state.atoms[other_atom_idx].charge > 0) {
-                        max_valence2 = 4;
-                    }
-
-                    /* TEMPORARY: Disable inline validation - validate post-parse instead
-                    if (valence1 > max_valence1 || valence2 > max_valence2) {
-                        error = true;
-                        break;
-                    }
-                    */
                 }
                 state.rings[ring_num].atom_idx = -1;
             }

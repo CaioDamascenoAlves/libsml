@@ -122,6 +122,8 @@ typedef enum {
     SMILES_ERR_DUPLICATE_RING_NUMBER = 202,
     SMILES_ERR_INVALID_BOND_SYNTAX = 203,
     SMILES_ERR_EMPTY_INPUT = 204,
+    SMILES_ERR_DUPLICATE_BOND = 205,
+    SMILES_ERR_SELF_BOND = 206,
     
     /* Semantic/Chemical errors (300-399) */
     SMILES_ERR_VALENCE_EXCEEDED = 300,
@@ -1102,6 +1104,24 @@ SmilesGraph* smiles_parse_internal(const char* smiles_string, SmilesArena* arena
             } else {
                 int other_atom_idx = state.rings[ring_num].atom_idx;
                 SmilesBondType bond = state.rings[ring_num].bond_type;
+                /* OpenSMILES forbids a ring bond from an atom to itself and a
+                 * second bond between an already bonded pair (multigraph). */
+                if (other_atom_idx == state.last_atom) {
+                    error = true;
+                    break;
+                }
+                bool duplicate_bond = false;
+                for (int k = 0; k < state.num_edges; k++) {
+                    if (state.edges[k].from == state.last_atom &&
+                        state.edges[k].to == other_atom_idx) {
+                        duplicate_bond = true;
+                        break;
+                    }
+                }
+                if (duplicate_bond) {
+                    error = true;
+                    break;
+                }
                 // NOTA: Estereoquímica de anel não é suportada aqui também
                 add_edge(&state, state.last_atom, other_atom_idx, bond, pending_bond_stereo); 
                 add_edge(&state, other_atom_idx, state.last_atom, bond, pending_bond_stereo);
@@ -1124,6 +1144,16 @@ SmilesGraph* smiles_parse_internal(const char* smiles_string, SmilesArena* arena
             }
             pending_bond = SMILES_BOND_SINGLE;
             pending_bond_stereo = SMILES_BOND_STEREO_NONE; // Reset
+        }
+    }
+
+    /* A ring-closure digit that was opened but never closed is invalid. */
+    if (!error) {
+        for (int i = 0; i < 100; i++) {
+            if (state.rings[i].atom_idx != -1) {
+                error = true;
+                break;
+            }
         }
     }
 

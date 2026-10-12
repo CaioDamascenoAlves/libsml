@@ -25,7 +25,7 @@ static SmilesGraph* parse0(const char* smi) {
 static void test_wl_benzene_single_class(void) {
     SmilesGraph* g = parse0("c1ccccc1");
     int rank[6];
-    RT_CHECK(smiles__ring_wl_ranks(g, rank), "wl ok");
+    RT_CHECK(smiles__ring_wl_ranks(g, 0, rank), "wl ok");
     for (int i = 0; i < 6; i++) RT_CHECK(rank[i] == 0, "benzene atom %d rank %d", i, rank[i]);
     smiles_graph_free(g);
 }
@@ -33,7 +33,7 @@ static void test_wl_benzene_single_class(void) {
 static void test_wl_toluene_classes(void) {
     SmilesGraph* g = parse0("Cc1ccccc1");   /* 0 methyl, 1 ipso, 2/6 ortho, 3/5 meta, 4 para */
     int r[7];
-    RT_CHECK(smiles__ring_wl_ranks(g, r), "wl ok");
+    RT_CHECK(smiles__ring_wl_ranks(g, 0, r), "wl ok");
     RT_CHECK(r[2] == r[6] && r[3] == r[5], "symmetric pairs share ranks");
     RT_CHECK(r[0] != r[1] && r[1] != r[2] && r[2] != r[3] && r[3] != r[4] && r[0] != r[4],
              "five distinct classes");
@@ -47,7 +47,7 @@ static void test_wl_permutation_invariant(void) {
     for (int i = 0; i < n; i++) perm[i] = i;
     rt_shuffle(perm, n, &seed);
     SmilesGraph* h = rt_permute(g, perm);
-    RT_CHECK(smiles__ring_wl_ranks(g, r1) && smiles__ring_wl_ranks(h, r2), "wl ok");
+    RT_CHECK(smiles__ring_wl_ranks(g, 0, r1) && smiles__ring_wl_ranks(h, 0, r2), "wl ok");
     for (int i = 0; i < n; i++) RT_CHECK(r1[i] == r2[perm[i]], "rank of atom %d invariant", i);
     smiles_graph_free(g);
     smiles_graph_free(h);
@@ -149,7 +149,7 @@ static bool solve_totals(const char* smi, int* nu_out, int* rc_out, int* urf_out
     for (int i = 0; i < n; i++) loc[i] = -1;
     smiles__ring_twins(g, twin);
     SmilesRingSystems s;
-    bool ok = smiles__ring_decompose(g, twin, &s) && smiles__ring_wl_ranks(g, rank);
+    bool ok = smiles__ring_decompose(g, twin, &s) && smiles__ring_wl_ranks(g, 0, rank);
     int nu_t = 0, urf_t = 0, k = 0;
     double rc_t = 0;
     for (int i = 0; ok && i < s.num_systems; i++) {

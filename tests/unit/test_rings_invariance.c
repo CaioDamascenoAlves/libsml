@@ -85,14 +85,16 @@ static char* ring_signature(const SmilesGraph* g, const int* map, bool with_sssr
     return out;
 }
 
+/* Judge discreteness from the ranks smiles_detect_rings actually used:
+ * atom_rank NULL means every ring system is a single cycle, so the SSSR is
+ * unique and its atom sets can be compared; otherwise the SSSR is canonical
+ * only if every atom received a distinct rank. */
 static bool wl_discrete(const SmilesGraph* g) {
     int n = g->num_atoms;
-    int* r = (int*)malloc(((size_t)n + 1) * sizeof(int));
-    bool ok = smiles__ring_wl_ranks(g, r);
+    if (!g->ring_info || !g->ring_info->atom_rank) return true;
     int maxr = -1;
-    for (int i = 0; i < n; i++) if (r[i] > maxr) maxr = r[i];
-    free(r);
-    return ok && maxr == n - 1;
+    for (int i = 0; i < n; i++) if (g->ring_info->atom_rank[i] > maxr) maxr = g->ring_info->atom_rank[i];
+    return maxr == n - 1;
 }
 
 static int checked = 0;

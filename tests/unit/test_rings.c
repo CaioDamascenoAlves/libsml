@@ -206,6 +206,26 @@ static void test_enumeration_contract(void) {
     smiles_graph_free(g);
 }
 
+/* Regression: WL refinement must not iterate to a global fixpoint over a long
+ * acyclic tail (bounded by the largest nu >= 2 ring system). */
+static void test_long_chain_with_bicycle(void) {
+    const int tail = 20000;
+    char* smi = (char*)malloc((size_t)tail + 11);
+    RT_CHECK(smi != NULL, "allocate long-chain SMILES");
+    if (!smi) return;
+    memcpy(smi, "C1CC2CC1C2", 10);
+    memset(smi + 10, 'C', (size_t)tail);
+    smi[10 + tail] = '\0';
+    SmilesGraph* g = smiles_parse_ex(smi, SMILES_PARSE_SYNTAX_ONLY);
+    RT_CHECK(g != NULL, "bicycle + %d-carbon chain parses", tail);
+    if (g) {
+        RT_CHECK(smiles_detect_rings(g), "bicycle + long chain: detect ok");
+        RT_CHECK(g->ring_count == 2, "bicycle + long chain: ring_count %d (expected 2)", g->ring_count);
+        smiles_graph_free(g);
+    }
+    free(smi);
+}
+
 int main(void) {
     printf("=== Ring perception: public API ===\n");
     test_api_null_and_acyclic();
@@ -216,6 +236,7 @@ int main(void) {
     test_giant_ring_and_fragments();
     test_enumeration();
     test_enumeration_contract();
+    test_long_chain_with_bicycle();
     printf(rt_failures ? "  %d failure(s)\n" : "  all ring API tests passed\n", rt_failures);
     return rt_failures == 0 ? 0 : 1;
 }

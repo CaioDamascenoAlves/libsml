@@ -248,7 +248,8 @@ typedef struct SmilesRingInfo {
     int* urf_atoms;         /* atoms of each URF, ascending */
     int* urf_bond_ptr;      /* [num_urfs + 1] offsets into urf_bonds */
     int* urf_bonds;         /* CSR slot (direction u < v) of each bond, ascending */
-    double* urf_rc_count;   /* [num_urfs] relevant cycles; INFINITY if not representable */
+    double* urf_rc_count;   /* [num_urfs] relevant cycles; exact up to 2^53, rounded
+                               above that, INFINITY on overflow */
     int* atom_urf_ptr;      /* [num_atoms + 1] offsets into atom_urfs */
     int* atom_urfs;         /* URF ids containing each atom, ascending */
     int* atom_min_ring;     /* [num_atoms] smallest relevant cycle through the atom, 0 = acyclic */
@@ -338,12 +339,19 @@ void smiles_print_graph(const SmilesGraph* graph);
  * @note SSSR choice is deterministic and independent of atom order except among
  *       atoms Weisfeiler-Lehman refinement cannot separate; use URFs (not the
  *       SSSR) for order-invariant features. Rejects non-simple graphs.
- * @param graph Parsed molecular graph (modified in place; idempotent)
+ * @note Idempotent for an unchanged graph. Calling it again after
+ *       smiles_detect_aromaticity (which may extend is_aromatic, one of the WL
+ *       initial labels) can select a different, equally minimal SSSR; URFs,
+ *       relevant cycles and smallest rings are unaffected.
+ * @param graph Parsed molecular graph (modified in place)
  * @return true on success (ring_info NULL for acyclic graphs); false for NULL,
  *         an empty graph, a non-simple graph or allocation failure (then no
  *         ring data is kept)
- * @complexity O(V + E) acyclic; per ring system with nu >= 2, O(n(n + m)) plus
- *             O(F nu m / 64), F = cycle families (F <= 2m^2 + nu n)
+ * @complexity O(V + E) acyclic; if some ring system has nu >= 2, plus
+ *             O(k (V + E) log V) for WL refinement, k <= the vertex count of
+ *             the largest such system; per ring system with nu >= 2,
+ *             O(n(n + m)) plus O(F nu m / 64), F = cycle families
+ *             (F <= 2m^2 + nu n)
  * @reference Vismara (1997) doi:10.37236/1294; Kolodzik et al. (2012)
  *            doi:10.1021/ci200629w; Flachsenberg et al. (2017) doi:10.1021/acs.jcim.6b00736
  */
@@ -423,7 +431,8 @@ int smiles_urf_bonds(const SmilesGraph* graph, int urf, const int** edges);
  * @brief Number of relevant cycles in a URF
  * @param graph Molecular graph
  * @param urf URF index
- * @return Cycle count (INFINITY if not representable), or -1.0 for invalid input
+ * @return Cycle count (exact up to 2^53, rounded above that, INFINITY on
+ *         overflow), or -1.0 for invalid input
  * @complexity O(1)
  */
 double smiles_urf_cycle_count(const SmilesGraph* graph, int urf);
@@ -1040,7 +1049,7 @@ static void build_csr(SmilesGraph* graph, Edge* edges, int num_edges, int num_at
     }
 
     /* Fill col_indices and bond_types */
-    int* current = (int*)calloc(num_atoms, sizeof(int));
+    int* current = (int*)calloc((size_t)(num_atoms > 0 ? num_atoms : 1), sizeof(int));
     for (int i = 0; i < num_edges; i++) {
         int from = edges[i].from;
         int pos = graph->row_ptr[from] + current[from];
@@ -1910,10 +1919,13 @@ static int smiles__ring_dense_ranks(const int* idx, int n, int* rank,
  * labelled graph (element, charge, isotope, input aromaticity, degree, explicit
  * H, bond orders), never on atom order, except among atoms the refinement
  * cannot separate. Integer-only: identical on every platform.
+ * Stops when the partition is stable or after max_rounds refinement rounds
+ * (max_rounds <= 0: unlimited); the partition after any fixed number of
+ * rounds is itself permutation invariant.
  * @return false on allocation failure
- * @complexity O(k (V + E) log V), k = rounds until the partition is stable (k <= V)
+ * @complexity O(k (V + E) log V), k = min(max_rounds, rounds until stable) (k <= V)
  */
-bool smiles__ring_wl_ranks(const SmilesGraph* g, int* rank) {
+bool smiles__ring_wl_ranks(const SmilesGraph* g, int max_rounds, int* rank) {
     int n = g->num_atoms;
     if (n <= 0) return true;
     int maxdeg = 0;
@@ -1946,7 +1958,7 @@ bool smiles__ring_wl_ranks(const SmilesGraph* g, int* rank) {
     }
     smiles__ring_sort(idx, tmp, n, smiles__ring_cmp_rows, &ctx);
     int classes = smiles__ring_dense_ranks(idx, n, rank, smiles__ring_cmp_rows, &ctx);
-    for (;;) {
+    for (int round = 0; max_rounds <= 0 || round < max_rounds; round++) {
         for (int v = 0; v < n; v++) {
             int* r = rows + (size_t)v * (size_t)width;
             int d = 0;
@@ -2977,7 +2989,7 @@ bool smiles_detect_rings(SmilesGraph* graph) {
     /* nu per system; WL ranks only if some system has nu >= 2 */
     sys_nu = (int*)SMILES_MALLOC(((size_t)sys.num_systems + 1) * sizeof(int));
     if (!sys_nu) { ok = false; goto out; }
-    bool need_rank = false;
+    int wl_rounds = 0;   /* largest vertex count among systems with nu >= 2 */
     for (int s = 0; s < sys.num_systems; s++) {
         int nv = 0;
         for (int k = sys.edge_ptr[s]; k < sys.edge_ptr[s + 1]; k++) {
@@ -2989,11 +3001,11 @@ bool smiles_detect_rings(SmilesGraph* graph) {
         }
         for (int i = 0; i < nv; i++) loc[B.scratch[i]] = -1;
         sys_nu[s] = (sys.edge_ptr[s + 1] - sys.edge_ptr[s]) - nv + 1;
-        if (sys_nu[s] >= 2) need_rank = true;
+        if (sys_nu[s] >= 2 && nv > wl_rounds) wl_rounds = nv;
     }
-    if (need_rank) {
+    if (wl_rounds > 0) {
         rank = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
-        if (!rank || !smiles__ring_wl_ranks(graph, rank)) { ok = false; goto out; }
+        if (!rank || !smiles__ring_wl_ranks(graph, wl_rounds, rank)) { ok = false; goto out; }
     }
     ok = smiles__ring_ipush(&B.sys_ptr, 0) && smiles__ring_ipush(&B.urf_atom_ptr, 0) &&
          smiles__ring_ipush(&B.urf_bond_ptr, 0);
@@ -3266,13 +3278,6 @@ static int count_pi_electrons_in_ring(const SmilesAtom* atom, int ring_size) {
 
 
 
-/**
- * @brief Check if ring is aromatic using Hückel's 4n+2 rule
- * @param graph Molecular graph
- * @param ring_atoms Array of atom indices in ring
- * @param ring_size Number of atoms in ring
- * @return true if ring is aromatic
- */
 /* Type of the bond a-b, or SMILES_BOND_UNDEFINED if a and b are not adjacent. */
 static SmilesBondType smiles__bond_between(const SmilesGraph* graph, int a, int b) {
     for (int k = graph->row_ptr[a]; k < graph->row_ptr[a + 1]; k++)
@@ -3309,6 +3314,14 @@ static int smiles__kekule_ring_pi(const SmilesGraph* graph, int a, int prev, int
     return count_pi_electrons_in_ring(atom, ring_size);
 }
 
+/**
+ * @brief Check if ring is aromatic using Hückel's 4n+2 rule
+ * @param graph Molecular graph
+ * @param input_aromatic Per-atom flags: aromatic as written in the input SMILES
+ * @param ring_atoms Array of atom indices in ring
+ * @param ring_size Number of atoms in ring
+ * @return true if ring is aromatic
+ */
 static bool is_ring_aromatic(const SmilesGraph* graph, const unsigned char* input_aromatic,
                              const int* ring_atoms, int ring_size) {
     /* Rule 0: Ring must be planar (size 5-7 typical, 3-8 acceptable) */

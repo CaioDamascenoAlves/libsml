@@ -9,6 +9,19 @@
 
 #define MAXV 400
 
+/* Element symbol per SmilesAtomType, in enum order. SMILES_ATOM_UNKNOWN is
+ * what the parser assigns to bracket hydrogen ([H], [2H]); it is dumped as "?"
+ * and compare_rdl.py accepts it only against RDKit's "H". */
+static const char* const ELEMENT[] = {
+    "C", "N", "O", "S", "P", "F", "Cl", "Br", "I", "Si", "As", "Se", "B", "Zn", "Al",
+    "Hg", "Sn", "Cr", "Au", "Fe", "Co", "Ni", "Sb", "In", "Cd", "Ti", "Pt", "Cu", "Zr",
+    "Ba", "Ca", "Na", "Bi", "V", "Nd", "Ga", "Gd", "Pd", "Yb", "Dy", "Pb", "Mn", "Tl",
+    "Mo", "Be", "Ge", "Te", "Ag", "K", "Li", "Mg", "At", "Ar", "Ra", "Cs", "He", "Xe",
+    "Sr", "Rb", "Kr", "?"
+};
+typedef char element_table_covers_every_atom_type[
+    (sizeof ELEMENT / sizeof ELEMENT[0] == (size_t)SMILES_ATOM_UNKNOWN + 1) ? 1 : -1];
+
 typedef struct { int len; uint64_t* bits; } Cand;
 static int cmp_int(const void* a, const void* b) { int x = *(const int*)a, y = *(const int*)b; return (x > y) - (x < y); }
 static int cmp_cand(const void* a, const void* b) { return ((const Cand*)a)->len - ((const Cand*)b)->len; }
@@ -139,7 +152,12 @@ int main(void) {
         int k = horton_mcb(g, mcb);
         if (k < 0) printf("skip");
         else for (int i = 0; i < k; i++) printf("%s%d", i ? "," : "", mcb[i]);
-        printf("\t%d\n", g->num_atoms);
+        printf("\t%d\t", g->num_atoms);
+        for (int i = 0; i < g->num_atoms; i++) {
+            unsigned t = (unsigned)g->atoms[i].type;
+            printf("%s%s", i ? "," : "", t <= (unsigned)SMILES_ATOM_UNKNOWN ? ELEMENT[t] : "?");
+        }
+        printf("\n");
         smiles_graph_free(g);
     }
     return 0;

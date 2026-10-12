@@ -107,7 +107,7 @@ int main() {
     printf("Testing Morgan algorithm optimization (pointer swapping)\n\n");
 
     CanonBenchmarkResults results = {0};
-    run_benchmark("benchmarks/datasets/tox21_smiles.csv", &results);
+    run_benchmark("benchmarks/datasets/tox21/tox21.csv", &results);
     print_results(&results);
 
     return 0;

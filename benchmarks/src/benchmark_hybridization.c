@@ -18,7 +18,7 @@
 #include "../../include/smiles_properties.h"
 
 #define MAX_LINE_LENGTH 1024
-#define DATASET_PATH "benchmarks/datasets/tox21_smiles.csv"
+#define DATASET_PATH "benchmarks/datasets/tox21/tox21.csv"
 #define MAX_MOLECULES 1000  // Limit for safety
 
 /**

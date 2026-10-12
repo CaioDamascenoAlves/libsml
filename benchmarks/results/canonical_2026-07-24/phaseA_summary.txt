@@ -1,0 +1,29 @@
+Phase A experimental results — measured 2026-07-24, Ryzen 5 5500U (6C/12T), Linux 6.12
+================================================================================
+
+§3 OpenBabel/RDKit Tox21 (mol/s, 1 thread, in-memory, median):
+  libsml 0x00=1,350,000  0x01=1,026,000  0x03=733,000  0x07=700,000
+  RDKit  sanitize=False=69,694  sanitize=True=11,775
+  OpenBabel readstring=31,473
+  Speedups: vs RDKit syntactic ~19x (default ~15x); full vs sanitize=True ~59x;
+            full vs OpenBabel ~22x
+
+§6 perf stat (100k ChEMBL, same molecules, -r 3):
+  libsml 0x07 1t:  cache-miss 4.32%  IPC 1.90  instr 1.82B  cycles 0.96B  0.24s
+  RDKit MolFromSmiles: cache-miss 20.41%  IPC 1.58  instr 101.97B  cycles 64.59B  14.83s
+
+§7 memory footprint (100k ChEMBL held in memory, peak VmHWM, import excluded):
+  libsml    ~1,870 bytes/mol
+  OpenBabel ~14,063 bytes/mol (~7.5x)
+  RDKit     ~23,298 bytes/mol (~12.5x)
+
+§8 scaling curve (ChEMBL 2.85M, 0x00 syntactic, median of 3):
+  1t 0.827M (100%)  2t 1.587M (1.92x,96%)  4t 2.984M (3.61x,90%)
+  6t 3.847M (4.65x,78%)  12t 5.042M (6.10x,51%)
+
+§9 VME/GPU:
+  GPU: AMD Radeon RADV RENOIR, Vulkan 1.4 (functional)
+  Fused hybrid (parse+GPU, NOT citable): 4.09 M mol/s (12t)
+  CPU descriptors (LogP+TPSA+MW, isolated): 1.434M (1t), 3.645M (12t)
+  Conclusion: CPU descriptor rate >= fused GPU pipeline -> transfer-bound,
+              no demonstrated GPU speedup -> recommend DEMOTE to future work.

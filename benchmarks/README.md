@@ -11,8 +11,7 @@ benchmarks/
 │   ├── benchmark_canonicalization.c
 │   └── benchmark_stereochemistry.c
 ├── datasets/               # Test datasets (CSV)
-│   ├── tox21_smiles.csv
-│   └── tox21_stereochemistry.csv
+│   └── tox21/tox21.csv
 ├── tools/                  # Automation scripts
 │   └── benchmark.py        # Python pipeline
 └── README.md              # This file
@@ -22,7 +21,7 @@ benchmarks/
 
 ### 1. Tox21 Benchmark
 **Source**: `src/benchmark_tox21.c`  
-**Dataset**: `datasets/tox21_smiles.csv` (7,831 molecules)  
+**Dataset**: `datasets/tox21/tox21.csv` (7,831 molecules)  
 **Measures**: Parsing throughput and latency on real-world toxicology data
 
 **Metrics**:
@@ -34,7 +33,7 @@ benchmarks/
 
 ### 2. Canonicalization Benchmark
 **Source**: `src/benchmark_canonicalization.c`  
-**Dataset**: `datasets/tox21_smiles.csv`  
+**Dataset**: `datasets/tox21/tox21.csv`  
 **Measures**: SMILES canonicalization performance
 
 **Metrics**:
@@ -44,7 +43,7 @@ benchmarks/
 
 ### 3. Stereochemistry Benchmark
 **Source**: `src/benchmark_stereochemistry.c`  
-**Dataset**: `datasets/tox21_stereochemistry.csv` (972 molecules with @/@@ centers)  
+**Dataset**: `datasets/tox21/tox21.csv` (full Tox21; the benchmark counts the molecules with @/@@ centers)  
 **Measures**: Stereochemistry handling performance
 
 **Metrics**:
@@ -91,19 +90,12 @@ python3 benchmarks/tools/benchmark.py
 
 ## Datasets
 
-### tox21_smiles.csv
+### tox21/tox21.csv
 - **Source**: Tox21 Challenge Dataset
 - **Size**: 7,831 molecules
 - **Format**: CSV with SMILES strings (last column)
-- **Content**: Real-world toxicology screening data
-- **Use**: General parsing performance testing
-
-### tox21_stereochemistry.csv
-- **Source**: Filtered from Tox21 dataset
-- **Size**: 972 molecules
-- **Format**: CSV with SMILES containing @ and @@ stereocenters
-- **Content**: Molecules with chiral centers
-- **Use**: Stereochemistry handling performance
+- **Content**: Real-world toxicology screening data, including molecules with @/@@ stereocenters
+- **Use**: Parsing, canonicalization and stereochemistry benchmarks
 
 ## Interpreting Results
 

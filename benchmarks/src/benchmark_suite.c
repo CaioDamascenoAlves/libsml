@@ -16,7 +16,7 @@
 #include <time.h>
 #include <string.h>
 
-#define DATASET_PATH "benchmarks/datasets/tox21_smiles.csv"
+#define DATASET_PATH "benchmarks/datasets/tox21/tox21.csv"
 #define MAX_SMILES_LEN 2048
 #define NUM_ITERATIONS 10
 #define WARMUP_ITERATIONS 3

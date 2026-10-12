@@ -227,7 +227,7 @@ static void print_results(const BenchmarkStats* stats) {
 }
 
 int main(int argc, char** argv) {
-    const char* default_file = "benchmarks/datasets/tox21_smiles.csv";
+    const char* default_file = "benchmarks/datasets/tox21/tox21.csv";
     const char* filepath = (argc > 1) ? argv[1] : default_file;
     
     printf("\n");

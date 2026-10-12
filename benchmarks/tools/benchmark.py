@@ -15,7 +15,7 @@ LIBSML_BENCHMARKS = {
     "canonicalization": os.path.realpath(os.path.join(script_dir, "../../build/benchmarks/benchmark_canonicalization")),
     "stereochemistry": os.path.realpath(os.path.join(script_dir, "../../build/benchmarks/benchmark_stereochemistry")),
 }
-DATASET_PATH = "benchmarks/datasets/tox21_smiles.csv"
+DATASET_PATH = "benchmarks/datasets/tox21/tox21.csv"
 NUM_REPETITIONS = 5
 TARGET_THROUGHPUT_MOL_PER_SEC = 1_000_000
 

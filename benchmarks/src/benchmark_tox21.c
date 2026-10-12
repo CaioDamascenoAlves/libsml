@@ -110,7 +110,7 @@ int main() {
     printf("Testing SMILES parser with real-world dataset\n\n");
 
     BenchmarkResults results = {0};
-    run_benchmark("benchmarks/datasets/tox21_smiles.csv", &results);
+    run_benchmark("benchmarks/datasets/tox21/tox21.csv", &results);
     print_results(&results);
 
     return 0;

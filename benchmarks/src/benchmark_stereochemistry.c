@@ -151,7 +151,7 @@ int main() {
     printf("Testing SMILES parser with chiral molecules (@, @@)\n\n");
 
     StereoBenchmarkResults results = {0};
-    run_benchmark("benchmarks/datasets/tox21_stereochemistry.csv", &results);
+    run_benchmark("benchmarks/datasets/tox21/tox21.csv", &results);
     print_results(&results);
 
     return 0;

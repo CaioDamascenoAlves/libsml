@@ -31,9 +31,21 @@ static void run(const char* smi) {
         SmilesGraph* g = smiles_parse_ex(smi, SMILES_PARSE_SYNTAX_ONLY);
         alloc_count = 0;
         counting = true;
+        if (!g) {
+            counting = false;
+            failures++;
+            printf("  [FAIL] %s: parse failed\n", smi);
+            break;
+        }
         bool ok = smiles_detect_rings(g);
         counting = false;
         if (ok && alloc_count < fail_at) { smiles_graph_free(g); break; }   /* no failure hit */
+        if (!ok && alloc_count < fail_at) {
+            failures++;
+            printf("  [FAIL] %s: detect failed without an injected failure\n", smi);
+            smiles_graph_free(g);
+            break;
+        }
         tried++;
         if (ok || g->ring_count != 0 || g->ring_info != NULL || g->ring_atoms != NULL) {
             failures++;

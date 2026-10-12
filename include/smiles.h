@@ -359,6 +359,10 @@ bool smiles_detect_rings(SmilesGraph* graph);
  *       the result is approximate and smiles_aromaticity_is_approximate() is true.
  *       Policy: aromaticity written in the SMILES is never removed, only extended
  *       (so c1ccc1 stays aromatic; cyclobutadiene handling is out of scope).
+ *       A candidate cycle needs >= 1 aromatic bond and every atom not aromatic
+ *       in the input must be sp2-capable in it: a carbon needs a double bond in
+ *       the cycle (1 pi e-) or an exocyclic double bond (0 pi e-), a heteroatom
+ *       fewer than 4 neighbours; so tetralin or phthalimide rings are rejected.
  *       Limitation: does not handle metals.
  *
  * @param graph Parsed molecular graph (ring_info is filled by smiles_detect_rings)
@@ -3269,7 +3273,43 @@ static int count_pi_electrons_in_ring(const SmilesAtom* atom, int ring_size) {
  * @param ring_size Number of atoms in ring
  * @return true if ring is aromatic
  */
-static bool is_ring_aromatic(const SmilesGraph* graph, const int* ring_atoms, int ring_size) {
+/* Type of the bond a-b, or SMILES_BOND_UNDEFINED if a and b are not adjacent. */
+static SmilesBondType smiles__bond_between(const SmilesGraph* graph, int a, int b) {
+    for (int k = graph->row_ptr[a]; k < graph->row_ptr[a + 1]; k++)
+        if (graph->col_indices[k] == b) return (SmilesBondType)graph->bond_types[k];
+    return SMILES_BOND_UNDEFINED;
+}
+
+/* Pi contribution of a ring atom that was NOT aromatic in the input, or -1 if
+ * it cannot be sp2 in this cycle (Hückel precondition):
+ * - carbon: 1 with a double (or aromatic) bond to its predecessor/successor
+ *   in the cycle; 0 with an exocyclic double bond (C=O, C=N, C=C); else -1;
+ * - heteroatom: -1 with 4 or more explicit neighbours (saturated/quaternary);
+ *   1 with a double (or aromatic) bond inside the cycle; otherwise the
+ *   lone-pair rule of count_pi_electrons_in_ring.
+ * A relevant cycle has no chords, so every neighbour other than prev/next
+ * lies outside the cycle. */
+static int smiles__kekule_ring_pi(const SmilesGraph* graph, int a, int prev, int next, int ring_size) {
+    SmilesBondType bp = smiles__bond_between(graph, a, prev);
+    SmilesBondType bn = smiles__bond_between(graph, a, next);
+    bool in_ring_pi = bp == SMILES_BOND_DOUBLE || bn == SMILES_BOND_DOUBLE ||
+                      bp == SMILES_BOND_AROMATIC || bn == SMILES_BOND_AROMATIC;
+    const SmilesAtom* atom = &graph->atoms[a];
+    if (atom->type == SMILES_ATOM_C) {
+        if (in_ring_pi) return 1;
+        for (int k = graph->row_ptr[a]; k < graph->row_ptr[a + 1]; k++) {
+            int v = graph->col_indices[k];
+            if (v != prev && v != next && graph->bond_types[k] == SMILES_BOND_DOUBLE) return 0;
+        }
+        return -1;
+    }
+    if (graph->row_ptr[a + 1] - graph->row_ptr[a] >= 4) return -1;
+    if (in_ring_pi) return 1;
+    return count_pi_electrons_in_ring(atom, ring_size);
+}
+
+static bool is_ring_aromatic(const SmilesGraph* graph, const unsigned char* input_aromatic,
+                             const int* ring_atoms, int ring_size) {
     /* Rule 0: Ring must be planar (size 5-7 typical, 3-8 acceptable) */
     if (ring_size < 3 || ring_size > 8) {
         return false;
@@ -3304,8 +3344,14 @@ static bool is_ring_aromatic(const SmilesGraph* graph, const int* ring_atoms, in
 
     for (int i = 0; i < ring_size; i++) {
         int atom_idx = ring_atoms[i];
-        const SmilesAtom* atom = &graph->atoms[atom_idx];
-        total_pi_electrons += count_pi_electrons_in_ring(atom, ring_size);
+        if (input_aromatic[atom_idx]) {
+            total_pi_electrons += count_pi_electrons_in_ring(&graph->atoms[atom_idx], ring_size);
+        } else {
+            int pi = smiles__kekule_ring_pi(graph, atom_idx, ring_atoms[(i + ring_size - 1) % ring_size],
+                                            ring_atoms[(i + 1) % ring_size], ring_size);
+            if (pi < 0) return false;
+            total_pi_electrons += pi;
+        }
     }
 
     /* Rule 3: Hückel's rule - aromatic if 4n+2 π electrons (n=0,1,2,...) */
@@ -3319,9 +3365,15 @@ static bool is_ring_aromatic(const SmilesGraph* graph, const int* ring_atoms, in
     return false;
 }
 
+typedef struct {
+    SmilesGraph* graph;
+    const unsigned char* input_aromatic; /* aromatic flags as written in the SMILES */
+} SmilesAromaticCtx;
+
 static bool smiles__aromatic_cycle_cb(const int* atoms, int size, void* ctx) {
-    SmilesGraph* graph = (SmilesGraph*)ctx;
-    if (is_ring_aromatic(graph, atoms, size)) {
+    SmilesAromaticCtx* c = (SmilesAromaticCtx*)ctx;
+    SmilesGraph* graph = c->graph;
+    if (is_ring_aromatic(graph, c->input_aromatic, atoms, size)) {
         for (int i = 0; i < size; i++) graph->atoms[atoms[i]].is_aromatic = SMILES_AROMATIC_TRUE;
     }
     return true;
@@ -3338,15 +3390,27 @@ bool smiles_detect_aromaticity(SmilesGraph* graph) {
      * Hückel's rule, applied to every relevant cycle (not to one particular
      * SSSR, which is not unique). Never removes input aromaticity. */
     ri->aromaticity_approximate = false;
+    if (ri->num_urfs == 0 || graph->num_atoms <= 0) return true;
+    /* Snapshot the input flags: atoms marked during this call must not change
+     * later evaluations, so the result is independent of enumeration order. */
+    unsigned char* input_aromatic = (unsigned char*)SMILES_MALLOC((size_t)graph->num_atoms);
+    if (!input_aromatic) return false;
+    for (int i = 0; i < graph->num_atoms; i++)
+        input_aromatic[i] = graph->atoms[i].is_aromatic == SMILES_AROMATIC_TRUE;
+    SmilesAromaticCtx ctx;
+    ctx.graph = graph;
+    ctx.input_aromatic = input_aromatic;
+    bool ok = true;
     for (int u = 0; u < ri->num_urfs; u++) {
         int size = ri->urf_size[u];
         if (size < 3 || size > SMILES_AROMATIC_MAX_RING) continue;
         int got = smiles_urf_enumerate_cycles(graph, u, SMILES_AROMATIC_CYCLE_CAP,
-                                              smiles__aromatic_cycle_cb, graph);
-        if (got == -2) return false;
+                                              smiles__aromatic_cycle_cb, &ctx);
+        if (got == -2) { ok = false; break; }
         if (got == -1) ri->aromaticity_approximate = true;
     }
-    return true;
+    SMILES_FREE(input_aromatic);
+    return ok;
 }
 
 void smiles_free_string(char* str) {

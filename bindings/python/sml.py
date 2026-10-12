@@ -83,6 +83,7 @@ class _SmilesGraph(ctypes.Structure):
         ("last_error", ctypes.c_uint),
         ("error_position", ctypes.c_size_t),
         ("is_arena_alloc", ctypes.c_bool),
+        ("ring_info", ctypes.c_void_p),
     ]
 
 # ============================================================================

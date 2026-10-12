@@ -235,6 +235,35 @@ typedef struct {
     SmilesCIPChirality cip_chirality; /* CIP R/S/E/Z assignment (determined by smiles_assign_cip_chirality) */
 } SmilesAtom;
 
+/**
+ * Ring perception results beyond the SSSR, filled by smiles_detect_rings().
+ * Read it through the smiles_urf_* and smiles_*_smallest_ring accessors; the
+ * layout is internal and may change between versions.
+ * Unique Ring Families: Kolodzik, Urbaczek & Rarey (2012), doi:10.1021/ci200629w.
+ */
+typedef struct SmilesRingInfo {
+    int num_urfs;
+    int* urf_size;          /* [num_urfs] ring size of every cycle in the URF */
+    int* urf_atom_ptr;      /* [num_urfs + 1] offsets into urf_atoms */
+    int* urf_atoms;         /* atoms of each URF, ascending */
+    int* urf_bond_ptr;      /* [num_urfs + 1] offsets into urf_bonds */
+    int* urf_bonds;         /* CSR slot (direction u < v) of each bond, ascending */
+    double* urf_rc_count;   /* [num_urfs] relevant cycles; INFINITY if not representable */
+    int* atom_urf_ptr;      /* [num_atoms + 1] offsets into atom_urfs */
+    int* atom_urfs;         /* URF ids containing each atom, ascending */
+    int* atom_min_ring;     /* [num_atoms] smallest relevant cycle through the atom, 0 = acyclic */
+    int* edge_min_ring;     /* [num_edges] same per CSR slot (both directions), 0 = bridge */
+    int num_rcfs;           /* relevant cycle families (for enumeration) */
+    int* rcf_urf;           /* [num_rcfs] owning URF */
+    int* rcf_desc;          /* [num_rcfs * 6] system, r, p, q, x, length (global atoms;
+                               x = -1 odd family, -2 single-cycle system) */
+    int num_systems;        /* biconnected ring systems */
+    int* sys_edge_ptr;      /* [num_systems + 1] offsets into sys_edges */
+    int* sys_edges;         /* CSR slots (u < v) of each system */
+    int* atom_rank;         /* [num_atoms] canonical WL ranks, or NULL if never needed */
+    bool aromaticity_approximate; /* set when a URF exceeded the aromaticity cycle cap */
+} SmilesRingInfo;
+
 typedef struct SmilesGraph {
     SmilesAtom* atoms;
     int num_atoms;
@@ -258,6 +287,9 @@ typedef struct SmilesGraph {
     
     // Memory management flags
     bool is_arena_alloc;    // True if allocated from arena (do not free individual pointers)
+
+    // Ring families and ring membership (NULL = no rings or not computed)
+    SmilesRingInfo* ring_info;
 } SmilesGraph;
 
 /* Memory Arena (High Performance) */
@@ -337,6 +369,109 @@ bool smiles_detect_rings(SmilesGraph* graph);
  * @reference Hückel (1931) - Molecular orbital theory
  */
 bool smiles_detect_aromaticity(SmilesGraph* graph);
+
+/* ===== Unique Ring Families and ring membership ===== */
+
+/**
+ * @brief Number of Unique Ring Families found by smiles_detect_rings()
+ * @param graph Molecular graph (may be NULL)
+ * @return URF count; 0 for NULL, acyclic, or rings not detected
+ * @complexity O(1)
+ */
+int smiles_urf_count(const SmilesGraph* graph);
+
+/**
+ * @brief Ring size shared by every relevant cycle of a URF
+ * @param graph Molecular graph
+ * @param urf URF index in [0, smiles_urf_count(graph))
+ * @return Ring size, or -1 for invalid input
+ * @complexity O(1)
+ */
+int smiles_urf_size(const SmilesGraph* graph, int urf);
+
+/**
+ * @brief Atoms covered by a URF (union of its relevant cycles)
+ * @param graph Molecular graph
+ * @param urf URF index
+ * @param atoms Receives a pointer to the ascending atom list (owned by the graph); may be NULL
+ * @return Number of atoms, or -1 for invalid input (then *atoms = NULL)
+ * @complexity O(1)
+ */
+int smiles_urf_atoms(const SmilesGraph* graph, int urf, const int** atoms);
+
+/**
+ * @brief Bonds covered by a URF, as CSR slots of the direction u < v
+ * @param graph Molecular graph
+ * @param urf URF index
+ * @param edges Receives a pointer to the ascending slot list (owned by the graph); may be NULL
+ * @return Number of bonds, or -1 for invalid input (then *edges = NULL)
+ * @complexity O(1)
+ */
+int smiles_urf_bonds(const SmilesGraph* graph, int urf, const int** edges);
+
+/**
+ * @brief Number of relevant cycles in a URF
+ * @param graph Molecular graph
+ * @param urf URF index
+ * @return Cycle count (INFINITY if not representable), or -1.0 for invalid input
+ * @complexity O(1)
+ */
+double smiles_urf_cycle_count(const SmilesGraph* graph, int urf);
+
+/**
+ * @brief URFs that contain an atom
+ * @param graph Molecular graph
+ * @param atom Atom index
+ * @param urfs Receives a pointer to the ascending URF id list (owned by the graph); may be NULL
+ * @return Number of URFs (0 if acyclic), or -1 for invalid input
+ * @complexity O(1)
+ */
+int smiles_atom_urfs(const SmilesGraph* graph, int atom, const int** urfs);
+
+/**
+ * @brief Size of the smallest ring through an atom (exact, atom-order invariant)
+ * @param graph Molecular graph
+ * @param atom Atom index
+ * @return Ring size, 0 if the atom is in no ring, -1 for invalid input
+ * @complexity O(1)
+ */
+int smiles_atom_smallest_ring(const SmilesGraph* graph, int atom);
+
+/**
+ * @brief Size of the smallest ring through a bond (exact, atom-order invariant)
+ * @param graph Molecular graph
+ * @param u First atom
+ * @param v Second atom
+ * @return Ring size, 0 for a non-ring bond, -1 if u and v are not bonded or invalid
+ * @complexity O(deg(u))
+ */
+int smiles_bond_smallest_ring(const SmilesGraph* graph, int u, int v);
+
+/**
+ * @brief Whether aromaticity used a truncated set of candidate rings
+ * @param graph Molecular graph
+ * @return true if some URF had more relevant cycles than SMILES_AROMATIC_CYCLE_CAP
+ * @complexity O(1)
+ */
+bool smiles_aromaticity_is_approximate(const SmilesGraph* graph);
+
+/** Callback for smiles_urf_enumerate_cycles: ordered ring atoms; return false to stop. */
+typedef bool (*SmilesCycleCallback)(const int* atoms, int size, void* ctx);
+
+/**
+ * @brief Enumerate the relevant cycles of a URF as ordered atom lists
+ * @param graph Molecular graph (rings detected)
+ * @param urf URF index
+ * @param max_cycles Maximum number of cycles to deliver (>= 0)
+ * @param callback Called once per cycle with consecutive bonded atoms
+ * @param ctx User pointer passed to callback
+ * @return Cycles delivered; -1 if max_cycles was reached before the URF was
+ *         exhausted (or the callback stopped early); -2 on invalid input or
+ *         allocation failure
+ * @complexity O(cycles * ring size + V_s + E_s) per family, V_s/E_s = ring system size
+ */
+int smiles_urf_enumerate_cycles(const SmilesGraph* graph, int urf, int max_cycles,
+                                SmilesCycleCallback callback, void* ctx);
 
 
 /* Molecular Properties - CIP Stereochemistry */
@@ -420,6 +555,15 @@ int smiles__get_standard_valence(SmilesAtomType type);
 #include <string.h>
 #include <stdio.h>
 #include <ctype.h>
+
+/* Allocator hooks for ring perception (stb-style). Define all four before
+ * including the implementation to override (tests inject failures this way). */
+#ifndef SMILES_MALLOC
+#define SMILES_MALLOC(sz)      malloc(sz)
+#define SMILES_CALLOC(n, sz)   calloc((n), (sz))
+#define SMILES_REALLOC(p, sz)  realloc((p), (sz))
+#define SMILES_FREE(p)         free(p)
+#endif
 
 SmilesError smiles_get_last_error(const SmilesGraph* graph) {
     if (graph == NULL) {
@@ -863,6 +1007,7 @@ static SmilesGraph* smiles_graph_alloc_arena(int num_atoms, int num_edges, Smile
     graph->ring_sizes = NULL;
     graph->ring_atoms = NULL;
     graph->ring_pool = NULL;
+    graph->ring_info = NULL;
 
     return graph;
 }
@@ -1208,18 +1353,24 @@ SmilesGraph* smiles_parse_into(const char* smiles_string, SmilesArena* arena, Sm
 
 
 
+/* Release every ring-perception allocation and reset the ring fields. */
+static void smiles__ring_clear(SmilesGraph* graph) {
+    SMILES_FREE(graph->ring_sizes);
+    SMILES_FREE(graph->ring_atoms);
+    SMILES_FREE(graph->ring_pool);
+    SMILES_FREE(graph->ring_info);
+    graph->ring_sizes = NULL;
+    graph->ring_atoms = NULL;
+    graph->ring_pool = NULL;
+    graph->ring_info = NULL;
+    graph->ring_count = 0;
+}
+
 void smiles_graph_free(SmilesGraph* graph) {
     if (!graph) return;
 
-    /* Free ring data if allocated */
-    if (graph->ring_sizes) free(graph->ring_sizes);
-    if (graph->ring_atoms) {
-        /* Free pool (all rings in one block) */
-        if (graph->ring_pool) {
-            free(graph->ring_pool);
-        }
-        free(graph->ring_atoms);
-    }
+    /* Ring data is always heap-allocated, even for arena graphs. */
+    smiles__ring_clear(graph);
 
     /* Arena allocation: everything in one block, single free */
     if (!graph->is_arena_alloc) {
@@ -1240,6 +1391,73 @@ int smiles_atom_count(const SmilesGraph* graph) {
 
 int smiles_bond_count(const SmilesGraph* graph) {
     return graph ? graph->num_edges : 0;
+}
+
+static const SmilesRingInfo* smiles__ring_info_for_urf(const SmilesGraph* g, int urf) {
+    if (!g || !g->ring_info || urf < 0 || urf >= g->ring_info->num_urfs) return NULL;
+    return g->ring_info;
+}
+
+int smiles_urf_count(const SmilesGraph* graph) {
+    return (graph && graph->ring_info) ? graph->ring_info->num_urfs : 0;
+}
+
+int smiles_urf_size(const SmilesGraph* graph, int urf) {
+    const SmilesRingInfo* ri = smiles__ring_info_for_urf(graph, urf);
+    return ri ? ri->urf_size[urf] : -1;
+}
+
+int smiles_urf_atoms(const SmilesGraph* graph, int urf, const int** atoms) {
+    const SmilesRingInfo* ri = smiles__ring_info_for_urf(graph, urf);
+    if (!ri) {
+        if (atoms) *atoms = NULL;
+        return -1;
+    }
+    if (atoms) *atoms = ri->urf_atoms + ri->urf_atom_ptr[urf];
+    return ri->urf_atom_ptr[urf + 1] - ri->urf_atom_ptr[urf];
+}
+
+int smiles_urf_bonds(const SmilesGraph* graph, int urf, const int** edges) {
+    const SmilesRingInfo* ri = smiles__ring_info_for_urf(graph, urf);
+    if (!ri) {
+        if (edges) *edges = NULL;
+        return -1;
+    }
+    if (edges) *edges = ri->urf_bonds + ri->urf_bond_ptr[urf];
+    return ri->urf_bond_ptr[urf + 1] - ri->urf_bond_ptr[urf];
+}
+
+double smiles_urf_cycle_count(const SmilesGraph* graph, int urf) {
+    const SmilesRingInfo* ri = smiles__ring_info_for_urf(graph, urf);
+    return ri ? ri->urf_rc_count[urf] : -1.0;
+}
+
+int smiles_atom_urfs(const SmilesGraph* graph, int atom, const int** urfs) {
+    if (urfs) *urfs = NULL;
+    if (!graph || atom < 0 || atom >= graph->num_atoms) return -1;
+    const SmilesRingInfo* ri = graph->ring_info;
+    if (!ri) return 0;
+    if (urfs) *urfs = ri->atom_urfs + ri->atom_urf_ptr[atom];
+    return ri->atom_urf_ptr[atom + 1] - ri->atom_urf_ptr[atom];
+}
+
+int smiles_atom_smallest_ring(const SmilesGraph* graph, int atom) {
+    if (!graph || atom < 0 || atom >= graph->num_atoms) return -1;
+    return graph->ring_info ? graph->ring_info->atom_min_ring[atom] : 0;
+}
+
+int smiles_bond_smallest_ring(const SmilesGraph* graph, int u, int v) {
+    if (!graph || u < 0 || u >= graph->num_atoms || v < 0 || v >= graph->num_atoms) return -1;
+    for (int e = graph->row_ptr[u]; e < graph->row_ptr[u + 1]; e++) {
+        if (graph->col_indices[e] == v) {
+            return graph->ring_info ? graph->ring_info->edge_min_ring[e] : 0;
+        }
+    }
+    return -1;
+}
+
+bool smiles_aromaticity_is_approximate(const SmilesGraph* graph) {
+    return graph && graph->ring_info && graph->ring_info->aromaticity_approximate;
 }
 
 void smiles_print_graph(const SmilesGraph* graph) {
@@ -1724,21 +1942,7 @@ static inline void smiles_dfs_find_cycles(int u, int parent_vertex, int* parent_
 bool smiles_detect_rings(SmilesGraph* graph) {
     if (!graph || graph->num_atoms == 0) return false;
     
-    /* Free existing ring data if present (idempotent operation) */
-    if (graph->ring_pool) {
-        free(graph->ring_pool);
-        graph->ring_pool = NULL;
-    }
-    if (graph->ring_sizes) {
-        free(graph->ring_sizes);
-        graph->ring_sizes = NULL;
-    }
-    if (graph->ring_atoms) {
-        /* Don't free individual ring_atoms[i] - they point to pool memory! */
-        free(graph->ring_atoms);
-        graph->ring_atoms = NULL;
-    }
-    graph->ring_count = 0;
+    smiles__ring_clear(graph);
     
     int num_unique_edges = graph->num_edges / 2;
 

@@ -30,7 +30,7 @@ all: test
 # ===== UNIT TESTS =====
 # OBS: libsml is header-only; each test includes the headers directly and
 # compiles its own translation unit (no separate core sources to link).
-test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo test-boron test-rare-metals test-fast-parse test-multifragment test-tpsa test-lipinski test-parser-multigraph
+test: test-main test-stereo test-i18n test-valence test-isotopes test-sssr test-pagerank test-betweenness test-entropy test-substructure test-degree-closeness test-graph-entropy test-clustering test-communities test-shortest-paths test-hybridization test-cip test-logp test-flags test-ez-stereo test-boron test-rare-metals test-fast-parse test-multifragment test-tpsa test-lipinski test-parser-multigraph test-rings
 
 test-fast-parse:
 	@echo "=== Building Fast-Parse Default Tests ==="
@@ -52,6 +52,13 @@ test-multifragment:
 	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_multifragment $(TEST_DIR)/test_multifragment.c -lm
 	@echo "=== Running Multi-fragment SMILES Tests ==="
 	@$(TEST_BUILD)/test_multifragment
+
+test-rings:
+	@echo "=== Building Ring Perception Tests ==="
+	@mkdir -p $(TEST_BUILD)
+	$(CC) $(CFLAGS) $(TESTFLAGS) -o $(TEST_BUILD)/test_rings $(TEST_DIR)/test_rings.c -lm
+	@echo "=== Running Ring Perception Tests ==="
+	@$(TEST_BUILD)/test_rings
 
 test-parser-multigraph:
 	@echo "=== Building Parser Multigraph Tests ==="
@@ -461,7 +468,7 @@ MEMCHECK_TESTS = test_main test_stereo test_i18n test_valence test_isotopes \
 	test_degree_closeness test_graph_entropy test_clustering test_communities \
 	test_shortest_paths test_hybridization test_cip_stereochemistry test_logp \
 	test_flags test_ez_stereo test_boron test_rare_metals test_fast_parse \
-	test_multifragment test_tpsa test_lipinski test_parser_multigraph
+	test_multifragment test_tpsa test_lipinski test_parser_multigraph test_rings
 VALGRIND = valgrind -q --leak-check=full --errors-for-leak-kinds=definite,indirect --error-exitcode=1
 
 memcheck:

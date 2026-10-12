@@ -51,9 +51,6 @@ tests/datasets/*.csv
 # Test runners
 test_valence_runner
 
-# Debug executables
-tests/debug/debug_*
-!tests/debug/*.c
 
 # Test executables
 tests/unit/test_*

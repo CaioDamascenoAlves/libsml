@@ -32,7 +32,7 @@
 
 ## Phase 4: Intelligence & Scale (IN PROGRESS) 🚧
 
-> **Plano Detalhado**: Ver `archive/planning/GNN_BITNET_IMPLEMENTATION_PLAN.md` (9 semanas, 5 sprints)
+> **Plano Detalhado**: Ver `design/plans/2026-01-20-gnn-bitnet-implementation.md` (9 semanas, 5 sprints)
 > **Início Previsto**: 2026-01-20
 > **Deadline SBC 2026**: Março 2026
 

@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use libsml in your research, please cite it using these metadata."
+title: "libsml: a minimalist header-only C99 library for SMILES parsing"
+type: software
+authors:
+  - family-names: "Damasceno Alves"
+    given-names: "Caio"
+    affiliation: "Independent Researcher"
+license: MIT
+version: "0.1.0"
+repository-code: "https://github.com/CaioDamascenoAlves/libsml"
+keywords:
+  - SMILES
+  - cheminformatics
+  - parser
+  - C99
+  - header-only
+  - CSR graph

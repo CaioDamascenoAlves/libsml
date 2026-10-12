@@ -1972,6 +1972,173 @@ bool smiles__ring_wl_ranks(const SmilesGraph* g, int* rank) {
     return true;
 }
 
+/* True if the graph has no self-loop and no repeated neighbour (simple graph).
+ * Cycle bases, Vismara families and URFs are defined for simple graphs only.
+ * @complexity O(sum of deg^2) without allocation */
+bool smiles__ring_is_simple(const SmilesGraph* g) {
+    for (int u = 0; u < g->num_atoms; u++) {
+        for (int e = g->row_ptr[u]; e < g->row_ptr[u + 1]; e++) {
+            int v = g->col_indices[e];
+            if (v == u) return false;
+            for (int f = e + 1; f < g->row_ptr[u + 1]; f++) {
+                if (g->col_indices[f] == v) return false;
+            }
+        }
+    }
+    return true;
+}
+
+/* twin[e] = CSR slot of the opposite direction of slot e (simple graph). */
+void smiles__ring_twins(const SmilesGraph* g, int* twin) {
+    for (int u = 0; u < g->num_atoms; u++) {
+        for (int e = g->row_ptr[u]; e < g->row_ptr[u + 1]; e++) {
+            int v = g->col_indices[e];
+            if (u >= v) continue;
+            for (int f = g->row_ptr[v]; f < g->row_ptr[v + 1]; f++) {
+                if (g->col_indices[f] == u) {
+                    twin[e] = f;
+                    twin[f] = e;
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/* Source atom of CSR slot e: the last u with row_ptr[u] <= e. O(log V). */
+int smiles__ring_slot_src(const SmilesGraph* g, int e) {
+    int lo = 0, hi = g->num_atoms - 1;
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if (g->row_ptr[mid] <= e) lo = mid; else hi = mid - 1;
+    }
+    return lo;
+}
+
+/* Number of connected components (iterative), or -1 on allocation failure. */
+int smiles__ring_components(const SmilesGraph* g) {
+    int n = g->num_atoms, comps = 0;
+    char* seen = (char*)SMILES_CALLOC((size_t)n + 1, 1);
+    int* stack = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
+    if (!seen || !stack) {
+        SMILES_FREE(seen); SMILES_FREE(stack);
+        return -1;
+    }
+    for (int s = 0; s < n; s++) {
+        if (seen[s]) continue;
+        comps++;
+        int sp = 0;
+        stack[sp++] = s;
+        seen[s] = 1;
+        while (sp > 0) {
+            int u = stack[--sp];
+            for (int e = g->row_ptr[u]; e < g->row_ptr[u + 1]; e++) {
+                int v = g->col_indices[e];
+                if (!seen[v]) { seen[v] = 1; stack[sp++] = v; }
+            }
+        }
+    }
+    SMILES_FREE(seen); SMILES_FREE(stack);
+    return comps;
+}
+
+/* Biconnected components that contain a cycle ("ring systems"). */
+typedef struct {
+    int num_systems;
+    int* edge_ptr;   /* [num_systems + 1] offsets into edges */
+    int* edges;      /* canonical CSR slots (direction u < v) */
+} SmilesRingSystems;
+
+void smiles__ring_systems_free(SmilesRingSystems* s) {
+    SMILES_FREE(s->edge_ptr);
+    SMILES_FREE(s->edges);
+    s->edge_ptr = NULL;
+    s->edges = NULL;
+    s->num_systems = 0;
+}
+
+static int smiles__ring_canon(const SmilesGraph* g, const int* twin, int u, int e) {
+    return (u < g->col_indices[e]) ? e : twin[e];
+}
+
+/**
+ * Ring systems via an iterative Hopcroft-Tarjan DFS with an explicit vertex
+ * stack and edge stack (no recursion, safe for 10^5+ atom chains and rings).
+ * Components with a single edge (bridges) are discarded.
+ * @return false on allocation failure (out is left empty)
+ * @complexity O(V + E)
+ */
+bool smiles__ring_decompose(const SmilesGraph* g, const int* twin, SmilesRingSystems* out) {
+    int n = g->num_atoms, m = g->num_edges / 2;
+    out->num_systems = 0;
+    out->edge_ptr = NULL;
+    out->edges = NULL;
+    int* disc = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
+    int* low = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
+    int* it = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
+    int* pedge = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
+    int* vstack = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
+    int* estack = (int*)SMILES_MALLOC(((size_t)m + 1) * sizeof(int));
+    int* ptr = (int*)SMILES_MALLOC(((size_t)m + 2) * sizeof(int));
+    int* edges = (int*)SMILES_MALLOC(((size_t)m + 1) * sizeof(int));
+    bool ok = disc && low && it && pedge && vstack && estack && ptr && edges;
+    if (ok) {
+        int time = 0, nsys = 0, nedges = 0;
+        ptr[0] = 0;
+        for (int v = 0; v < n; v++) disc[v] = -1;
+        for (int s = 0; s < n; s++) {
+            if (disc[s] != -1) continue;
+            int sp = 0, ep = 0;
+            vstack[sp++] = s;
+            disc[s] = low[s] = time++;
+            it[s] = g->row_ptr[s];
+            pedge[s] = -1;
+            while (sp > 0) {
+                int u = vstack[sp - 1];
+                if (it[u] < g->row_ptr[u + 1]) {
+                    int e = it[u]++;
+                    int v = g->col_indices[e];
+                    int ce = smiles__ring_canon(g, twin, u, e);
+                    if (ce == pedge[u]) continue;
+                    if (disc[v] == -1) {
+                        estack[ep++] = ce;
+                        pedge[v] = ce;
+                        disc[v] = low[v] = time++;
+                        it[v] = g->row_ptr[v];
+                        vstack[sp++] = v;
+                    } else if (disc[v] < disc[u]) {
+                        estack[ep++] = ce;
+                        if (disc[v] < low[u]) low[u] = disc[v];
+                    }
+                } else {
+                    sp--;
+                    if (sp > 0) {
+                        int p = vstack[sp - 1];
+                        if (low[u] < low[p]) low[p] = low[u];
+                        if (low[u] >= disc[p]) {
+                            int start = nedges, ce;
+                            do {
+                                ce = estack[--ep];
+                                edges[nedges++] = ce;
+                            } while (ce != pedge[u]);
+                            if (nedges - start >= 2) ptr[++nsys] = nedges;
+                            else nedges = start;   /* a bridge, not a ring system */
+                        }
+                    }
+                }
+            }
+        }
+        out->num_systems = nsys;
+        out->edge_ptr = ptr;
+        out->edges = edges;
+        ptr = NULL;
+        edges = NULL;
+    }
+    SMILES_FREE(disc); SMILES_FREE(low); SMILES_FREE(it); SMILES_FREE(pedge);
+    SMILES_FREE(vstack); SMILES_FREE(estack); SMILES_FREE(ptr); SMILES_FREE(edges);
+    return ok;
+}
+
 /* ===== SSSR (Ring Perception) - DFS Helper ===== */
 
 /*

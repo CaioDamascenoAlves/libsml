@@ -116,11 +116,11 @@ void smiles_tokenizer_init(SmilesTokenizer* tokenizer, const char* input);
 bool smiles_detect_rings(SmilesGraph* graph);
 \end{verbatim}
 
-\textbf{Complexidade}: $O(V^3)$ no pior caso (grafo completo), $O(V \cdot E)$ para grafos esparsos moleculares
+\textbf{Complexidade}: polinomial no tamanho de cada componente biconexo; caminho trivial $O(V+E)$ para componentes com número ciclomático $\mu = 1$. A medição de desempenho da nova implementação está pendente.
 
-\textbf{Referência}: Algoritmo de Hanser et al. \cite{berger2017cyclic}
+\textbf{Referência}: Hopcroft e Tarjan \cite{hopcroft1973algorithm}; Vismara \cite{vismara1997union}; Kolodzik, Urbaczek e Rarey \cite{kolodzik2012unique}; Flachsenberg, Andresen e Rarey \cite{flachsenberg2017ringdecomposerlib}
 
-\textbf{Descrição}: Calcula Smallest Set of Smallest Rings (SSSR), conjunto mínimo de anéis fundamentais. Implementa algoritmo de Hanser baseado em eliminação progressiva de vértices e backtracking para reconstruir anéis.
+\textbf{Descrição}: Calcula uma base de ciclos mínima (Smallest Set of Smallest Rings, SSSR) e as famílias de anéis da molécula, em uma implementação independente em C99 que segue a descrição e o código da RingDecomposerLib. As etapas são: (i) decomposição em componentes biconexos de forma iterativa, sem recursão \cite{hopcroft1973algorithm}; (ii) famílias de ciclos de Vismara \cite{vismara1997union}, construídas por busca em largura em duas passagens; (iii) determinação dos ciclos relevantes por eliminação gaussiana em $GF(2)$; (iv) agrupamento em Unique Ring Families \cite{kolodzik2012unique}; e (v) SSSR gulosa percorrida em ordem canônica, obtida por refinamento de Weisfeiler--Lehman, o que a torna determinística e independente da ordem dos átomos, a menos de simetria de Weisfeiler--Lehman. Não há limite para o tamanho ou o número de anéis. A validação comparou a implementação com a RingDecomposerLib em todo o ChEMBL 36 (2.854.815 moléculas), com 0 divergências no número ciclomático, no número de URFs, no número de ciclos relevantes e nos conjuntos de átomos e ligações de cada URF, além de invariância por permutação da ordem dos átomos e concordância com 26 grafos de regressão da própria RingDecomposerLib.
 
 \textbf{Propriedades Matemáticas}: Número de anéis fundamentais = $\mu = E - V + 1$ (número ciclomático)
 

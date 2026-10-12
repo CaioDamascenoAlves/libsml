@@ -82,13 +82,16 @@ A Tabela~\ref{tab:throughput} decompõe o \emph{throughput} por nível de valida
 \midrule
 Sintático (constrói grafo CSR) & 0,83 M/s & \textbf{5,04 M/s} \\
 + Validação de valência (\emph{default}) & 0,63 M/s & 3,77 M/s \\
-+ Percepção de anéis (SSSR) & 0,44 M/s & 2,80 M/s \\
-Completo (+ aromaticidade de Hückel) & 0,42 M/s & 2,70 M/s \\
++ Percepção de anéis (SSSR)$^{\dagger}$ & 0,44 M/s & 2,80 M/s \\
+Completo (+ aromaticidade de Hückel)$^{\dagger}$ & 0,42 M/s & 2,70 M/s \\
 \bottomrule
 \end{tabular}
+
+\vspace{2pt}
+{\footnotesize $^{\dagger}$ Medido com a implementação anterior de percepção de anéis; nova medição pendente.}
 \end{table}
 
-A decomposição revela que o custo dominante da validação química é a percepção de anéis: acrescentar a detecção SSSR reduz o \emph{throughput} de núcleo único de 0,63 para 0,44 milhão de moléculas por segundo (queda de aproximadamente 30\%), enquanto a subsequente detecção de aromaticidade de Hückel tem impacto marginal. Essa observação motiva diretamente a decisão de projeto de tornar cada camada de validação opcional: aplicações que necessitam apenas do grafo de conectividade --- como filtragem por subestrutura ou geração de \emph{fingerprints} topológicos --- evitam por completo o estágio mais caro. Como pontos de referência complementares, o \emph{pre-scan} de fronteiras opera a cerca de 106 milhões de moléculas por segundo e a tokenização SWAR isolada (sem construção de grafo) a 17,6 milhões; ambos medem etapas estritamente menos custosas que o \emph{parsing} completo e não devem ser confundidos com ele.
+A decomposição revela que o custo dominante da validação química é a percepção de anéis: acrescentar a percepção de anéis (decomposição em componentes biconexos, famílias de ciclos de Vismara, ciclos relevantes por eliminação gaussiana em $GF(2)$, Unique Ring Families e SSSR gulosa em ordem canônica, validadas contra a RingDecomposerLib) reduz o \emph{throughput} de núcleo único de 0,63 para 0,44 milhão de moléculas por segundo (queda de aproximadamente 30\%, medida com a implementação anterior de percepção de anéis; nova medição pendente), enquanto a subsequente detecção de aromaticidade de Hückel tem impacto marginal. Essa observação motiva diretamente a decisão de projeto de tornar cada camada de validação opcional: aplicações que necessitam apenas do grafo de conectividade --- como filtragem por subestrutura ou geração de \emph{fingerprints} topológicos --- evitam por completo o estágio mais caro. Como pontos de referência complementares, o \emph{pre-scan} de fronteiras opera a cerca de 106 milhões de moléculas por segundo e a tokenização SWAR isolada (sem construção de grafo) a 17,6 milhões; ambos medem etapas estritamente menos custosas que o \emph{parsing} completo e não devem ser confundidos com ele.
 
 \subsection{Escalabilidade Paralela}
 

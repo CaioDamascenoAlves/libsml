@@ -10,6 +10,7 @@
 #include "smiles_algorithms.h"
 #include <stdio.h>
 #include <assert.h>
+#include <string.h>
 
 void test_parse_simple_molecule(void) {
     printf("Test: Parse CCO (Etanol)... ");
@@ -425,7 +426,16 @@ void test_canonicalize_ring(void) {
     printf("OK\n");
 }
 
+static void test_version_macros(void) {
+    char buf[32];
+    snprintf(buf, sizeof buf, "%d.%d.%d",
+             SMILES_VERSION_MAJOR, SMILES_VERSION_MINOR, SMILES_VERSION_PATCH);
+    assert(strcmp(buf, SMILES_VERSION_STRING) == 0);
+    printf("  [OK] version macros (%s)\n", SMILES_VERSION_STRING);
+}
+
 int main(void) {
+    test_version_macros();
     printf("=== Running libsml Tests ===\n\n");
 
     /* Old parser tests */

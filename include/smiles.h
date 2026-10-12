@@ -1,7 +1,7 @@
 /*
  * smiles.h - SMILES Parser Library (stb-style header-only)
  * 
- * Author: Caio
+ * Author: Caio Damasceno Alves
  * License: MIT
  * Version: 0.1.0
  * 
@@ -24,6 +24,13 @@
 #include <limits.h>
 #include <string.h>
 #include <math.h>
+
+/* Library version (Semantic Versioning 2.0.0). Keep in sync with
+ * CITATION.cff and CHANGELOG.md. */
+#define SMILES_VERSION_MAJOR 0
+#define SMILES_VERSION_MINOR 1
+#define SMILES_VERSION_PATCH 0
+#define SMILES_VERSION_STRING "0.1.0"
 
 #ifdef __cplusplus
 extern "C" {

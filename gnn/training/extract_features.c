@@ -28,6 +28,8 @@
 
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
+#define SMILES_PROPERTIES_IMPLEMENTATION
+#include "../../include/smiles_properties.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -75,14 +77,9 @@ static const char* get_field(const char* line, int n, char* out, int out_size) {
     return out;
 }
 
-/* Check if atom is in any ring */
+/* Atom in any ring (exact, from relevant cycles; order-invariant) */
 static int atom_in_ring(const SmilesGraph* g, int atom_idx) {
-    for (int r = 0; r < g->ring_count; r++) {
-        for (int j = 0; j < g->ring_sizes[r]; j++) {
-            if (g->ring_atoms[r][j] == atom_idx) return 1;
-        }
-    }
-    return 0;
+    return smiles_atom_smallest_ring(g, atom_idx) > 0;
 }
 
 /* Count double/triple bonds for an atom */
@@ -99,18 +96,11 @@ static int count_multi_bonds(const SmilesGraph* g, int atom_idx) {
     return count;
 }
 
-/* Smallest ring containing this atom (0 if not in ring) */
+/* Smallest ring containing this atom (0 if not in ring); exact and
+ * atom-order invariant (smallest relevant cycle). */
 static int smallest_ring_size(const SmilesGraph* g, int atom_idx) {
-    int smallest = 999;
-    for (int r = 0; r < g->ring_count; r++) {
-        for (int j = 0; j < g->ring_sizes[r]; j++) {
-            if (g->ring_atoms[r][j] == atom_idx) {
-                if (g->ring_sizes[r] < smallest) smallest = g->ring_sizes[r];
-                break;
-            }
-        }
-    }
-    return (smallest == 999) ? 0 : smallest;
+    int s = smiles_atom_smallest_ring(g, atom_idx);
+    return s > 0 ? s : 0;
 }
 
 /* Count aromatic neighbors */

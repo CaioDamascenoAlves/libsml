@@ -129,6 +129,21 @@ _lib.smiles_canonicalize.restype = ctypes.c_void_p  # raw pointer, don't auto-co
 _lib.smiles_free_string.argtypes = [ctypes.c_void_p]
 _lib.smiles_free_string.restype = None
 
+_lib.smiles_urf_count.argtypes = [ctypes.POINTER(_SmilesGraph)]
+_lib.smiles_urf_count.restype = ctypes.c_int
+_lib.smiles_urf_size.argtypes = [ctypes.POINTER(_SmilesGraph), ctypes.c_int]
+_lib.smiles_urf_size.restype = ctypes.c_int
+_lib.smiles_urf_atoms.argtypes = [ctypes.POINTER(_SmilesGraph), ctypes.c_int,
+                                  ctypes.POINTER(ctypes.POINTER(ctypes.c_int))]
+_lib.smiles_urf_atoms.restype = ctypes.c_int
+_lib.smiles_urf_bonds.argtypes = [ctypes.POINTER(_SmilesGraph), ctypes.c_int,
+                                  ctypes.POINTER(ctypes.POINTER(ctypes.c_int))]
+_lib.smiles_urf_bonds.restype = ctypes.c_int
+_lib.smiles_urf_cycle_count.argtypes = [ctypes.POINTER(_SmilesGraph), ctypes.c_int]
+_lib.smiles_urf_cycle_count.restype = ctypes.c_double
+_lib.smiles_atom_smallest_ring.argtypes = [ctypes.POINTER(_SmilesGraph), ctypes.c_int]
+_lib.smiles_atom_smallest_ring.restype = ctypes.c_int
+
 # Atom type names
 # Matches SmilesAtomType enum in smiles.h (SMILES_ATOM_C=0, ...)
 ATOM_NAMES = {
@@ -266,6 +281,42 @@ class Molecule:
         """Number of rings (SSSR)."""
         self._ensure_rings()
         return self._ptr.contents.ring_count
+
+    def ring_families(self):
+        """Unique Ring Families: list of dicts with size, atoms, bonds
+        (as (u, v) atom pairs) and cycle_count (relevant cycles)."""
+        self._ensure_rings()
+        g = self._ptr
+        col = g.contents.col_indices
+        rp = g.contents.row_ptr
+        n = g.contents.num_atoms
+        def slot_src(e):
+            lo, hi = 0, n - 1
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if rp[mid] <= e:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            return lo
+        result = []
+        for u in range(_lib.smiles_urf_count(g)):
+            ap = ctypes.POINTER(ctypes.c_int)()
+            bp = ctypes.POINTER(ctypes.c_int)()
+            na = _lib.smiles_urf_atoms(g, u, ctypes.byref(ap))
+            nb = _lib.smiles_urf_bonds(g, u, ctypes.byref(bp))
+            result.append({
+                "size": _lib.smiles_urf_size(g, u),
+                "atoms": [ap[i] for i in range(na)],
+                "bonds": [(slot_src(bp[i]), col[bp[i]]) for i in range(nb)],
+                "cycle_count": _lib.smiles_urf_cycle_count(g, u),
+            })
+        return result
+
+    def smallest_ring(self, atom):
+        """Size of the smallest ring through atom (0 if acyclic)."""
+        self._ensure_rings()
+        return _lib.smiles_atom_smallest_ring(self._ptr, atom)
 
     @property
     def logp(self):

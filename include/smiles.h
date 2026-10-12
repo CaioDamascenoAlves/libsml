@@ -1042,9 +1042,9 @@ SmilesGraph* smiles_parse_internal(const char* smiles_string, SmilesArena* arena
                     state.current_valence[state.last_atom] += bond_valence;
                     state.current_valence[atom_idx] += bond_valence;
 
-                    /* Valence is validated after parsing (smiles_validate_valence),
-                     * once implicit hydrogens are known; nitro groups and other
-                     * charge-separated forms would be rejected inline. */
+                    /* Valence is validated after parsing (smiles_validate_valence):
+                     * implicit hydrogens are not known yet at this point, so an
+                     * inline limit check would reject valid molecules. */
                 }
             }
             state.last_atom = atom_idx;

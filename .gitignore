@@ -26,7 +26,6 @@ __pycache__/
 *.blg
 *.fdb_latexmk
 *.fls
-*.out
 
 # Node.js (VitePress)
 node_modules/
@@ -36,7 +35,6 @@ dist/
 docs/node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
-pnpm-lock.yaml
 
 # IDE
 .vscode/
@@ -52,7 +50,6 @@ tests/datasets/*.csv
 
 # Test runners
 test_valence_runner
-test_runner
 
 # Debug executables
 tests/debug/debug_*
@@ -72,8 +69,8 @@ benchmarks/venv/
 # Large datasets (>100MB)
 benchmarks/datasets/chembl/chembl_druglike.csv
 benchmarks/datasets/chembl/chembl_36_chemreps.txt
-benchmarks/datasets/results/ # Ignorar resultados gerados em datasets/results
-benchmarks/datasets/results/* # Ignorar todos os arquivos dentro de datasets/results
+# Generated results inside datasets/
+benchmarks/datasets/results/
 benchmarks/datasets/chembl/chembl_36_chemreps.txt.gz
 benchmarks/datasets/chembl/chembl_smiles_only.txt
 benchmarks/datasets/chembl/chembl_medium_100k.csv
@@ -112,3 +109,18 @@ gnn/training/extract_features
 gnn/training/features_cache/
 # VME verify executables (verify_* was missing)
 vme/tests/verify_*
+
+# Benchmark executables built in place by benchmarks/src/Makefile
+benchmarks/src/*
+!benchmarks/src/*.c
+!benchmarks/src/*.h
+!benchmarks/src/Makefile
+!benchmarks/src/*.md
+
+# Vulkan test executables
+tests/vulkan/test_*
+!tests/vulkan/*.c
+
+# Local tool state
+.claude/
+.superpowers/

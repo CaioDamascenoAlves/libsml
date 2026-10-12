@@ -226,13 +226,13 @@ TDD: cada unidade com teste escrito e visto falhando antes do código.
 | porfina | `C1=CC2=NC1=CC3=CC=C(N3)C=C4C=CC(=N4)C=C5C=CC(=C2)N5` | 5 | 5,5,5,5,16 | 5 | 5 |
 | [2.2.2]criptando | `C1COCCOCCN2CCOCCOCCN1CCOCCOCC2` | 2 | 18,18 | 3 | 3 |
 | [2.2]paraciclofano | `C1Cc2ccc(cc2)CCc2ccc1cc2` | 3 | 6,6,12 | 6 | 3 |
-| RDKit #9064 | `c1ccc2c(c1)C3CC3C4CC5CC4CC25` | 5 | 3,5,5,6,6 | 6 | 5 |
+| RDKit #9064 | `c1ccc2c(c1)C3CC3C4CC5CC4CC25` | 5 | 3,5,5,6,8 | 6 | 5 |
 | K4 | `C12C3C1C23` | 3 | 3,3,3 | 4 | 4 |
 | espiro[4.5]decano | `C1CCC2(C1)CCCCC2` | 2 | 5,6 | 2 | 2 |
 | macrociclo C34 | `C1CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC1` | 1 | 34 | 1 | 1 |
 
-  Os valores de naftaleno, antraceno, espirodecano e C34 são triviais/derivados; os demais vêm do cálculo da revisão e devem ser reconfirmados pelo oráculo (8.4) antes de virarem asserts — divergência entre a tabela e o oráculo é tratada como erro da tabela.
-- C60 e dodecaedrano (ν 31 / 11; URF 32 / 12) como teste de escala.
+  Reconfirmado em 2026-10-11: RC e URF com RDKit 2025.09.3 `FindRingFamilies` (RingDecomposerLib) para todas as linhas; tamanhos da SSSR com o oráculo Horton + GF(2) e, para RDKit #9064, por força bruta (todos os 21 ciclos simples). Errata: a revisão havia indicado SSSR 3,5,5,6,6 para RDKit #9064; o correto é 3,5,5,6,8.
+- C60 (PubChem CID 123591; ν 31, RC 32, URF 32, SSSR 12×5 + 19×6) e dodecaedrano (CID 123218; ν 11, RC 12, URF 12, SSSR 11×5) como teste de escala.
 - Os 28 grafos de regressão `test/*.dimacs` da RingDecomposerLib (BSD-3, com atribuição em `NOTICE`), convertidos para testes em C.
 - `smiles_atom_smallest_ring`, `smiles_bond_smallest_ring`, `smiles_atom_urfs`, `smiles_urf_enumerate_cycles` (incluindo o retorno −1 ao atingir `max_cycles`).
 - Rejeição de `C11`, `C12CC12`, `C1=C1` com os códigos da seção 6.1.

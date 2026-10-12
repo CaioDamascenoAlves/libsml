@@ -330,21 +330,22 @@ int smiles_atom_count(const SmilesGraph* graph);
 int smiles_bond_count(const SmilesGraph* graph);
 void smiles_print_graph(const SmilesGraph* graph);
 
-/* Ring Perception (SSSR - Smallest Set of Smallest Rings) */
+/* Ring Perception: SSSR, Relevant Cycles, Unique Ring Families */
 /**
- * @brief Detect all rings in molecular graph using SSSR algorithm
- * @note Uses BFS-based cycle detection optimized for sparse molecular graphs
- *       Complexity: O(V·E) where V=atoms, E=bonds
- *       Validates using Euler's formula: R = E - V + 1
- * 
- * @param graph Parsed molecular graph (will be modified to include ring info)
- * @return true if ring detection succeeded, false on error
- * 
- * @example
- *   SmilesGraph* g = smiles_parse("c1ccccc1");  // Benzene
- *   smiles_detect_rings(g);
- *   // g->ring_count == 1
- *   // g->ring_sizes[0] == 6
+ * @brief Perceive rings: a minimum cycle basis (SSSR) in ring_count/ring_sizes/
+ *        ring_atoms (each ring an ordered cycle) and Unique Ring Families plus
+ *        smallest-ring membership in ring_info
+ * @note SSSR choice is deterministic and independent of atom order except among
+ *       atoms Weisfeiler-Lehman refinement cannot separate; use URFs (not the
+ *       SSSR) for order-invariant features. Rejects non-simple graphs.
+ * @param graph Parsed molecular graph (modified in place; idempotent)
+ * @return true on success (ring_info NULL for acyclic graphs); false for NULL,
+ *         an empty graph, a non-simple graph or allocation failure (then no
+ *         ring data is kept)
+ * @complexity O(V + E) acyclic; per ring system with nu >= 2, O(n(n + m)) plus
+ *             O(F nu m / 64), F = cycle families (F <= 2m^2 + nu n)
+ * @reference Vismara (1997) doi:10.37236/1294; Kolodzik et al. (2012)
+ *            doi:10.1021/ci200629w; Flachsenberg et al. (2017) doi:10.1021/acs.jcim.6b00736
  */
 bool smiles_detect_rings(SmilesGraph* graph);
 
@@ -2738,282 +2739,312 @@ void smiles__ring_cycle_order(const SmilesRingLocal* L, const uint64_t* bits,
     } while (cur != start);
 }
 
-/* ===== SSSR (Ring Perception) - DFS Helper ===== */
+/* ===== RING PERCEPTION: assembly ===== */
 
-/*
- * Memory pool for ring allocation (eliminates malloc overhead)
- */
+/* Dynamic arrays used while assembling the result. */
+typedef struct { int* a; int n, cap; } SmilesRingIVec;
+typedef struct { double* a; int n, cap; } SmilesRingDVec;
+
+static bool smiles__ring_ipush(SmilesRingIVec* v, int x) {
+    bool ok = true;
+    SMILES_RING_RESERVE(v->a, v->cap, v->n + 1, ok);
+    if (ok) v->a[v->n++] = x;
+    return ok;
+}
+
+static bool smiles__ring_dpush(SmilesRingDVec* v, double x) {
+    bool ok = true;
+    SMILES_RING_RESERVE(v->a, v->cap, v->n + 1, ok);
+    if (ok) v->a[v->n++] = x;
+    return ok;
+}
+
 typedef struct {
-    int* buffer;           /* Pre-allocated memory pool */
-    int buffer_size;       /* Total size in integers */
-    int used;              /* Currently used size */
-} SmilesRingPool;
+    SmilesRingIVec sssr_size, sssr_atoms;
+    SmilesRingIVec urf_size, urf_atom_ptr, urf_atoms, urf_bond_ptr, urf_bonds;
+    SmilesRingDVec urf_rc;
+    SmilesRingIVec rcf_urf, rcf_desc;
+    SmilesRingIVec sys_ptr, sys_edges;
+    int* atom_min;   /* [n] */
+    int* edge_min;   /* [num_edges] */
+    int* twin;
+    int* scratch;    /* [3n + 4m + 4]: cycle walk (3n) or URF atoms + sort area (4m) */
+} SmilesRingBuild;
 
-/*
- * Ring collector structure for DFS cycle detection
- */
-typedef struct {
-    int** rings;
-    int* sizes;
-    int count;
-    int max_rings;
-    SmilesRingPool* pool;  /* Memory pool for ring storage */
-} SmilesRingCollector;
+static void smiles__ring_build_free(SmilesRingBuild* B) {
+    SmilesRingIVec* iv[] = { &B->sssr_size, &B->sssr_atoms, &B->urf_size, &B->urf_atom_ptr,
+                             &B->urf_atoms, &B->urf_bond_ptr, &B->urf_bonds, &B->rcf_urf,
+                             &B->rcf_desc, &B->sys_ptr, &B->sys_edges };
+    for (size_t i = 0; i < sizeof(iv) / sizeof(iv[0]); i++) SMILES_FREE(iv[i]->a);
+    SMILES_FREE(B->urf_rc.a);
+    SMILES_FREE(B->atom_min); SMILES_FREE(B->edge_min); SMILES_FREE(B->twin); SMILES_FREE(B->scratch);
+    memset(B, 0, sizeof(*B));
+}
 
-/*
- * Recursive DFS function to find fundamental cycles (hot path - inline candidate)
- * @param u Current vertex
- * @param parent_vertex Parent in DFS tree (-1 for root)
- * @param parent_arr Array of parents for all vertices
- * @param visited_arr Array of visited flags
- * @param g Molecular graph
- * @param rings Ring collector structure
- */
-static inline void smiles_dfs_find_cycles(int u, int parent_vertex, int* parent_arr, bool* visited_arr,
-                                    const SmilesGraph* g, SmilesRingCollector* rings) {
-    const int MAX_RING_SIZE = 32;
-    visited_arr[u] = true;
-    
-    /* Cache row bounds (reduce memory access) */
-    const int edge_end = g->row_ptr[u + 1];
-    
-    for (int e = g->row_ptr[u]; e < edge_end; e++) {
-        const int v = g->col_indices[e];
-        
-        if (__builtin_expect(!visited_arr[v], 1)) {  /* Likely: tree edge */
-            /* Tree edge: continue DFS */
-            parent_arr[v] = u;
-            smiles_dfs_find_cycles(v, u, parent_arr, visited_arr, g, rings);
+static void smiles__ring_min(int* slot, int w) {
+    if (*slot == 0 || w < *slot) *slot = w;
+}
+
+/* Append one URF given its edge bitset (local), size and cycle count. */
+static bool smiles__ring_emit_urf(SmilesRingBuild* B, const SmilesGraph* g, const SmilesRingLocal* L,
+                                  const uint64_t* bits, int size, double rc) {
+    int* tmp = B->scratch;            /* 2 * edges endpoints + equal sort area */
+    int na = 0, start_b = B->urf_bonds.n;
+    for (int e = 0; e < L->m; e++) {
+        if (!((bits[e >> 6] >> (e & 63)) & 1)) continue;
+        if (!smiles__ring_ipush(&B->urf_bonds, L->ge[e])) return false;
+        tmp[na++] = L->gv[L->eu[e]];
+        tmp[na++] = L->gv[L->ev[e]];
+    }
+    int nb = B->urf_bonds.n - start_b;
+    smiles__ring_sort(B->urf_bonds.a + start_b, tmp + na, nb, smiles__ring_cmp_int, NULL);
+    smiles__ring_sort(tmp, tmp + na, na, smiles__ring_cmp_int, NULL);
+    for (int i = 0; i < na; i++) {
+        if (i == 0 || tmp[i] != tmp[i - 1]) {
+            if (!smiles__ring_ipush(&B->urf_atoms, tmp[i])) return false;
         }
-        else if (__builtin_expect(v != parent_vertex, 0) && rings->count < rings->max_rings) {
-            /*
-             * BACK EDGE: (u,v) where v is visited but not parent
-             * This creates a fundamental cycle (unlikely branch)
-             */
-            
-            /* Reconstruct cycle */
-            int cycle[MAX_RING_SIZE];
-            int cycle_len = 0;
-            
-            /* Path from u to v */
-            int current = u;
-            while (current != v && cycle_len < MAX_RING_SIZE) {
-                cycle[cycle_len++] = current;
-                current = parent_arr[current];
-                if (__builtin_expect(current == -1, 0)) break;
-            }
-            
-            if (__builtin_expect(current == v, 1)) {
-                cycle[cycle_len++] = v;
-                
-                /* Normalize cycle: rotate to start from minimum vertex */
-                int min_idx = 0;
-                int min_val = cycle[0];
-                for (int i = 1; i < cycle_len; i++) {
-                    if (cycle[i] < min_val) {
-                        min_val = cycle[i];
-                        min_idx = i;
-                    }
-                }
-                
-                /* Check for duplicate using normalized first vertex (fast filter) */
-                bool is_dup = false;
-                const int ring_count = rings->count;
-                for (int i = 0; i < ring_count; i++) {
-                    if (rings->sizes[i] == cycle_len && rings->rings[i][0] == min_val) {
-                        /* Same size and starts with same min vertex - likely duplicate */
-                        /* Full check: compare all vertices */
-                        int match = 1;  /* First vertex already matches */
-                        for (int j = 1; j < cycle_len; j++) {
-                            const int normalized_pos = (min_idx + j) % cycle_len;
-                            if (cycle[normalized_pos] != rings->rings[i][j]) {
-                                match = 0;
-                                break;
-                            }
-                        }
-                        if (match) {
-                            is_dup = true;
-                            break;
-                        }
-                    }
-                }
-                
-                if (__builtin_expect(!is_dup, 1)) {
-                    /* Allocate from memory pool (fast, no malloc overhead) */
-                    SmilesRingPool* pool = rings->pool;
-                    if (__builtin_expect(pool && pool->used + cycle_len <= pool->buffer_size, 1)) {
-                        /* Allocate from pool */
-                        int* ring_ptr = pool->buffer + pool->used;
-                        rings->rings[rings->count] = ring_ptr;
-                        pool->used += cycle_len;
-                        
-                        /* Store normalized ring (unrolled for small rings) */
-                        const int count = rings->count;
-                        for (int i = 0; i < cycle_len; i++) {
-                            ring_ptr[i] = cycle[(min_idx + i) % cycle_len];
-                        }
-                        rings->sizes[count] = cycle_len;
-                        rings->count = count + 1;
-                    }
-                }
-            }
-        }
+    }
+    (void)g;
+    return smiles__ring_ipush(&B->urf_size, size) &&
+           smiles__ring_ipush(&B->urf_atom_ptr, B->urf_atoms.n) &&
+           smiles__ring_ipush(&B->urf_bond_ptr, B->urf_bonds.n) &&
+           smiles__ring_dpush(&B->urf_rc, rc);
+}
+
+static bool smiles__ring_emit_sssr(SmilesRingBuild* B, const SmilesRingLocal* L, const uint64_t* bits, int size) {
+    int* order = B->scratch;          /* n */
+    int* nb1 = B->scratch + L->n;     /* n */
+    int* nb2 = B->scratch + 2 * L->n; /* n */
+    smiles__ring_cycle_order(L, bits, order, nb1, nb2);
+    if (!smiles__ring_ipush(&B->sssr_size, size)) return false;
+    for (int i = 0; i < size; i++) {
+        if (!smiles__ring_ipush(&B->sssr_atoms, L->gv[order[i]])) return false;
+    }
+    return true;
+}
+
+static bool smiles__ring_emit_family(SmilesRingBuild* B, int sys, int urf, int r, int p, int q, int x, int w) {
+    return smiles__ring_ipush(&B->rcf_urf, urf) && smiles__ring_ipush(&B->rcf_desc, sys) &&
+           smiles__ring_ipush(&B->rcf_desc, r) && smiles__ring_ipush(&B->rcf_desc, p) &&
+           smiles__ring_ipush(&B->rcf_desc, q) && smiles__ring_ipush(&B->rcf_desc, x) &&
+           smiles__ring_ipush(&B->rcf_desc, w);
+}
+
+/* Update smallest-ring tables from a local edge bitset of cycles of size w. */
+static void smiles__ring_mark_min(SmilesRingBuild* B, const SmilesRingLocal* L, const uint64_t* bits, int w) {
+    for (int e = 0; e < L->m; e++) {
+        if (!((bits[e >> 6] >> (e & 63)) & 1)) continue;
+        int slot = L->ge[e];
+        smiles__ring_min(&B->edge_min[slot], w);
+        smiles__ring_min(&B->edge_min[B->twin[slot]], w);
+        smiles__ring_min(&B->atom_min[L->gv[L->eu[e]]], w);
+        smiles__ring_min(&B->atom_min[L->gv[L->ev[e]]], w);
     }
 }
 
-bool smiles_detect_rings(SmilesGraph* graph) {
-    if (!graph || graph->num_atoms == 0) return false;
-    
-    smiles__ring_clear(graph);
-    
-    int num_unique_edges = graph->num_edges / 2;
-
-    /* Decide whether any cycle exists BEFORE allocating cycle-finding buffers.
-     * A graph with E >= V always contains at least one cycle, because a forest
-     * (acyclic graph) satisfies E = V - C <= V - 1 for any number of connected
-     * components C. So the common, ring-bearing case skips the component pass
-     * entirely and falls straight through to cycle finding.
-     *
-     * Only when E < V is the outcome ambiguous: the graph is either an acyclic
-     * forest (no rings -- chains, small salts) or a rarer disconnected graph
-     * that still carries a cycle. Only there do we pay for a connected-component
-     * pass, to evaluate the exact cyclomatic number R = E - V + C and reject
-     * true forests. Multi-fragment SMILES (the '.' separator) are what make
-     * C > 1 possible; single-fragment graphs are connected (C = 1). */
-    if (num_unique_edges < graph->num_atoms) {
-        bool* comp_visited = (bool*)calloc(graph->num_atoms, sizeof(bool));
-        int* comp_stack = (int*)malloc(graph->num_atoms * sizeof(int));
-        if (!comp_visited || !comp_stack) {
-            free(comp_visited);
-            free(comp_stack);
-            return false;
-        }
-        int num_components = 0;
-        for (int start = 0; start < graph->num_atoms; start++) {
-            if (!comp_visited[start]) {
-                num_components++;
-                int sp = 0;
-                comp_stack[sp++] = start;
-                comp_visited[start] = true;
-                while (sp > 0) {
-                    int u = comp_stack[--sp];
-                    for (int e = graph->row_ptr[u]; e < graph->row_ptr[u + 1]; e++) {
-                        int v = graph->col_indices[e];
-                        if (!comp_visited[v]) {
-                            comp_visited[v] = true;
-                            comp_stack[sp++] = v;
-                        }
-                    }
-                }
-            }
-        }
-        free(comp_visited);
-        free(comp_stack);
-        if (num_unique_edges - graph->num_atoms + num_components <= 0) {
-            return true;  /* acyclic forest: no rings */
-        }
-    }
-    
-    /*
-     * OPTIMIZED SSSR ALGORITHM: DFS with Back Edge Detection
-     * 
-     * Complexity: O(V + E) - single DFS pass
-     * Previous: O(E²) - BFS per edge
-     * 
-     * Algorithm:
-     * 1. Build DFS spanning tree
-     * 2. Identify back edges (create fundamental cycles)
-     * 3. For each back edge (u,v), trace path u→v in tree
-     * 4. This gives exactly (E-V+1) fundamental cycles = SSSR
-     * 
-     * Reference: Tarjan (1972) "Depth-first search and linear graph algorithms"
-     */
-    
-    const int MAX_RINGS = 32;
-    const int MAX_RING_SIZE = 32;
-    
-    /* DFS state for cycle finding. smiles_dfs_find_cycles is recursive, so it
-     * needs only parent[] and visited[] (no explicit vertex stack). */
-    int* parent = (int*)malloc(graph->num_atoms * sizeof(int));
-    bool* visited = (bool*)calloc(graph->num_atoms, sizeof(bool));
-
-    if (!parent || !visited) {
-        free(parent);
-        free(visited);
+/* Pack the builders into one SmilesRingInfo block plus the SSSR arrays. */
+static bool smiles__ring_pack(SmilesGraph* graph, SmilesRingBuild* B, int num_systems, const int* rank) {
+    int n = graph->num_atoms, E2 = graph->num_edges;
+    int U = B->urf_size.n, A = B->urf_atoms.n, Bn = B->urf_bonds.n, F = B->rcf_urf.n;
+    int S = num_systems, SE = B->sys_edges.n, R = B->sssr_size.n;
+    size_t off = sizeof(SmilesRingInfo);
+    off = (off + sizeof(double) - 1) / sizeof(double) * sizeof(double);
+    size_t dbl_off = off;
+    off += (size_t)U * sizeof(double);
+    size_t nints = (size_t)U + (size_t)(U + 1) + (size_t)A + (size_t)(U + 1) + (size_t)Bn +
+                   (size_t)(n + 1) + (size_t)A + (size_t)n + (size_t)E2 + (size_t)F +
+                   6 * (size_t)F + (size_t)(S + 1) + (size_t)SE + (rank ? (size_t)n : 0);
+    char* block = (char*)SMILES_MALLOC(off + nints * sizeof(int));
+    int* ring_sizes = (int*)SMILES_MALLOC(((size_t)R + 1) * sizeof(int));
+    int** ring_atoms = (int**)SMILES_MALLOC(((size_t)R + 1) * sizeof(int*));
+    int* pool = (int*)SMILES_MALLOC(((size_t)B->sssr_atoms.n + 1) * sizeof(int));
+    if (!block || !ring_sizes || !ring_atoms || !pool) {
+        SMILES_FREE(block); SMILES_FREE(ring_sizes); SMILES_FREE(ring_atoms); SMILES_FREE(pool);
         return false;
     }
-    
-    /* Memory pool for ring storage (eliminates per-ring malloc) */
-    int pool_size = MAX_RINGS * MAX_RING_SIZE;
-    int* ring_pool_buffer = (int*)malloc(pool_size * sizeof(int));
-    SmilesRingPool ring_pool = {ring_pool_buffer, pool_size, 0};
-    
-    /* Temporary ring storage */
-    int** temp_rings = (int**)calloc(MAX_RINGS, sizeof(int*));
-    int* temp_sizes = (int*)calloc(MAX_RINGS, sizeof(int));
-    
-    if (!ring_pool_buffer || !temp_rings || !temp_sizes) {
-        free(parent);
-        free(visited);
-        free(ring_pool_buffer);
-        free(temp_rings);
-        free(temp_sizes);
-        return false;
+    SmilesRingInfo* ri = (SmilesRingInfo*)block;
+    memset(ri, 0, sizeof(*ri));
+    ri->urf_rc_count = (double*)(block + dbl_off);
+    int* p = (int*)(block + off);
+#define SMILES_RING_TAKE(field, count) do { ri->field = p; p += (count); } while (0)
+    SMILES_RING_TAKE(urf_size, U);
+    SMILES_RING_TAKE(urf_atom_ptr, U + 1);
+    SMILES_RING_TAKE(urf_atoms, A);
+    SMILES_RING_TAKE(urf_bond_ptr, U + 1);
+    SMILES_RING_TAKE(urf_bonds, Bn);
+    SMILES_RING_TAKE(atom_urf_ptr, n + 1);
+    SMILES_RING_TAKE(atom_urfs, A);
+    SMILES_RING_TAKE(atom_min_ring, n);
+    SMILES_RING_TAKE(edge_min_ring, E2);
+    SMILES_RING_TAKE(rcf_urf, F);
+    SMILES_RING_TAKE(rcf_desc, 6 * F);
+    SMILES_RING_TAKE(sys_edge_ptr, S + 1);
+    SMILES_RING_TAKE(sys_edges, SE);
+    if (rank) SMILES_RING_TAKE(atom_rank, n);
+#undef SMILES_RING_TAKE
+    ri->num_urfs = U;
+    ri->num_rcfs = F;
+    ri->num_systems = S;
+    if (U) {
+        memcpy(ri->urf_size, B->urf_size.a, (size_t)U * sizeof(int));
+        memcpy(ri->urf_rc_count, B->urf_rc.a, (size_t)U * sizeof(double));
     }
-    
-    int num_rings = 0;
-    
-    /* Initialize DFS state */
-    for (int i = 0; i < graph->num_atoms; i++) {
-        parent[i] = -1;
-        visited[i] = false;
+    memcpy(ri->urf_atom_ptr, B->urf_atom_ptr.a, (size_t)(U + 1) * sizeof(int));
+    memcpy(ri->urf_bond_ptr, B->urf_bond_ptr.a, (size_t)(U + 1) * sizeof(int));
+    if (A) memcpy(ri->urf_atoms, B->urf_atoms.a, (size_t)A * sizeof(int));
+    if (Bn) memcpy(ri->urf_bonds, B->urf_bonds.a, (size_t)Bn * sizeof(int));
+    memcpy(ri->atom_min_ring, B->atom_min, (size_t)n * sizeof(int));
+    memcpy(ri->edge_min_ring, B->edge_min, (size_t)E2 * sizeof(int));
+    if (F) {
+        memcpy(ri->rcf_urf, B->rcf_urf.a, (size_t)F * sizeof(int));
+        memcpy(ri->rcf_desc, B->rcf_desc.a, (size_t)(6 * F) * sizeof(int));
     }
-    
-    /* DFS state helper structures */
-    SmilesRingCollector collector = {temp_rings, temp_sizes, 0, MAX_RINGS, &ring_pool};
-    
-    /*
-     * Start DFS from each unvisited vertex (handles disconnected graphs).
-     * Runs to completion: the recursion finds every back edge, yielding
-     * exactly E - V + C fundamental cycles without needing that count in
-     * advance (the collector caps growth at MAX_RINGS).
-     */
-    for (int start = 0; start < graph->num_atoms; start++) {
-        if (!visited[start]) {
-            parent[start] = -1;
-            smiles_dfs_find_cycles(start, -1, parent, visited, graph, &collector);
-        }
-    }
-
-    num_rings = collector.count;
-
-    /* Free DFS structures */
-    free(parent);
-    free(visited);
-    
-    /* Copy results to graph */
-    graph->ring_count = num_rings;
-    graph->ring_pool = ring_pool_buffer;  /* Save pool for later cleanup */
-    
-    if (num_rings > 0) {
-        graph->ring_sizes = (int*)malloc(num_rings * sizeof(int));
-        graph->ring_atoms = (int**)malloc(num_rings * sizeof(int*));
-        
-        if (graph->ring_sizes && graph->ring_atoms) {
-            for (int i = 0; i < num_rings; i++) {
-                graph->ring_sizes[i] = temp_sizes[i];
-                graph->ring_atoms[i] = temp_rings[i];
-                /* Rings point to pool memory - no individual frees needed */
+    memcpy(ri->sys_edge_ptr, B->sys_ptr.a, (size_t)(S + 1) * sizeof(int));
+    if (SE) memcpy(ri->sys_edges, B->sys_edges.a, (size_t)SE * sizeof(int));
+    if (rank) memcpy(ri->atom_rank, rank, (size_t)n * sizeof(int));
+    /* inverse CSR atom -> URFs (URF ids ascending by construction) */
+    for (int i = 0; i <= n; i++) ri->atom_urf_ptr[i] = 0;
+    for (int k = 0; k < A; k++) ri->atom_urf_ptr[ri->urf_atoms[k] + 1]++;
+    for (int i = 0; i < n; i++) ri->atom_urf_ptr[i + 1] += ri->atom_urf_ptr[i];
+    {
+        int* fillp = B->scratch;   /* n ints */
+        for (int i = 0; i < n; i++) fillp[i] = ri->atom_urf_ptr[i];
+        for (int u = 0; u < U; u++) {
+            for (int k = ri->urf_atom_ptr[u]; k < ri->urf_atom_ptr[u + 1]; k++) {
+                ri->atom_urfs[fillp[ri->urf_atoms[k]]++] = u;
             }
         }
     }
-    
-    /* Cleanup temporary storage (keep pool - transferred to graph) */
-    free(temp_sizes);
-    free(temp_rings);
-    /* Note: ring_pool_buffer ownership transferred to graph->ring_pool */
-    
+    int at = 0;
+    for (int r = 0; r < R; r++) {
+        ring_sizes[r] = B->sssr_size.a[r];
+        ring_atoms[r] = pool + at;
+        memcpy(pool + at, B->sssr_atoms.a + at, (size_t)ring_sizes[r] * sizeof(int));
+        at += ring_sizes[r];
+    }
+    graph->ring_info = ri;
+    graph->ring_count = R;
+    graph->ring_sizes = ring_sizes;
+    graph->ring_atoms = ring_atoms;
+    graph->ring_pool = pool;
     return true;
+}
+
+/**
+ * @brief Ring perception: SSSR, relevant cycles and Unique Ring Families
+ * @complexity O(V + E) for acyclic graphs; per ring system with nu >= 2,
+ *             O(n (n + m)) shortest paths + O(F nu m / 64) elimination
+ */
+bool smiles_detect_rings(SmilesGraph* graph) {
+    if (!graph) return false;
+    smiles__ring_clear(graph);
+    int n = graph->num_atoms;
+    if (n == 0) return false;
+    if (!smiles__ring_is_simple(graph)) return false;
+    int m = graph->num_edges / 2;
+    if (m < n) {   /* only then can the graph be a forest */
+        int c = smiles__ring_components(graph);
+        if (c < 0) return false;
+        if (m - n + c <= 0) return true;
+    }
+    SmilesRingBuild B;
+    memset(&B, 0, sizeof(B));
+    SmilesRingSystems sys = { 0, NULL, NULL };
+    int* rank = NULL;
+    int* loc = NULL;
+    int* sys_nu = NULL;
+    bool ok = true;
+    B.twin = (int*)SMILES_MALLOC(((size_t)graph->num_edges + 1) * sizeof(int));
+    B.atom_min = (int*)SMILES_CALLOC((size_t)n + 1, sizeof(int));
+    B.edge_min = (int*)SMILES_CALLOC((size_t)graph->num_edges + 1, sizeof(int));
+    B.scratch = (int*)SMILES_MALLOC((3 * (size_t)n + 4 * (size_t)m + 4) * sizeof(int));
+    loc = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
+    if (!B.twin || !B.atom_min || !B.edge_min || !B.scratch || !loc) { ok = false; goto out; }
+    for (int i = 0; i < n; i++) loc[i] = -1;
+    smiles__ring_twins(graph, B.twin);
+    if (!smiles__ring_decompose(graph, B.twin, &sys)) { ok = false; goto out; }
+
+    /* nu per system; WL ranks only if some system has nu >= 2 */
+    sys_nu = (int*)SMILES_MALLOC(((size_t)sys.num_systems + 1) * sizeof(int));
+    if (!sys_nu) { ok = false; goto out; }
+    bool need_rank = false;
+    for (int s = 0; s < sys.num_systems; s++) {
+        int nv = 0;
+        for (int k = sys.edge_ptr[s]; k < sys.edge_ptr[s + 1]; k++) {
+            int e = sys.edges[k];
+            int ends[2] = { smiles__ring_slot_src(graph, e), graph->col_indices[e] };
+            for (int t = 0; t < 2; t++) {
+                if (loc[ends[t]] == -1) { loc[ends[t]] = s; B.scratch[nv++] = ends[t]; }
+            }
+        }
+        for (int i = 0; i < nv; i++) loc[B.scratch[i]] = -1;
+        sys_nu[s] = (sys.edge_ptr[s + 1] - sys.edge_ptr[s]) - nv + 1;
+        if (sys_nu[s] >= 2) need_rank = true;
+    }
+    if (need_rank) {
+        rank = (int*)SMILES_MALLOC(((size_t)n + 1) * sizeof(int));
+        if (!rank || !smiles__ring_wl_ranks(graph, rank)) { ok = false; goto out; }
+    }
+    ok = smiles__ring_ipush(&B.sys_ptr, 0) && smiles__ring_ipush(&B.urf_atom_ptr, 0) &&
+         smiles__ring_ipush(&B.urf_bond_ptr, 0);
+    for (int s = 0; ok && s < sys.num_systems; s++) {
+        int ms = sys.edge_ptr[s + 1] - sys.edge_ptr[s];
+        for (int k = sys.edge_ptr[s]; ok && k < sys.edge_ptr[s + 1]; k++) ok = smiles__ring_ipush(&B.sys_edges, sys.edges[k]);
+        ok = ok && smiles__ring_ipush(&B.sys_ptr, B.sys_edges.n);
+        if (!ok) break;
+        SmilesRingLocal L;
+        if (!smiles__ring_local_build(graph, sys.edges + sys.edge_ptr[s], ms, rank, loc, &L)) { ok = false; break; }
+        if (sys_nu[s] == 1) {
+            uint64_t* all = (uint64_t*)SMILES_CALLOC((size_t)L.words + 1, sizeof(uint64_t));
+            if (!all) { smiles__ring_local_free(&L); ok = false; break; }
+            for (int e = 0; e < L.m; e++) smiles__ring_set_bit(all, e);
+            int urf_id = B.urf_size.n;
+            ok = smiles__ring_emit_urf(&B, graph, &L, all, ms, 1.0) &&
+                 smiles__ring_emit_family(&B, s, urf_id, -1, -1, -1, -2, ms) &&
+                 smiles__ring_emit_sssr(&B, &L, all, ms);
+            if (ok) smiles__ring_mark_min(&B, &L, all, ms);
+            SMILES_FREE(all);
+        } else {
+            SmilesRingSolution S;
+            if (!smiles__ring_solve(&L, sys_nu[s], rank, &S)) { smiles__ring_local_free(&L); ok = false; break; }
+            int base = B.urf_size.n, W = L.words;
+            uint64_t* acc = (uint64_t*)SMILES_MALLOC(((size_t)W + 1) * sizeof(uint64_t));
+            ok = (acc != NULL);
+            for (int u = 0; ok && u < S.num_urfs; u++) {
+                memset(acc, 0, (size_t)W * sizeof(uint64_t));
+                int size = 0;
+                double rc = 0.0;
+                for (int f = 0; f < S.nfam; f++) {
+                    if (S.fam[f].urf != u) continue;
+                    const uint64_t* uni = S.uni + (size_t)f * (size_t)W;
+                    for (int w = 0; w < W; w++) acc[w] |= uni[w];
+                    size = S.fam[f].weight;
+                    rc += S.fam[f].rc;
+                    smiles__ring_mark_min(&B, &L, uni, size);
+                    ok = smiles__ring_emit_family(&B, s, base + u, L.gv[S.fam[f].r], L.gv[S.fam[f].p],
+                                                  L.gv[S.fam[f].q], S.fam[f].x >= 0 ? L.gv[S.fam[f].x] : -1, size);
+                    if (!ok) break;
+                }
+                ok = ok && smiles__ring_emit_urf(&B, graph, &L, acc, size, rc);
+            }
+            for (int j = 0; ok && j < S.nsssr; j++) {
+                int f = S.sssr[j];
+                ok = smiles__ring_emit_sssr(&B, &L, S.proto + (size_t)f * (size_t)W, S.fam[f].weight);
+            }
+            SMILES_FREE(acc);
+            smiles__ring_solution_free(&S);
+        }
+        smiles__ring_local_free(&L);
+    }
+    if (ok) ok = smiles__ring_pack(graph, &B, sys.num_systems, rank);
+out:
+    smiles__ring_build_free(&B);
+    smiles__ring_systems_free(&sys);
+    SMILES_FREE(rank);
+    SMILES_FREE(loc);
+    SMILES_FREE(sys_nu);
+    if (!ok) smiles__ring_clear(graph);
+    return ok;
 }
 
 /* ===== AROMATICITY DETECTION (Hückel Rule) ===== */

@@ -31,10 +31,102 @@ static void test_no_leak_on_large_ring(void) {
     smiles_graph_free(g);
 }
 
+static void test_table_public(void) {
+    for (int c = 0; c < RT_TABLE_LEN; c++) {
+        const RtCase* t = &RT_TABLE[c];
+        SmilesGraph* g = smiles_parse_ex(t->smiles, SMILES_PARSE_DETECT_RINGS);
+        RT_CHECK(g != NULL, "%s parses", t->name);
+        if (!g) continue;
+        RT_CHECK(g->ring_count == t->nu, "%s: ring_count %d (expected %d)", t->name, g->ring_count, t->nu);
+        int sizes[64];
+        for (int i = 0; i < g->ring_count && i < 64; i++) {
+            sizes[i] = g->ring_sizes[i];
+            RT_CHECK(rt_is_ordered_cycle(g, g->ring_atoms[i], g->ring_sizes[i]),
+                     "%s: SSSR ring %d is an ordered cycle", t->name, i);
+        }
+        qsort(sizes, (size_t)g->ring_count, sizeof(int), rt_cmp_int);
+        RT_CHECK(g->ring_count == t->nu && memcmp(sizes, t->sssr, (size_t)t->nu * sizeof(int)) == 0,
+                 "%s: SSSR sizes", t->name);
+        RT_CHECK(smiles_urf_count(g) == t->urf, "%s: %d URFs (expected %d)", t->name, smiles_urf_count(g), t->urf);
+        double rc = 0;
+        for (int u = 0; u < smiles_urf_count(g); u++) {
+            const int* a; const int* b;
+            int na = smiles_urf_atoms(g, u, &a), nb = smiles_urf_bonds(g, u, &b);
+            RT_CHECK(na >= smiles_urf_size(g, u) && nb >= smiles_urf_size(g, u), "%s: URF %d covers a ring", t->name, u);
+            for (int i = 1; i < na; i++) RT_CHECK(a[i - 1] < a[i], "%s: URF atoms ascending", t->name);
+            rc += smiles_urf_cycle_count(g, u);
+        }
+        RT_CHECK((int)rc == t->rc, "%s: %d relevant cycles (expected %d)", t->name, (int)rc, t->rc);
+        smiles_graph_free(g);
+    }
+}
+
+static SmilesGraph* rings_of(const char* smi) {
+    return smiles_parse_ex(smi, SMILES_PARSE_DETECT_RINGS);
+}
+
+static void test_smallest_rings(void) {
+    SmilesGraph* g = rings_of("c1ccc2ccccc2c1");
+    for (int i = 0; i < 10; i++) RT_CHECK(smiles_atom_smallest_ring(g, i) == 6, "naphthalene atom %d in a 6-ring", i);
+    RT_CHECK(smiles_bond_smallest_ring(g, 3, 8) == 6, "naphthalene fusion bond");
+    smiles_graph_free(g);
+
+    g = rings_of("C1Cc2ccc(cc2)CCc2ccc1cc2");
+    RT_CHECK(smiles_atom_smallest_ring(g, 0) == 12, "paracyclophane CH2 in a 12-ring");
+    RT_CHECK(smiles_atom_smallest_ring(g, 2) == 6, "paracyclophane aromatic atom in a 6-ring");
+    smiles_graph_free(g);
+
+    g = rings_of("C1CCC2(C1)CCCCC2");
+    const int* urfs;
+    RT_CHECK(smiles_atom_smallest_ring(g, 3) == 5, "spiro atom smallest ring 5");
+    RT_CHECK(smiles_atom_urfs(g, 3, &urfs) == 2, "spiro atom in two URFs");
+    RT_CHECK(smiles_atom_smallest_ring(g, 5) == 6, "cyclohexane atom smallest ring 6");
+    smiles_graph_free(g);
+
+    g = rings_of("CC1CC1");
+    RT_CHECK(smiles_atom_smallest_ring(g, 0) == 0, "methyl not in ring");
+    RT_CHECK(smiles_bond_smallest_ring(g, 0, 1) == 0, "exocyclic bond is a bridge");
+    RT_CHECK(smiles_bond_smallest_ring(g, 1, 2) == 3, "ring bond in a 3-ring");
+    RT_CHECK(smiles_bond_smallest_ring(g, 0, 2) == -1, "not bonded");
+    smiles_graph_free(g);
+
+    g = rings_of("C1CC2CCC1CC2");
+    RT_CHECK(smiles_atom_urfs(g, 2, &urfs) == 3, "bicyclooctane bridgehead in all three URFs");
+    smiles_graph_free(g);
+}
+
+static void test_idempotent(void) {
+    SmilesGraph* g = rings_of("C1CC2CCC1CC2");
+    RT_CHECK(smiles_detect_rings(g) && smiles_detect_rings(g), "detect twice");
+    RT_CHECK(g->ring_count == 2 && smiles_urf_count(g) == 3, "same result after re-detection");
+    smiles_graph_free(g);
+}
+
+static void test_giant_ring_and_fragments(void) {
+    int n = 100000;
+    char* smi = (char*)malloc((size_t)n + 8);
+    smi[0] = 'C'; smi[1] = '1';
+    memset(smi + 2, 'C', (size_t)(n - 2));
+    smi[n] = 'C'; smi[n + 1] = '1'; smi[n + 2] = '\0';
+    SmilesGraph* g = rings_of(smi);
+    RT_CHECK(g && g->ring_count == 1 && g->ring_sizes[0] == n, "100000-atom ring");
+    RT_CHECK(smiles_atom_smallest_ring(g, 50000) == n, "giant ring membership");
+    smiles_graph_free(g);
+    free(smi);
+    g = rings_of("c1ccccc1.C1CC1.CCO");
+    RT_CHECK(g && g->ring_count == 2 && smiles_urf_count(g) == 2, "two fragments with rings");
+    RT_CHECK(smiles_atom_smallest_ring(g, 10) == 0, "ethanol atom acyclic");
+    smiles_graph_free(g);
+}
+
 int main(void) {
     printf("=== Ring perception: public API ===\n");
     test_api_null_and_acyclic();
     test_no_leak_on_large_ring();
+    test_table_public();
+    test_smallest_rings();
+    test_idempotent();
+    test_giant_ring_and_fragments();
     printf(rt_failures ? "  %d failure(s)\n" : "  all ring API tests passed\n", rt_failures);
     return rt_failures == 0 ? 0 : 1;
 }

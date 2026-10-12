@@ -55,6 +55,13 @@ Single-thread and 12-thread, by validation level. `smiles_parse_ex(str, flags)`,
 building the full CSR graph, malloc+free per molecule. Reproduce with
 `make bench-parse` then `build/benchmarks/benchmark_parse <dataset> <flags_hex> <threads>`.
 
+> **Note (2026-10-12): pending re-measurement.** The `0x03` and `0x07` levels
+> below were measured with the previous (DFS fundamental cycle basis) ring
+> perception. The ring perception was rewritten (minimum cycle basis, Relevant
+> Cycles, Unique Ring Families) and these levels, and every derived full-pipeline
+> speedup, will be measured again with the machine idle. `0x00` and `0x01` are
+> unaffected.
+
 **Re-measured 2026-07-24.** `0x00`/`0x01` carry the strike-through comparison to
 the pre-fix (2026-07-22) values; `0x03`/`0x07` show the current figures after the
 SSSR optimization (`cf7af88`) recovered the ~14% ring-detection regression that

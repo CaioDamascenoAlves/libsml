@@ -220,8 +220,8 @@ SmilesHybridization smiles_atom_hybridization(
         return SMILES_AROMATIC;
     }
     
-    /* Count σ and π bonds */
-    int sigma_bonds = 0;
+    /* Count π bonds (every bond also contributes one σ bond; only π
+     * bonds decide the hybridization) */
     int pi_bonds = 0;
     
     int start = graph->row_ptr[atom_index];
@@ -229,9 +229,6 @@ SmilesHybridization smiles_atom_hybridization(
     
     for (int i = start; i < end; i++) {
         SmilesBondType bond = graph->bond_types[i];
-        
-        /* Every bond contributes 1 σ bond */
-        sigma_bonds++;
         
         /* Count π bonds */
         switch (bond) {

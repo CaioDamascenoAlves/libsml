@@ -469,7 +469,8 @@ typedef bool (*SmilesCycleCallback)(const int* atoms, int size, void* ctx);
  * @return Cycles delivered; -1 if max_cycles was reached before the URF was
  *         exhausted (or the callback stopped early); -2 on invalid input or
  *         allocation failure
- * @complexity O(cycles * ring size + V_s + E_s) per family, V_s/E_s = ring system size
+ * @complexity O(cycles * ring size + V_s + E_s) time and O(V_s + E_s) memory per
+ *             family (V_s/E_s = ring system size), independent of max_cycles
  */
 int smiles_urf_enumerate_cycles(const SmilesGraph* graph, int urf, int max_cycles,
                                 SmilesCycleCallback callback, void* ctx);
@@ -3047,32 +3048,42 @@ out:
     return ok;
 }
 
-/* Up to `cap` shortest paths r -> v in the restricted DAG, each stored as
- * len = dist[v] + 1 local vertices starting at r. Returns the number stored
- * (never more than cap). */
-static int smiles__ring_dag_paths(const SmilesRingLocal* L, int r, int v, const int* dist,
-                                  const unsigned char* reach, int cap, int* out,
-                                  int* stack_v, int* stack_k, int* cur) {
-    int len = dist[v] + 1, count = 0, sp = 0;
-    stack_v[sp] = v; stack_k[sp] = L->row[v]; cur[len - 1] = v; sp++;
-    while (sp > 0 && count < cap) {
-        int y = stack_v[sp - 1];
-        if (y == r) {
-            memcpy(out + (size_t)count * (size_t)len, cur, (size_t)len * sizeof(int));
-            count++;
-            sp--;
-            continue;
-        }
-        int k = stack_k[sp - 1], found = -1;
+/* Lazy iterator over the shortest paths r -> v of the restricted DAG
+ * {z -> y : (z == r or reach[z]), dist[z] + 1 == dist[y]}, walked backwards
+ * from v by an explicit-stack DFS. Each completed path is left in cur[0..len)
+ * (cur[0] = r, cur[len - 1] = v). Depth <= len, so sv/sk/cur need n ints. */
+typedef struct {
+    const SmilesRingLocal* L;
+    const int* dist;
+    const unsigned char* reach;
+    int r, len, sp;
+    int* sv; int* sk; int* cur;
+} SmilesRingPathIter;
+
+static void smiles__ring_path_begin(SmilesRingPathIter* it, int v) {
+    it->len = it->dist[v] + 1;
+    it->sp = 1;
+    it->sv[0] = v; it->sk[0] = it->L->row[v]; it->cur[it->len - 1] = v;
+}
+
+/* Advance to the next path; false when exhausted. O(len * degree) amortised. */
+static bool smiles__ring_path_next(SmilesRingPathIter* it) {
+    const SmilesRingLocal* L = it->L;
+    while (it->sp > 0) {
+        int y = it->sv[it->sp - 1];
+        if (y == it->r) { it->sp--; return true; }   /* cur stays valid until the next call */
+        int k = it->sk[it->sp - 1], found = -1;
         while (k < L->row[y + 1]) {
             int z = L->col[k++];
-            if ((z == r || reach[z]) && dist[z] + 1 == dist[y]) { found = z; break; }
+            if ((z == it->r || it->reach[z]) && it->dist[z] + 1 == it->dist[y]) { found = z; break; }
         }
-        stack_k[sp - 1] = k;
-        if (found < 0) { sp--; continue; }
-        stack_v[sp] = found; stack_k[sp] = L->row[found]; cur[len - 1 - sp] = found; sp++;
+        it->sk[it->sp - 1] = k;
+        if (found < 0) { it->sp--; continue; }
+        it->sv[it->sp] = found; it->sk[it->sp] = L->row[found];
+        it->cur[it->len - 1 - it->sp] = found;
+        it->sp++;
     }
-    return count;
+    return false;
 }
 
 int smiles_urf_enumerate_cycles(const SmilesGraph* graph, int urf, int max_cycles,
@@ -3122,50 +3133,41 @@ int smiles_urf_enumerate_cycles(const SmilesGraph* graph, int urf, int max_cycle
         double* np = (double*)SMILES_MALLOC((ln + 1) * sizeof(double));
         int* queue = (int*)SMILES_MALLOC((ln + 1) * sizeof(int));
         unsigned char* color = (unsigned char*)SMILES_MALLOC(ln + 1);
-        int* sv = (int*)SMILES_MALLOC((ln + 1) * sizeof(int));
-        int* sk = (int*)SMILES_MALLOC((ln + 1) * sizeof(int));
-        int* cur = (int*)SMILES_MALLOC((ln + 1) * sizeof(int));
-        int* mark = (int*)SMILES_CALLOC(ln + 1, sizeof(int));
-        int* pp = NULL; int* pq = NULL;
-        if (!dist || !pred || !reach || !np || !queue || !color || !sv || !sk || !cur || !mark) result = -2;
+        int* scratch = (int*)SMILES_MALLOC(6 * (ln + 1) * sizeof(int));   /* two iterators */
+        unsigned char* mark = (unsigned char*)SMILES_CALLOC(ln + 1, 1);
+        if (!dist || !pred || !reach || !np || !queue || !color || !scratch || !mark) result = -2;
         if (result == 0) {
             smiles__ring_bfs_root(&L, r, dist, pred, reach, np, queue, color);
-            int remaining = max_cycles - delivered;
-            double cp = np[p] < (double)remaining + 1.0 ? np[p] : (double)remaining + 1.0;
-            double cq = np[q] < (double)remaining + 1.0 ? np[q] : (double)remaining + 1.0;
-            int capp = (int)cp, capq = (int)cq;
-            int lp = dist[p] + 1, lq = dist[q] + 1;
-            pp = (int*)SMILES_MALLOC(((size_t)capp * (size_t)lp + 1) * sizeof(int));
-            pq = (int*)SMILES_MALLOC(((size_t)capq * (size_t)lq + 1) * sizeof(int));
-            if (!pp || !pq) result = -2;
-            if (result == 0) {
-                int npp = smiles__ring_dag_paths(&L, r, p, dist, reach, capp, pp, sv, sk, cur);
-                int npq = smiles__ring_dag_paths(&L, r, q, dist, reach, capq, pq, sv, sk, cur);
-                int stamp = 0;
-                for (int a = 0; a < npp && result == 0; a++) {
-                    for (int b = 0; b < npq && result == 0; b++) {
-                        const int* A = pp + (size_t)a * (size_t)lp;
-                        const int* Bq = pq + (size_t)b * (size_t)lq;
-                        stamp++;
-                        bool simple = true;
-                        for (int i = 1; i < lp; i++) mark[A[i]] = stamp;
-                        for (int i = 1; i < lq && simple; i++) if (mark[Bq[i]] == stamp) simple = false;
-                        if (x >= 0 && mark[x] == stamp) simple = false;
-                        if (!simple) continue;
-                        if (delivered == max_cycles) { result = -1; break; }
-                        int k = 0;
-                        for (int i = 0; i < lp; i++) atoms[k++] = L.gv[A[i]];
-                        if (x >= 0) atoms[k++] = L.gv[x];
-                        for (int i = lq - 1; i >= 1; i--) atoms[k++] = L.gv[Bq[i]];
-                        delivered++;
-                        if (!callback(atoms, k, ctx)) result = -1;
-                    }
+            SmilesRingPathIter P = { &L, dist, reach, r, 0, 0, scratch, scratch + (ln + 1),
+                                     scratch + 2 * (ln + 1) };
+            SmilesRingPathIter Q = { &L, dist, reach, r, 0, 0, scratch + 3 * (ln + 1),
+                                     scratch + 4 * (ln + 1), scratch + 5 * (ln + 1) };
+            smiles__ring_path_begin(&P, p);
+            while (result == 0 && smiles__ring_path_next(&P)) {
+                for (int i = 1; i < P.len; i++) mark[P.cur[i]] = 1;
+                smiles__ring_path_begin(&Q, q);
+                while (result == 0 && smiles__ring_path_next(&Q)) {
+                    /* Defensive: for a relevant family (Vismara 1997) every pair of
+                     * DAG paths r->p, r->q is internally disjoint and avoids x, so
+                     * this skip is unreachable; kept so a malformed descriptor can
+                     * never yield a non-simple cycle. */
+                    bool simple = !(x >= 0 && mark[x]);
+                    for (int i = 1; i < Q.len && simple; i++) if (mark[Q.cur[i]]) simple = false;
+                    if (!simple) continue;
+                    /* another cycle exists: only now is reaching the cap a truncation */
+                    if (delivered == max_cycles) { result = -1; break; }
+                    int k = 0;
+                    for (int i = 0; i < P.len; i++) atoms[k++] = L.gv[P.cur[i]];
+                    if (x >= 0) atoms[k++] = L.gv[x];
+                    for (int i = Q.len - 1; i >= 1; i--) atoms[k++] = L.gv[Q.cur[i]];
+                    delivered++;
+                    if (!callback(atoms, k, ctx)) result = -1;
                 }
+                for (int i = 1; i < P.len; i++) mark[P.cur[i]] = 0;
             }
         }
         SMILES_FREE(dist); SMILES_FREE(pred); SMILES_FREE(reach); SMILES_FREE(np);
-        SMILES_FREE(queue); SMILES_FREE(color); SMILES_FREE(sv); SMILES_FREE(sk);
-        SMILES_FREE(cur); SMILES_FREE(mark); SMILES_FREE(pp); SMILES_FREE(pq);
+        SMILES_FREE(queue); SMILES_FREE(color); SMILES_FREE(scratch); SMILES_FREE(mark);
         smiles__ring_local_free(&L);
     }
     SMILES_FREE(loc);

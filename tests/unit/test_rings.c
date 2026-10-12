@@ -1,6 +1,7 @@
 /* Public ring-perception API: SSSR, Unique Ring Families, smallest rings. */
 #include <stdio.h>
 #include <math.h>
+#include <limits.h>
 #define SMILES_IMPLEMENTATION
 #include "../../include/smiles.h"
 #include "ring_test_util.h"
@@ -149,6 +150,62 @@ static void test_enumeration(void) {
     smiles_graph_free(g);
 }
 
+typedef struct { const SmilesGraph* g; int count; int stop_after; bool ordered; } StopCheck;
+
+/* Counts cycles, checks they are ordered, and asks to stop after stop_after (0 = never). */
+static bool stop_cb(const int* atoms, int size, void* ctx) {
+    StopCheck* c = (StopCheck*)ctx;
+    c->count++;
+    if (!rt_is_ordered_cycle(c->g, atoms, size)) c->ordered = false;
+    return c->stop_after == 0 || c->count < c->stop_after;
+}
+
+static void test_enumeration_contract(void) {
+    SmilesGraph* g = rings_of("C1Cc2ccc(cc2)CCc2ccc1cc2");
+    int big = -1;
+    for (int u = 0; u < smiles_urf_count(g); u++) if (smiles_urf_size(g, u) == 12) big = u;
+    StopCheck c = { g, 0, 1, true };
+    RT_CHECK(smiles_urf_enumerate_cycles(g, big, 100, stop_cb, &c) == -1 && c.count == 1,
+             "callback stop after first cycle -> -1, 1 delivered");
+    c.count = 0; c.stop_after = 0;
+    RT_CHECK(smiles_urf_enumerate_cycles(g, big, 0, stop_cb, &c) == -1 && c.count == 0,
+             "max_cycles 0 on non-empty URF -> -1, 0 delivered");
+    RT_CHECK(smiles_urf_enumerate_cycles(g, big, -1, stop_cb, &c) == -2, "max_cycles < 0 -> -2");
+    RT_CHECK(smiles_urf_enumerate_cycles(g, big, 10, NULL, &c) == -2, "NULL callback -> -2");
+    smiles_graph_free(g);
+    g = rings_of("CCO");
+    RT_CHECK(g != NULL && smiles_urf_enumerate_cycles(g, 0, 10, stop_cb, &c) == -2, "acyclic graph urf 0 -> -2");
+    smiles_graph_free(g);
+
+    /* [10]cycloparaphenylene: ten 6-rings, ring i atoms 6i..6i+5, para atom 6i+3
+     * bonded to 6(i+1). Macrocycle URF: 2^10 = 1024 relevant 40-cycles (RDKit
+     * 2025.09.3 NumRelevantCycles = 1034 = 10 hexagons + 1024). */
+    enum { CPP = 10 };
+    int eu[7 * CPP], ev[7 * CPP], k = 0;
+    for (int i = 0; i < CPP; i++) {
+        for (int j = 0; j < 6; j++) { eu[k] = 6 * i + j; ev[k] = 6 * i + (j + 1) % 6; k++; }
+        eu[k] = 6 * i + 3; ev[k] = 6 * ((i + 1) % CPP); k++;
+    }
+    g = rt_graph_from_edges(6 * CPP, k, eu, ev);
+    RT_CHECK(smiles_detect_rings(g), "[10]CPP detect_rings");
+    int macro = -1;
+    double total = 0;
+    for (int u = 0; u < smiles_urf_count(g); u++) {
+        total += smiles_urf_cycle_count(g, u);
+        if (smiles_urf_size(g, u) == 4 * CPP) macro = u;
+    }
+    RT_CHECK(macro >= 0 && smiles_urf_cycle_count(g, macro) == 1024.0 && total == 1034.0,
+             "[10]CPP macrocycle URF has 1024 cycles, 1034 relevant in total");
+    c.g = g; c.count = 0; c.stop_after = 0; c.ordered = true;
+    int got = smiles_urf_enumerate_cycles(g, macro, INT_MAX, stop_cb, &c);
+    RT_CHECK(got == 1024 && c.count == 1024 && (double)got == smiles_urf_cycle_count(g, macro) && c.ordered,
+             "[10]CPP full enumeration: %d ordered cycles", got);
+    c.count = 0; c.stop_after = 5;
+    RT_CHECK(smiles_urf_enumerate_cycles(g, macro, INT_MAX, stop_cb, &c) == -1 && c.count == 5,
+             "[10]CPP INT_MAX cap, callback stops after 5 -> -1, 5 delivered");
+    smiles_graph_free(g);
+}
+
 int main(void) {
     printf("=== Ring perception: public API ===\n");
     test_api_null_and_acyclic();
@@ -158,6 +215,7 @@ int main(void) {
     test_idempotent();
     test_giant_ring_and_fragments();
     test_enumeration();
+    test_enumeration_contract();
     printf(rt_failures ? "  %d failure(s)\n" : "  all ring API tests passed\n", rt_failures);
     return rt_failures == 0 ? 0 : 1;
 }

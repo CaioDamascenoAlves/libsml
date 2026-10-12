@@ -21,7 +21,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Multi-fragment SMILES (`.` separator) are no longer truncated; Ga and Gd added to the element table.
 - Ring perception now returns a true minimum cycle basis (SSSR), deterministic and atom-order independent up to Weisfeiler-Lehman symmetry. Rings larger than 32 atoms are no longer dropped (no limits on ring size or count), no ring pool is leaked when no ring was recorded, and the decomposition is iterative (no stack overflow on huge chains). Validated against RingDecomposerLib on ChEMBL 36 with 0 divergences (`benchmarks/results/ring_oracle_2026-10-12/`).
 - The parser rejects self-bonds, duplicate bonds and unclosed ring closures (`C11`, `C12CC12`, `C1=C1`), as OpenSMILES requires; no ChEMBL molecule is affected.
-- Hueckel candidate rings now require sp2-capable atoms (a carbon needs a double bond to a ring neighbour in the cycle; saturated carbons disqualify the ring). This fixes a latent bug that the previous incorrect ring basis hid.
+- Hückel candidate rings now require sp2-capable atoms (a carbon needs a double bond to a ring neighbour in the cycle; saturated carbons disqualify the ring). This fixes a latent bug that the previous incorrect ring basis hid.
 
 ### Changed
 - Aromaticity is evaluated on the relevant cycles (sizes 3-8) of every Unique Ring Family. Aromatic-atom agreement with RDKit on ChEMBL 36 rose from 95.57% to 99.84%.

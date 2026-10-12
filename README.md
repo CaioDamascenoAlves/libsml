@@ -41,7 +41,7 @@ $ cc -O2 example.c -o example && ./example
 ```
 
 `smiles_parse` defaults to fast valence-only validation. Ring perception and
-aromaticity are opt-in, since ring perception roughly halves throughput:
+aromaticity are opt-in, since ring perception adds measurable cost (about half the throughput with the previous implementation; re-measurement pending):
 
 ```c
 SmilesGraph* g = smiles_parse_ex("c1ccc2ccccc2c1",   /* naphthalene */

@@ -1,0 +1,35 @@
+name: Bug report
+description: A SMILES string is parsed incorrectly, rejected, or crashes the library
+labels: [bug]
+body:
+  - type: input
+    id: smiles
+    attributes:
+      label: SMILES input
+      description: The exact string (or attach a file for many inputs)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Output, error code, or sanitizer/Valgrind report
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: libsml version or commit
+      description: Value of SMILES_VERSION_STRING or the commit hash
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Compiler, flags and OS

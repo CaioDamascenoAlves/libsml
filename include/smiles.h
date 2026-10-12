@@ -3282,18 +3282,19 @@ static SmilesBondType smiles__bond_between(const SmilesGraph* graph, int a, int 
 
 /* Pi contribution of a ring atom that was NOT aromatic in the input, or -1 if
  * it cannot be sp2 in this cycle (Hückel precondition):
- * - carbon: 1 with a double (or aromatic) bond to its predecessor/successor
+ * - carbon: 1 with a double bond to its predecessor/successor
  *   in the cycle; 0 with an exocyclic double bond (C=O, C=N, C=C); else -1;
  * - heteroatom: -1 with 4 or more explicit neighbours (saturated/quaternary);
- *   1 with a double (or aromatic) bond inside the cycle; otherwise the
+ *   1 with a double bond inside the cycle; otherwise the
  *   lone-pair rule of count_pi_electrons_in_ring.
  * A relevant cycle has no chords, so every neighbour other than prev/next
  * lies outside the cycle. */
 static int smiles__kekule_ring_pi(const SmilesGraph* graph, int a, int prev, int next, int ring_size) {
     SmilesBondType bp = smiles__bond_between(graph, a, prev);
     SmilesBondType bn = smiles__bond_between(graph, a, next);
-    bool in_ring_pi = bp == SMILES_BOND_DOUBLE || bn == SMILES_BOND_DOUBLE ||
-                      bp == SMILES_BOND_AROMATIC || bn == SMILES_BOND_AROMATIC;
+    /* Only a DOUBLE bond proves sp2: the parser may type a bond between an
+     * aromatic and an aliphatic atom as aromatic (e.g. a ring closure). */
+    bool in_ring_pi = bp == SMILES_BOND_DOUBLE || bn == SMILES_BOND_DOUBLE;
     const SmilesAtom* atom = &graph->atoms[a];
     if (atom->type == SMILES_ATOM_C) {
         if (in_ring_pi) return 1;

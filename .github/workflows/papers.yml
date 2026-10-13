@@ -30,7 +30,7 @@ jobs:
       # Full checkout: the thesis inputs ../../benchmarks/results/plots/stats_table.tex
       # and the SBC article uses ../bib/references.bib.
       - uses: actions/checkout@v4
-      - uses: xu-cheng/latex-action@v3
+      - uses: xu-cheng/latex-action@e2f99d4b3685b0da93f97e1b86ad8fab81105098 # v3.3.0
         with:
           root_file: main.tex
           working_directory: papers/${{ matrix.paper }}

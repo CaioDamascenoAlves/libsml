@@ -6,6 +6,13 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-10-13
+
+First public release: header-only C99 SMILES parser producing CSR molecular
+graphs, with valence validation, ring perception, aromaticity and the opt-in
+`smiles_algorithms.h`, `smiles_properties.h` and `smiles_i18n.h` modules. The
+entries below record the changes made while preparing the release.
+
 ### Added
 - `SMILES_VERSION_*` macros.
 - Continuous integration: unit tests with gcc and clang under ASan/UBSan, Valgrind memcheck, and LaTeX builds of the papers.
@@ -35,3 +42,6 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Aliphatic NH/S in 6-membered rings are counted by the pyridine rule; an exocyclic C=C contributes 0 pi electrons (1,751 ChEMBL molecules differ from RDKit).
 - The bond right after a ring-closure digit between aromatic atoms is typed single, and a bond symbol written only on the closing ring digit is dropped (`C1CCC=1` has no double bond), so aromaticity depends on how the SMILES is written for about 0.15% of molecules. The parser also does not surface error codes when it returns NULL.
 - TPSA of a non-aromatic amide N in fused systems differs from RDKit.
+
+[Unreleased]: https://github.com/CaioDamascenoAlves/libsml/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/CaioDamascenoAlves/libsml/releases/tag/v0.1.0

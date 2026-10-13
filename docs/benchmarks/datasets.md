@@ -4,6 +4,8 @@
 
 This document catalogs standard benchmark datasets used in the cheminformatics literature for validating SMILES parsers, molecular graph algorithms, and chemical machine learning models. Each dataset is justified by its academic pedigree, size characteristics, and chemical diversity.
 
+libsml's published measurements use two of them: **ChEMBL 36** (2,854,815 SMILES, `benchmarks/datasets/chembl/chembl_smiles_only.txt`) and **Tox21** (7,831 molecules, `benchmarks/datasets/tox21/tox21.csv`). All results are in [`CANONICAL_RESULTS.md`](https://github.com/CaioDamascenoAlves/libsml/blob/master/benchmarks/CANONICAL_RESULTS.md). The other datasets are candidates for future validation.
+
 ---
 
 ## 1. ChEMBL Database
@@ -13,7 +15,6 @@ ChEMBL is a manually curated database of bioactive molecules with drug-like prop
 
 ### Academic Usage
 - **Primary Reference**: Gaulton et al. (2017) "The ChEMBL database in 2017" *Nucleic Acids Research*
-- **Citation Count**: 2000+ citations (as of 2024)
 - **Standard Use Cases**:
   - Drug discovery virtual screening validation
   - QSAR model training/testing
@@ -23,21 +24,21 @@ ChEMBL is a manually curated database of bioactive molecules with drug-like prop
 ### Dataset Characteristics
 | Property | Value |
 |----------|-------|
-| **Molecules** | ~2.4 million (ChEMBL 33) |
+| **Molecules** | 2,854,815 SMILES in the ChEMBL 36 extract used by libsml |
 | **SMILES Complexity** | High (stereochemistry, charged species, rare elements) |
 | **Availability** | Public (CC BY-SA 3.0) |
 | **Download** | https://www.ebi.ac.uk/chembl/ |
 | **File Format** | SDF, TSV with SMILES |
 
 ### Relevance to libsml
-- **Primary Validation Dataset**: Used to verify OpenSMILES specification compliance
-- **Performance Benchmark**: 2.4M molecules provide statistically significant throughput measurements
+- **Primary Validation Dataset**: libsml parses 2,854,815/2,854,815 (100.0%) molecules; ring perception shows 0 divergences against RingDecomposerLib on the full set
+- **Performance Benchmark**: the 2.85M molecules are the dataset of libsml's canonical parse-throughput matrix
 - **Edge Case Detection**: Contains exotic functional groups (boronic acids, metal complexes, etc.)
 
 ### Preprocessing Recommendations
 ```bash
 # Extract SMILES from ChEMBL TSV
-awk -F'\t' 'NR>1 {print $2}' chembl_33.tsv > chembl_smiles.txt
+awk -F'\t' 'NR>1 {print $2}' chembl_36.tsv > chembl_smiles.txt
 
 # Filter for organic subset (C, N, O, S, P, halogens only)
 grep -v '\[Fe\]\|\[Pt\]\|\[Au\]' chembl_smiles.txt > chembl_organic.txt
@@ -52,7 +53,6 @@ ZINC is a free database of commercially-available compounds for virtual screenin
 
 ### Academic Usage
 - **Primary Reference**: Irwin et al. (2020) "ZINC20 - A Free Ultralarge-Scale Chemical Database for Ligand Discovery" *J. Chem. Inf. Model.*
-- **Citation Count**: 3000+ citations (ZINC15)
 - **Standard Use Cases**:
   - High-throughput virtual screening (HTVS) benchmarks
   - Parallel parsing stress tests
@@ -90,7 +90,6 @@ PubChem is the world's largest collection of freely accessible chemical informat
 
 ### Academic Usage
 - **Primary Reference**: Kim et al. (2023) "PubChem 2023 update" *Nucleic Acids Research*
-- **Citation Count**: 10,000+ citations (cumulative)
 - **Standard Use Cases**:
   - Parser robustness testing (malformed SMILES detection)
   - Chemical diversity coverage (contains non-drug compounds)
@@ -126,7 +125,6 @@ A comprehensive database of FDA-approved and experimental drugs.
 
 ### Academic Usage
 - **Primary Reference**: Wishart et al. (2018) "DrugBank 5.0" *Nucleic Acids Research*
-- **Citation Count**: 5000+ citations
 - **Standard Use Cases**:
   - Pharmaceutical relevance validation
   - Chirality handling tests (>60% of drugs are chiral)
@@ -155,7 +153,6 @@ A comprehensive database of FDA-approved and experimental drugs.
 
 ### Academic Usage
 - **Primary Reference**: Ramakrishnan et al. (2014) "Quantum chemistry structures and properties of 134 kilo molecules" *Scientific Data*
-- **Citation Count**: 2000+ citations
 - **Standard Use Cases**:
   - Machine learning model validation
   - Small molecule parsing correctness
@@ -171,7 +168,7 @@ A comprehensive database of FDA-approved and experimental drugs.
 | **File Format** | XYZ with SMILES in metadata |
 
 ### Relevance to libsml
-- **Regression Testing**: Small size allows full dataset validation in <1s
+- **Regression Testing**: Small size allows full-dataset validation in CI
 - **Aromaticity Tests**: Contains benzene, pyrrole, furan derivatives
 - **Scientific Reproducibility**: Widely used in ML papers, ensures comparability
 
@@ -226,7 +223,7 @@ Exhaustive enumeration of small organic molecules up to 13/17 atoms.
 ## 8. Tox21 (Toxicity Prediction Challenge)
 
 ### Description
-Compounds tested by the U.S. EPA for environmental toxicity.
+Compounds screened by the Tox21 collaboration (U.S. EPA, NIH and FDA) in toxicity assays.
 
 ### Academic Usage
 - **Primary Reference**: Huang et al. (2016) "Tox21Challenge"
@@ -237,7 +234,7 @@ Compounds tested by the U.S. EPA for environmental toxicity.
 ### Dataset Characteristics
 | Property | Value |
 |----------|-------|
-| **Molecules** | ~12,000 |
+| **Molecules** | ~12,000 (challenge); libsml uses the 7,831-molecule MoleculeNet release (`tox21.csv`) |
 | **Availability** | Public |
 | **Download** | https://tripod.nih.gov/tox21/challenge/ |
 
@@ -247,13 +244,15 @@ Compounds tested by the U.S. EPA for environmental toxicity.
 
 ### Phase 1: Correctness Validation
 1. **DrugBank (15k)**: Parse all FDA-approved drugs, verify zero failures
-2. **QM9 (134k)**: Validate ring perception (all molecules contain 1-3 rings)
+2. **QM9 (134k)**: Validate ring perception on small molecules
 3. **ChEMBL Organic (1M subset)**: Check stereochemistry handling
 
+Done so far: ring perception validated against RingDecomposerLib on all 2,854,815 ChEMBL 36 molecules (0 divergences).
+
 ### Phase 2: Performance Benchmarking
-1. **ZINC In-Stock (10M)**: Measure throughput (target: >1M molecules/s/core)
-2. **ChEMBL Full (2.4M)**: Measure memory footprint (<100 bytes/molecule avg)
-3. **PubChem Subset (1M)**: Cache locality profiling with `perf stat`
+1. **ZINC In-Stock (10M)**: Measure throughput at larger scale (not yet done)
+2. **ChEMBL Full (2.85M)**: Throughput measured: 0.83M mol/s single-thread, 5.04M mol/s on 12 threads (syntactic level)
+3. **ChEMBL (first 100k)**: Memory footprint measured (~1,870 bytes/molecule) and cache locality profiled with `perf stat` (4.32% cache-miss rate vs 20.41% for RDKit)
 
 ### Phase 3: Robustness Testing
 1. **PubChem Full**: Detect invalid SMILES, test error reporting
@@ -261,11 +260,12 @@ Compounds tested by the U.S. EPA for environmental toxicity.
 3. **GDB-13 Subset**: Canonicalization correctness (Morgan algorithm)
 
 ### Phase 4: Comparison vs. RDKit
-1. Parse ChEMBL with both libsml and RDKit
-2. Compare:
-   - Parsing time (expect 5-10x speedup)
-   - Memory usage (expect 10x reduction)
-   - Canonical SMILES agreement (>99.9%)
+Measured results ([`CANONICAL_RESULTS.md`](https://github.com/CaioDamascenoAlves/libsml/blob/master/benchmarks/CANONICAL_RESULTS.md)):
+- Parsing speed (Tox21, 1 thread): ~19× faster than RDKit `sanitize=False` (syntactic parse) and ~59× faster than RDKit `sanitize=True` (full pipeline, provisional †)
+- Memory usage (100k ChEMBL): ~1,870 vs ~23,298 bytes/molecule (~12.5× smaller)
+- Structural agreement (107,819 molecules from Tox21 and ChEMBL parsed by both): 100.0000% on heavy-atom and bond counts. Canonical SMILES strings are not compared, because each toolkit uses its own canonicalization.
+
+† Provisional: measured with the previous ring perception, which did not compute a true SSSR. Pending re-measurement after the ring perception fix.
 
 ---
 
@@ -311,6 +311,7 @@ echo "Datasets ready in $DATASET_DIR"
 
 ## Version History
 
+- **v1.1** (2026-10-13): libsml's datasets (ChEMBL 36, Tox21) and measured results from `CANONICAL_RESULTS.md`; unsourced expectations and citation counts removed
 - **v1.0** (2025-12-08): Initial dataset catalog
 - Academic justification for 8 standard benchmarks
 - Download automation scripts

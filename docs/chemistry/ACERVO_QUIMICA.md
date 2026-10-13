@@ -1,577 +1,499 @@
-# 📚 ACERVO OBJETIVO DE QUÍMICA PARA libsml
+# Acervo de Química para a libsml
 
-**Objetivo:** Guia completo dos conceitos de química necessários para entender o projeto libsml, com conexões diretas ao código.
+**Objetivo:** reunir os conceitos de química necessários para entender o projeto
+libsml, com conexões diretas ao código.
 
-**Público-alvo:** Desenvolvedores aprendendo quimioinformática, estudantes de química computacional.
+**Público-alvo:** desenvolvedores aprendendo quimioinformática e estudantes de
+química computacional.
 
----
-
-## 📖 ÍNDICE
-
-1. [Ligações Químicas](#seção-1-ligações-químicas)
-2. [Estrutura Molecular](#seção-2-estrutura-molecular)
-3. [Isomeria e Estereoquímica](#seção-3-isomeria-e-estereoquímica)
-4. [Aromaticidade](#seção-4-aromaticidade)
-5. [Ligações Não-Covalentes](#seção-5-ligações-não-covalentes)
-6. [Propriedades Farmacocinéticas](#seção-6-propriedades-farmacocinéticas)
-7. [Análise de Estrutura](#seção-7-análise-de-estrutura)
-8. [Tabela de Referência Rápida](#seção-8-resumo-rápido---tabela-de-referência)
+**Convenções:** os trechos de código usam a API real dos cabeçalhos
+`include/smiles.h` (núcleo), `include/smiles_properties.h` (descritores) e
+`include/smiles_algorithms.h` (algoritmos de grafos). Quando um conceito não tem
+implementação na libsml, isso é dito explicitamente.
 
 ---
 
-## 🎯 SEÇÃO 1: LIGAÇÕES QUÍMICAS
+## Índice
+
+1. [Ligações Químicas](#secao-1-ligacoes-quimicas)
+2. [Estrutura Molecular](#secao-2-estrutura-molecular)
+3. [Isomeria e Estereoquímica](#secao-3-isomeria-e-estereoquimica)
+4. [Aromaticidade](#secao-4-aromaticidade)
+5. [Ligações Não Covalentes](#secao-5-ligacoes-nao-covalentes)
+6. [Propriedades Farmacocinéticas](#secao-6-propriedades-farmacocineticas)
+7. [Análise de Estrutura](#secao-7-analise-de-estrutura)
+8. [Tabela de Referência Rápida](#secao-8-tabela-de-referencia-rapida)
+
+---
+
+## Seção 1: Ligações Químicas
 
 ### 1.1 Hibridização de Orbitais
 
-**Definição objetiva:**
-Mistura de orbitais atômicos (s, p, d) para formar orbitais híbridos equivalentes.
-
-**Tipos:**
+**Definição:** combinação de orbitais atômicos (s, p e, em alguns modelos, d) de
+um mesmo átomo para formar orbitais híbridos equivalentes.
 
 | Hibridização | Orbitais | Geometria | Ângulo | Exemplo |
 |--------------|----------|-----------|--------|---------|
-| **sp³** | 1s + 3p | Tetraédrica | 109.5° | CH₄ (metano) |
-| **sp²** | 1s + 2p | Trigonal planar | 120° | C₂H₄ (eteno) |
+| **sp³** | 1s + 3p | Tetraédrica | 109,5° | CH₄ (metano) |
+| **sp²** | 1s + 2p | Trigonal plana | 120° | C₂H₄ (eteno) |
 | **sp** | 1s + 1p | Linear | 180° | C₂H₂ (etino) |
 
-**No código:**
+**No código** (`include/smiles.h`):
+
 ```c
-// include/smiles.h:4580
 typedef enum {
-    SMILES_SP3,   // C com 4 ligações simples (σ)
-    SMILES_SP2,   // C com 1 dupla ligação (σ + π)
-    SMILES_SP     // C com 1 tripla ligação (σ + 2π)
+    SMILES_SP3,        /* nenhuma ligação pi */
+    SMILES_SP2,        /* uma ligação pi */
+    SMILES_SP,         /* duas ligações pi */
+    SMILES_AROMATIC,   /* átomo marcado como aromático */
+    SMILES_UNKNOWN
 } SmilesHybridization;
 
-// Exemplo: CH₂=CH₂ (eteno)
-// C da dupla = sp² (3σ + 1π)
+/* smiles_properties.h */
+SmilesHybridization smiles_atom_hybridization(const SmilesGraph* graph, int atom_index);
 ```
 
-**Visualização:**
-```
-sp³:    H               sp²:    H          sp:   H-C≡C-H
-       /                       /                  |
-  H-C-H                    C=C                  linear
-       \                       \
-        H                       H
-```
+A função da libsml decide apenas pelo número de ligações π do átomo; pares de
+elétrons livres e conjugação não são considerados (o nitrogênio de uma amida, que
+na realidade é aproximadamente sp², é reportado como sp³).
 
 **Como identificar no SMILES:**
-- `C` (aliphatic) → normalmente sp³
+- `C` (alifático, só ligações simples) → normalmente sp³
 - `C=C` → sp²
 - `C#C` → sp
+- `c` (minúsculo, aromático) → sp²
 
 ---
 
 ### 1.2 Ligações Sigma (σ) e Pi (π)
 
-**Definição objetiva:**
-
-| Tipo | Formação | Densidade Eletrônica | Rotação? |
-|------|----------|---------------------|----------|
-| **σ** | Sobreposição frontal | No eixo da ligação | ✅ Permite rotação |
-| **π** | Sobreposição lateral | Acima/abaixo do eixo | ❌ Impede rotação |
+| Tipo | Formação | Densidade eletrônica | Rotação |
+|------|----------|---------------------|---------|
+| **σ** | Sobreposição frontal | No eixo da ligação | Permite rotação livre |
+| **π** | Sobreposição lateral de orbitais p | Acima e abaixo do eixo | Impede a rotação |
 
 **Regra prática:**
 - Ligação simples = 1σ
 - Ligação dupla = 1σ + 1π
 - Ligação tripla = 1σ + 2π
 
-**No código:**
+**No código** (`include/smiles.h`):
+
 ```c
-// include/smiles.h:100
 typedef enum {
-    SMILES_BOND_SINGLE = 1,   // 1σ
-    SMILES_BOND_DOUBLE = 2,   // 1σ + 1π
-    SMILES_BOND_TRIPLE = 3,   // 1σ + 2π
-    SMILES_BOND_AROMATIC = 4  // 1.5 ordem (deslocalizado)
+    SMILES_BOND_UNDEFINED = 0,
+    SMILES_BOND_SINGLE = 1,   /* 1 sigma */
+    SMILES_BOND_DOUBLE = 2,   /* 1 sigma + 1 pi */
+    SMILES_BOND_TRIPLE = 3,   /* 1 sigma + 2 pi */
+    SMILES_BOND_AROMATIC = 4, /* ordem 1,5 (deslocalizada) */
+    SMILES_BOND_UP = 5,       /* '/' (estereoquímica de dupla ligação) */
+    SMILES_BOND_DOWN = 6      /* '\' */
 } SmilesBondType;
 ```
 
-**Exemplo prático:**
+**Exemplo:**
 ```c
-smiles_parse("C=C");  // Eteno: C-C tem 1σ + 1π
-smiles_parse("C#C");  // Etino: C-C tem 1σ + 2π
+smiles_parse("C=C");  /* Eteno: a ligação C-C tem 1 sigma + 1 pi */
+smiles_parse("C#C");  /* Etino: a ligação C-C tem 1 sigma + 2 pi */
 ```
 
 ---
 
-## 🔬 SEÇÃO 2: ESTRUTURA MOLECULAR
+## Seção 2: Estrutura Molecular
 
 ### 2.1 Valência
 
-**Definição objetiva:**
-Número de ligações que um átomo pode formar.
+**Definição:** número de ligações (soma das ordens de ligação, incluindo
+hidrogênios) que um átomo forma.
 
-**Regra dos Octetos:**
-
-| Átomo | Valência Normal | Exceções Comuns |
+| Átomo | Valência usual | Exceções comuns |
 |-------|----------------|-----------------|
-| **C** | 4 | Carbocátions (C⁺ = 3 ligações) |
-| **N** | 3 | Cátions (NH₄⁺ = 4), Nitrenos (1) |
-| **O** | 2 | Oxônio (H₃O⁺ = 3) |
-| **S** | 2 | Sulfato (SO₄²⁻ = 6) |
-| **P** | 3 ou 5 | PCl₃ (3), PCl₅ (5) |
-| **F, Cl, Br, I** | 1 | Hipervalência em I (IF₇ = 7) |
+| **C** | 4 | Carbocátions e carbânions (3 ligações) |
+| **N** | 3 | Íon amônio (NH₄⁺ = 4) |
+| **O** | 2 | Íon oxônio (H₃O⁺ = 3) |
+| **S** | 2 | Representações hipervalentes: 4 (SO₂), 6 (SF₆, sulfatos) |
+| **P** | 3 | Representações hipervalentes: 5 (PCl₅, fosfatos) |
+| **F, Cl, Br, I** | 1 | Iodo hipervalente (IF₇ = 7) |
 
-**No código:**
+**No código:** a valência-padrão de cada elemento é dada pela função interna
+`smiles__get_standard_valence()` (C = 4, N = 3, O = 2, S = 2, P = 3, B = 3,
+halogênios = 1). A validação ajusta o limite pela carga formal e admite as
+valências expandidas de S, P e I:
+
 ```c
-// tests/unit/test_valence.c:42
-static const int NORMAL_VALENCE[] = {
-    [SMILES_ATOM_C] = 4,
-    [SMILES_ATOM_N] = 3,
-    [SMILES_ATOM_O] = 2,
-    [SMILES_ATOM_S] = 2,
-    [SMILES_ATOM_P] = 3,  // ou 5
-    [SMILES_ATOM_F] = 1,
-    [SMILES_ATOM_CL] = 1,
-    [SMILES_ATOM_BR] = 1,
-    [SMILES_ATOM_I] = 1
-};
-
-// Validação:
 bool smiles_validate_valence(const SmilesGraph* graph);
 
-// Exemplo de erro:
-smiles_parse("C(C)(C)(C)(C)(C)");  // ERRO: C hexavalente!
+/* smiles_parse() valida a valência por padrão (SMILES_PARSE_VALIDATE_VALENCE) */
+SmilesGraph* g = smiles_parse("C(C)(C)(C)(C)C"); /* carbono com 5 vizinhos */
+/* g == NULL: valência excedida */
 ```
 
-**Cálculo de valência:**
+**Cálculo:**
 ```
-Valência = ligações σ + ligações π + hidrogênios implícitos
+Valência = soma das ordens das ligações + hidrogênios (explícitos e implícitos)
 ```
 
 ---
 
 ### 2.2 Carga Formal
 
-**Definição objetiva:**
-Carga hipotética se elétrons fossem distribuídos igualmente.
+**Definição:** carga atribuída a um átomo supondo que os elétrons de cada ligação
+sejam divididos igualmente entre os dois átomos.
 
 **Fórmula:**
 ```
-Carga Formal = V - (L + ½S)
+CF = V - (L + S/2)
 
-Onde:
 V = elétrons de valência do átomo livre
-L = elétrons não-ligantes (pares solitários)
-S = elétrons compartilhados (ligações)
+L = elétrons não ligantes (pares livres)
+S = elétrons compartilhados em ligações
 ```
 
-**Exemplos:**
-
-| Molécula | Átomo | V | L | S | CF |
-|----------|-------|---|---|---|----|
+| Espécie | Átomo | V | L | S | CF |
+|---------|-------|---|---|---|----|
 | NH₄⁺ | N | 5 | 0 | 8 | +1 |
 | O₂ | O | 6 | 4 | 4 | 0 |
 | CO₃²⁻ | O (dupla) | 6 | 4 | 4 | 0 |
 | CO₃²⁻ | O (simples) | 6 | 6 | 2 | -1 |
 
-**No código:**
+**No código** (`include/smiles.h`):
+
 ```c
-// include/smiles.h:120
 typedef struct {
     SmilesAtomType type;
-    int charge;          // Carga formal
-    int hydrogen_count;  // H implícitos
-    // ...
+    int charge;          /* carga formal */
+    int hydrogen_count;  /* H explícitos escritos em átomos entre colchetes, ex.: [NH4+] */
+    /* ... */
 } SmilesAtom;
 
-// Parsing de cargas:
-smiles_parse("[NH4+]");   // Amônio: N com carga +1
-smiles_parse("[O-]");     // Óxido: O com carga -1
-smiles_parse("C[O-]");    // Metóxido: CH₃-O⁻
+smiles_parse("[NH4+]");   /* Amônio: N com carga +1 */
+smiles_parse("[O-]");     /* Íon óxido: O com carga -1 */
+smiles_parse("C[O-]");    /* Metóxido: CH3-O(-) */
 ```
+
+Os hidrogênios implícitos de átomos do subconjunto orgânico (`C`, `N`, `O`...) não
+são armazenados em `hydrogen_count`; use `smiles_atom_total_hydrogens()`
+(`smiles_properties.h`) para obter o total.
 
 ---
 
 ### 2.3 Geometria Molecular (VSEPR)
 
-**Teoria VSEPR:** Valence Shell Electron Pair Repulsion
-Pares de elétrons se repelem → geometria que minimiza repulsão.
+**Teoria VSEPR** (*Valence Shell Electron Pair Repulsion*): os pares de elétrons
+da camada de valência se repelem, e a geometria adotada minimiza essa repulsão.
 
-**Tabela de Geometrias:**
-
-| Pares Totais | Pares Ligantes | Pares Solitários | Geometria | Ângulo | Exemplo |
-|--------------|----------------|------------------|-----------|--------|---------|
+| Pares totais | Pares ligantes | Pares livres | Geometria | Ângulo | Exemplo |
+|--------------|----------------|--------------|-----------|--------|---------|
 | 2 | 2 | 0 | Linear | 180° | CO₂ |
-| 3 | 3 | 0 | Trigonal planar | 120° | BF₃ |
-| 3 | 2 | 1 | Angular | ~120° | SO₂ |
-| 4 | 4 | 0 | Tetraédrica | 109.5° | CH₄ |
+| 3 | 3 | 0 | Trigonal plana | 120° | BF₃ |
+| 3 | 2 | 1 | Angular | ~119° | SO₂ |
+| 4 | 4 | 0 | Tetraédrica | 109,5° | CH₄ |
 | 4 | 3 | 1 | Piramidal | ~107° | NH₃ |
-| 4 | 2 | 2 | Angular | ~104° | H₂O |
+| 4 | 2 | 2 | Angular | ~104,5° | H₂O |
 
-**No código:**
-```c
-// Exemplo: detectar geometria de um átomo
-int count_neighbors(const SmilesGraph* g, int atom_idx);
-int count_lone_pairs(const SmilesAtom* atom);
+(Ligações múltiplas contam como um único domínio eletrônico.)
 
-// CH₄: 4 vizinhos, 0 pares solitários → tetraédrica
-// NH₃: 3 vizinhos, 1 par solitário → piramidal
-// H₂O: 2 vizinhos, 2 pares solitários → angular
-```
+**No código:** a libsml não calcula geometria 3D nem pares livres. O número de
+vizinhos explícitos de um átomo é `graph->row_ptr[i + 1] - graph->row_ptr[i]`, e
+os hidrogênios vêm de `smiles_atom_total_hydrogens()`; com esses dados e a carga
+é possível estimar o número de domínios eletrônicos.
 
 ---
 
-## 🌀 SEÇÃO 3: ISOMERIA E ESTEREOQUÍMICA
+## Seção 3: Isomeria e Estereoquímica
 
 ### 3.1 Tipos de Isômeros
 
-**Classificação:**
-
 ```
 Isômeros (mesma fórmula molecular)
-│
-├── Isômeros Estruturais (conectividade diferente)
-│   ├── Cadeia: CH₃-CH₂-CH₃ vs CH₃-CH(CH₃)₂
-│   ├── Posição: CH₃-CH₂-OH vs CH₃-O-CH₃
-│   └── Função: CH₃-CHO vs CH₂=CH-OH
-│
-└── Estereoisômeros (mesma conectividade, arranjo 3D diferente)
-    ├── Enantiômeros (imagens especulares não sobreponíveis)
-    │   └── Exemplo: (R)-lactic acid vs (S)-lactic acid
-    │
-    └── Diastereoisômeros (não são imagens especulares)
-        ├── Geométricos (cis/trans, E/Z)
-        └── Múltiplos centros quirais
+|
++-- Isômeros constitucionais (conectividade diferente)
+|   +-- Cadeia:   CH3-CH2-CH2-CH3 (butano) vs CH3-CH(CH3)-CH3 (isobutano)
+|   +-- Posição:  CH3-CH2-CH2-OH (propan-1-ol) vs CH3-CH(OH)-CH3 (propan-2-ol)
+|   +-- Função:   CH3-CH2-OH (etanol) vs CH3-O-CH3 (éter dimetílico)
+|   +-- Tautomeria (caso particular, em equilíbrio): CH3-CHO vs CH2=CH-OH
+|
++-- Estereoisômeros (mesma conectividade, arranjo espacial diferente)
+    +-- Enantiômeros (imagens especulares não sobreponíveis)
+    |   +-- Exemplo: ácido (R)-láctico vs ácido (S)-láctico
+    +-- Diastereoisômeros (não são imagens especulares)
+        +-- Geométricos (cis/trans, E/Z)
+        +-- Moléculas com vários centros estereogênicos
 ```
 
-**Exemplos práticos:**
-
-| SMILES | Nome | Tipo |
-|--------|------|------|
+| SMILES | Nome | Observação |
+|--------|------|------------|
 | `CCO` | Etanol | - |
-| `COC` | Éter dimetílico | Isômero de cadeia do etanol |
-| `C[C@H](O)Cl` | (S)-2-cloropropanol | Enantiômero |
-| `C[C@@H](O)Cl` | (R)-2-cloropropanol | Enantiômero |
+| `COC` | Éter dimetílico | Isômero de função do etanol |
+| `C[C@H](O)CC` | (S)-butan-2-ol | Enantiômero |
+| `C[C@@H](O)CC` | (R)-butan-2-ol | Enantiômero |
 
 ---
 
 ### 3.2 Quiralidade
 
-**Definição objetiva:**
-Molécula quiral = não sobreponível à sua imagem especular.
+**Definição:** uma molécula é quiral quando não é sobreponível à sua imagem
+especular.
 
-**Centro quiral (carbono assimétrico):**
-Carbono ligado a 4 grupos diferentes.
+**Centro estereogênico (carbono assimétrico):** carbono ligado a quatro grupos
+diferentes. No butan-2-ol, `CH3-C*H(OH)-CH2CH3`, o carbono 2 está ligado a H, OH,
+CH3 e CH2CH3.
 
-**Identificação:**
+**Notação em SMILES** (OpenSMILES): olhando a partir do primeiro vizinho do átomo
+na ordem da string, os demais vizinhos aparecem
+- `@` = no sentido anti-horário
+- `@@` = no sentido horário
+
+O hidrogênio implícito de `[C@H]` conta como o vizinho logo após o átomo
+precedente.
+
+**Regra CIP (Cahn-Ingold-Prelog), resumida:**
+1. Ordenar os substituintes por número atômico (maior número = maior prioridade);
+   empates são desfeitos comparando os átomos das camadas seguintes.
+2. Orientar a molécula com o substituinte de **menor** prioridade apontando para
+   trás, **para longe** do observador.
+3. Percorrer as prioridades 1 → 2 → 3: sentido horário = R, anti-horário = S.
+
+**No código** (`include/smiles.h`):
+
 ```c
-// Exemplo: C[C@H](O)Cl
-//          CH₃-C*H(OH)-Cl
-//               ↑
-//          centro quiral (4 grupos diferentes)
-```
-
-**Notação em SMILES:**
-- `@` = anti-horário (contrário ao relógio)
-- `@@` = horário (sentido do relógio)
-
-**No código:**
-```c
-// include/smiles.h:130
 typedef enum {
-    SMILES_CHIRALITY_NONE,
-    SMILES_CHIRALITY_CCW,    // @ (counterclockwise)
-    SMILES_CHIRALITY_CW,     // @@ (clockwise)
-    SMILES_CHIRALITY_R,      // Sistema CIP
-    SMILES_CHIRALITY_S       // Sistema CIP
-} SmilesChirality;
+    SMILES_STEREO_NONE,
+    SMILES_STEREO_TETRA_CW,   /* armazenado para '@' */
+    SMILES_STEREO_TETRA_CCW   /* armazenado para '@@' */
+} SmilesStereo;
 
-// Detecção automática:
-void smiles_assign_cip_chirality(SmilesGraph* graph);
+typedef enum {
+    SMILES_CIP_NONE, SMILES_CIP_R, SMILES_CIP_S, SMILES_CIP_E, SMILES_CIP_Z
+} SmilesCIPChirality;
+
+bool smiles_assign_cip_chirality(SmilesGraph* graph);
+SmilesCIPChirality smiles_get_cip_chirality(const SmilesGraph* graph, int atom_index);
 ```
 
-**Regra CIP (Cahn-Ingold-Prelog):**
-1. Ordenar substituintes por número atômico (maior = prioridade)
-2. Olhar do substituinte de menor prioridade
-3. Sentido 1→2→3: horário = R, anti-horário = S
+**Atenção:** os nomes `TETRA_CW`/`TETRA_CCW` não seguem a convenção do OpenSMILES
+(`@` é anti-horário), e `smiles_assign_cip_chirality()` não aplica as regras CIP:
+ela converte diretamente `@` em R e `@@` em S, sem ordenar os substituintes. Para
+`C[C@H](O)CC`, que é (S)-butan-2-ol, a função retorna R. Não use esses rótulos
+como descritores CIP.
 
 ---
 
-### 3.3 Isomeria Geométrica (E/Z)
+### 3.3 Isomeria Geométrica (cis/trans e E/Z)
 
-**Aplicação:** Duplas ligações C=C (não há rotação!)
+**Aplicação:** ligações duplas C=C (não há rotação livre) e anéis.
 
-**Nomenclatura antiga vs nova:**
+| Notação | Critério |
+|---------|----------|
+| cis / trans | Posição relativa de grupos **iguais** ou de referência: mesmo lado (cis) ou lados opostos (trans) |
+| Z / E | Posição relativa dos grupos de **maior prioridade CIP** de cada carbono: mesmo lado (Z, *zusammen*) ou lados opostos (E, *entgegen*) |
 
-| Antiga | Nova (E/Z) | Critério |
-|--------|-----------|----------|
-| cis | Z (zusammen = junto) | Grupos prioritários do MESMO lado |
-| trans | E (entgegen = oposto) | Grupos prioritários em lados OPOSTOS |
+As duas notações coincidem em casos simples como o but-2-eno, mas não em geral
+(por exemplo, quando os grupos de maior prioridade não são os grupos "iguais").
 
-**Exemplo:**
 ```
-    H       H              H       CH₃
+    H       H              H       CH3
      \     /                \     /
-      C=C           vs       C=C
+      C = C        vs        C = C
      /     \                /     \
-   CH₃     CH₃            CH₃      H
+   CH3     CH3            CH3      H
 
-   cis-2-buteno           trans-2-buteno
-   (Z)-2-buteno           (E)-2-buteno
+   cis-but-2-eno          trans-but-2-eno
+   (Z)-but-2-eno          (E)-but-2-eno
 ```
 
-**No código:**
+**No código:** o SMILES codifica a geometria da dupla com ligações direcionais `/`
+e `\`:
+
 ```c
-// SMILES não distingue automaticamente E/Z, mas pode marcar:
-smiles_parse("C/C=C/C");   // trans (E)
-smiles_parse("C/C=C\\C");  // cis (Z)
+smiles_parse("C/C=C/C");   /* trans (E)-but-2-eno */
+smiles_parse("C/C=C\\C");  /* cis (Z)-but-2-eno; "\\" é a barra invertida em C */
 ```
+
+`smiles_assign_cip_chirality()` marca a dupla com `SMILES_BOND_STEREO_TRANS` ou
+`SMILES_BOND_STEREO_CIS` em `graph->bond_stereos`, comparando os marcadores dos
+dois lados. Esse rótulo é relativo aos substituintes marcados no SMILES, não às
+prioridades CIP.
 
 ---
 
-## 🔥 SEÇÃO 4: AROMATICIDADE
+## Seção 4: Aromaticidade
 
 ### 4.1 Regra de Hückel
 
-**Definição objetiva:**
-Um sistema cíclico, planar e conjugado é **aromático** se tiver **4n+2 elétrons π**.
+**Definição:** um sistema monocíclico, plano e totalmente conjugado é
+**aromático** se tiver **4n + 2 elétrons π**.
 
-**Fórmula:**
 ```
-Número de elétrons π = 4n + 2
-n = 0, 1, 2, 3, ...
+Número de elétrons pi = 4n + 2,  n = 0, 1, 2, 3, ...
 
-n=0 → 2 elétrons (não ocorre em anéis)
-n=1 → 6 elétrons (benzeno) ✅
-n=2 → 10 elétrons (naftaleno) ✅
-n=3 → 14 elétrons (antraceno) ✅
+n = 0 -> 2 elétrons  (cátion ciclopropenila, C3H3+)
+n = 1 -> 6 elétrons  (benzeno, piridina, pirrol, furano)
+n = 2 -> 10 elétrons (perímetro do naftaleno; 1,6-metano[10]anuleno)
+n = 3 -> 14 elétrons (perímetro do antraceno e do fenantreno)
 ```
 
-**Antiaromático:** 4n elétrons π (instável!)
-```
-n=1 → 4 elétrons (ciclobutadieno) ❌
-n=2 → 8 elétrons (ciclooctatetraeno) ❌
-```
+A regra é estritamente válida para monociclos; para sistemas policíclicos ela é
+aplicada ao perímetro ou a cada anel, como aproximação.
 
-**Exemplos:**
+**Antiaromático:** sistema cíclico, plano e conjugado com 4n elétrons π, que é
+desestabilizado (ciclobutadieno, 4 elétrons π). O ciclo-octatetraeno (8 elétrons
+π) **não** é antiaromático: ele adota uma conformação não plana em forma de banheira
+e é simplesmente não aromático.
 
-| Molécula | SMILES | Elétrons π | 4n+2? | Aromático? |
-|----------|--------|-----------|-------|------------|
-| Benzeno | `c1ccccc1` | 6 | 4(1)+2 ✅ | SIM |
-| Piridina | `c1ccncc1` | 6 | 4(1)+2 ✅ | SIM |
-| Pirrol | `c1cc[nH]c1` | 6 | 4(1)+2 ✅ | SIM |
-| Furano | `c1ccoc1` | 6 | 4(1)+2 ✅ | SIM |
-| Ciclobutadieno | `C1=CC=C1` | 4 | 4(1) ❌ | NÃO |
+| Molécula | SMILES | Elétrons π | 4n + 2? | Aromático? |
+|----------|--------|-----------|---------|------------|
+| Benzeno | `c1ccccc1` | 6 | sim (n = 1) | Sim |
+| Piridina | `c1ccncc1` | 6 | sim (n = 1) | Sim |
+| Pirrol | `c1cc[nH]c1` | 6 | sim (n = 1) | Sim |
+| Furano | `c1ccoc1` | 6 | sim (n = 1) | Sim |
+| Ciclobutadieno | `C1=CC=C1` | 4 | não | Não (antiaromático) |
 
-**No código:**
-```c
-// include/smiles.h:2149
-static int count_pi_electrons_in_ring(const SmilesAtom* atom, int ring_size) {
-    switch (atom->type) {
-        case SMILES_ATOM_C:
-            return 1;  // Carbono sp²: 1 π elétron
+**No código** (`smiles_detect_aromaticity()`, `include/smiles.h`):
 
-        case SMILES_ATOM_N:
-            if (ring_size == 5 || ring_size == 7) {
-                return 2;  // Pirrol: par solitário PARTICIPA (em p)
-            }
-            return 1;  // Piridina: par solitário NÃO participa (em sp²)
-
-        case SMILES_ATOM_O:
-        case SMILES_ATOM_S:
-            return 2;  // Furano/tiofeno: par solitário participa
-    }
-}
-
-// Validação:
-static bool is_ring_aromatic(const SmilesGraph* graph,
-                             const int* ring_atoms,
-                             int ring_size) {
-    int pi_electrons = 0;
-    for (int i = 0; i < ring_size; i++) {
-        pi_electrons += count_pi_electrons_in_ring(&atom, ring_size);
-    }
-
-    // Checa 4n+2
-    return (pi_electrons - 2) % 4 == 0;
-}
-```
+- Os candidatos são os **ciclos relevantes** de tamanho 3 a 8 de cada Unique Ring
+  Family (ver a Seção 7.1), e não um SSSR particular.
+- Um candidato precisa ter pelo menos uma ligação aromática, e todo átomo que não
+  foi escrito como aromático precisa poder ser sp² nesse ciclo: um carbono precisa
+  de uma dupla no ciclo (contribui 1 elétron π) ou de uma dupla exocíclica, como
+  C=O (contribui 0); um heteroátomo precisa ter menos de quatro vizinhos.
+- Contagem de elétrons π dos átomos aromáticos: C contribui 1; N contribui 2 em
+  anéis de 5 ou 7 átomos (tipo pirrol) e 1 em anéis de 6 (tipo piridina); N⁺
+  contribui 1; O, S, Se e Te neutros contribuem 2.
+- O ciclo é aromático se o total for 2, 6, 10 ou 14.
+- A aromaticidade escrita no SMILES nunca é removida, apenas estendida. Por isso
+  `c1ccc1` continua aromático, e uma estrutura de Kekulé sem nenhuma ligação
+  aromática (`C1=CC=CC=C1`) não é convertida em aromática.
 
 ---
 
-### 4.2 Diferença: Nitrogênio em Pirrol vs Piridina
+### 4.2 Nitrogênio no Pirrol e na Piridina
 
-**CRUCIAL para entender o código!**
+**Pirrol (anel de 5 átomos, `c1cc[nH]c1`):**
+- o N faz três ligações σ (dois carbonos do anel e o H) e é sp²;
+- o par de elétrons livres ocupa o orbital p e **participa** do sistema π;
+- contribui com 2 elétrons π: 4 C × 1 + N × 2 = 6 elétrons π.
 
-**Pirrol (5 membros):**
-```
-     H
-     |
-   N
-  / \
- C   C
- ||  ||
- C---C
+**Piridina (anel de 6 átomos, `c1ccncc1`):**
+- o N faz duas ligações σ no anel e é sp²;
+- o par livre ocupa um orbital sp² no plano do anel e **não participa** do sistema
+  π (por isso a piridina é básica);
+- o orbital p do N contribui com 1 elétron π: 5 C × 1 + N × 1 = 6 elétrons π.
 
-- N é sp²
-- Par solitário está em orbital p (PARTICIPA no sistema π)
-- Contribui 2 elétrons π
-- Total: 4C(1π cada) + N(2π) = 6π ✅
-```
+**Por que a diferença?** O fator decisivo é o número de ligações σ do nitrogênio:
+com três ligações σ (pirrol), o par livre só pode ficar no orbital p; com duas
+(piridina), o orbital p já participa de uma ligação π e o par livre fica no plano.
 
-**Piridina (6 membros):**
-```
-     N
-    /|\
-   C | C
-   || ||
-   C---C
-    \ /
-     C
-
-- N é sp²
-- Par solitário está em orbital sp² (NÃO participa no sistema π)
-- Contribui 1 elétron π
-- Total: 5C(1π cada) + N(1π) = 6π ✅
-```
-
-**Por que a diferença?**
-- **Pirrol:** Precisa do par solitário do N para completar 6π (aromático)
-- **Piridina:** Já tem 6π sem o par solitário do N
-
-**No código:**
-```c
-// A função acima usa ring_size para decidir!
-if (ring_size == 5 || ring_size == 7) {
-    return 2;  // Anel menor → par solitário precisa participar
-}
-return 1;  // Anel maior (6) → já é aromático sem o par
-```
+**No código:** a libsml usa o tamanho do anel como heurística para essa distinção
+(N aromático em anel de 5 ou 7 átomos contribui 2 elétrons; em anel de 6, 1). A
+heurística acerta os casos comuns, mas também atribui 2 elétrons ao N do tipo
+piridina de anéis de 5 átomos, como o N3 do imidazol (`c1c[nH]cn1`), o que daria
+7 elétrons π para esse anel. O imidazol escrito em notação aromática continua
+aromático porque a aromaticidade da entrada é sempre preservada; o erro de
+contagem só afeta a extensão da aromaticidade a outros anéis.
 
 ---
 
-## 🔗 SEÇÃO 5: LIGAÇÕES NÃO-COVALENTES
+## Seção 5: Ligações Não Covalentes
 
 ### 5.1 Ligação de Hidrogênio
 
-**Definição objetiva:**
-Interação entre H ligado a átomo eletronegativo (doador) e par solitário de outro átomo (aceptor).
+**Definição:** interação entre um H ligado a um átomo eletronegativo (doador) e um
+par de elétrons livre de outro átomo (aceptor).
 
-**Força:** 5-30 kJ/mol (10x mais fraca que covalente)
+**Energia típica:** 5 a 30 kJ/mol, cerca de uma ordem de grandeza menor que a de
+uma ligação covalente.
 
 **Critérios:**
-- **Doador:** H ligado a F, O, N
-- **Aceptor:** F, O, N (com par solitário)
-- **Geometria:** Aproximadamente linear (D-H···A)
+- **Doador:** H ligado a F, O ou N
+- **Aceptor:** F, O ou N com par de elétrons livre
+- **Geometria:** aproximadamente linear (D-H···A)
 
-**Exemplos:**
+| Sistema | Doador | Aceptor | Exemplo |
+|---------|--------|---------|---------|
+| Água | O-H | O | H₂O···H-OH |
+| DNA | N-H (guanina) | N (citosina) | par de bases G-C |
+| Proteínas | N-H (amida) | O=C (carbonila) | hélice α |
 
-| Molécula | Doador | Aceptor | Ligação H |
-|----------|--------|---------|-----------|
-| H₂O | O-H | :O | H₂O···HOH |
-| DNA | N-H (guanina) | N: (citosina) | G-C base pair |
-| Proteínas | N-H (amida) | O=C (carbonila) | α-helix |
+**No código** (`smiles_properties.h`):
 
-**No código:**
 ```c
-// include/smiles.h:4700
-int smiles_count_hbond_donors(const SmilesGraph* graph) {
-    // Conta: -OH, -NH, -NH₂, -SH
-    int count = 0;
-    for (cada átomo) {
-        if (tipo == O || tipo == N) {
-            if (tem hidrogênio ligado) count++;
-        }
-    }
-    return count;
-}
-
-int smiles_count_hbond_acceptors(const SmilesGraph* graph) {
-    // Conta: O, N (com par solitário)
-    // Exclui: N+ (sem par solitário)
-}
+int smiles_count_hbd(const SmilesGraph* graph); /* soma dos H em O, N e S */
+int smiles_count_hba(const SmilesGraph* graph); /* número de átomos de N e O */
 ```
 
-**Regra de Lipinski:**
-- Doadores ≤ 5
-- Aceptores ≤ 10
-Para boa biodisponibilidade oral.
+`smiles_count_hba()` conta todos os N e O, como na definição original de Lipinski
+(soma de N e O); ela não exclui N sem par livre disponível, como N⁺ ou o N do
+pirrol.
+
+**Regra de Lipinski:** doadores ≤ 5 e aceptores ≤ 10.
 
 ---
 
-### 5.2 Halogen Bonding (Ligação de Halogênio)
+### 5.2 Ligação de Halogênio
 
-**Definição objetiva:**
-Interação entre região positiva de halogênio (σ-hole) e região negativa de outro átomo.
+**Definição:** interação atrativa entre uma região de potencial eletrostático
+positivo de um halogênio ligado covalentemente (o **buraco σ**, *σ-hole*) e uma
+região rica em elétrons de outro átomo (par livre de N ou O, ânion, sistema π).
 
-**σ-hole:**
+**Buraco σ:** a densidade eletrônica do halogênio em R-X é anisotrópica. Há uma
+região positiva no prolongamento do eixo R-X, do lado oposto a R, e um "cinturão"
+negativo perpendicular a esse eixo:
+
 ```
-    δ+  (região eletrofílica)
-     |
-   C-X  (X = Cl, Br, I)
-     |
-    δ-  (região nucleofílica - cintura)
-```
-
-**Por que existe?**
-- Polarização da ligação C-X
-- Orbitais p vazios no halogênio
-- Anisotropia de densidade eletrônica
-
-**Força:** 5-180 kJ/mol (mais forte que ligação H!)
-
-**Geometria:**
-```
-R-X···Y  (aproximadamente linear)
-  θ ≈ 180° (ideal)
+             cinturão negativo (delta-)
+                    ...
+        R --------- X  (+)  ·········  Y
+                    ...    buraco sigma
+                                (ângulo R-X···Y próximo de 180°)
 ```
 
-**No código:**
-```c
-// Sprint 1 do TCC!
-typedef struct {
-    int bond_count;
-    float avg_strength;      // kJ/mol
-    bool is_sigma_hole;      // True se geometria linear
-    int halogen_type;        // Cl < Br < I (força cresce)
-} HalogenBondResult;
+**Origem:** o orbital p do halogênio alinhado com a ligação está parcialmente
+despovoado ao longo do eixo, enquanto os pares livres se concentram no plano
+perpendicular. O efeito aumenta com a polarizabilidade (I > Br > Cl; F raramente
+forma ligações de halogênio) e com grupos retiradores de elétrons ligados a R
+(por exemplo, CF₃-I).
 
-HalogenBondResult smiles_detect_halogen_bonds(const SmilesGraph* graph) {
-    // 1. Identificar halogênios (Cl, Br, I)
-    // 2. Verificar se ligado a grupo eletronegativo (CF₃-I)
-    // 3. Buscar aceptores próximos (N, O)
-    // 4. Checar geometria (linear = melhor)
-}
-```
+**Energia típica:** 5 a 50 kJ/mol, comparável à da ligação de hidrogênio;
+complexos com ânions podem ultrapassar esse intervalo.
 
-**Aplicações:**
-- Design de fármacos (ligação mais forte que H)
-- Cristalografia (engineering de cristais)
-- Catálise organometálica
+**No código:** a libsml não implementa detecção de ligações de halogênio.
+
+**Aplicações:** planejamento de fármacos, engenharia de cristais e organocatálise.
 
 ---
 
-## 💊 SEÇÃO 6: PROPRIEDADES FARMACOCINÉTICAS
+## Seção 6: Propriedades Farmacocinéticas
 
-### 6.1 Regra de Lipinski (Rule of Five)
+### 6.1 Regra dos Cinco de Lipinski
 
-**Objetivo:** Prever se uma molécula pode ser fármaco oral.
+**Objetivo:** estimar se uma molécula tem chance de boa absorção oral por difusão
+passiva.
 
-**5 Regras:**
+**Os quatro critérios** (todos múltiplos de 5, daí o nome):
 ```
-1. Massa Molecular ≤ 500 Da
-2. LogP ≤ 5 (lipofilia)
-3. Doadores de H ≤ 5
-4. Aceptores de H ≤ 10
-5. Ligações rotáveis ≤ 10 (flexibilidade)
+1. Massa molecular <= 500 Da
+2. LogP <= 5
+3. Doadores de ligação de hidrogênio <= 5
+4. Aceptores de ligação de hidrogênio <= 10
 ```
 
-**Se violar ≥2 regras → provavelmente NÃO será fármaco oral.**
+Violar dois ou mais critérios indica provável baixa absorção oral. O limite de
+**ligações rotáveis ≤ 10** (junto com TPSA ≤ 140 Ų) é um critério distinto,
+proposto por Veber et al. (2002), e não faz parte da regra de Lipinski.
 
-**No código:**
+**No código** (`smiles_properties.h`):
+
 ```c
-// include/smiles.h:4750
 typedef struct {
-    bool passes_rule;
-    int violations;          // Número de violações
-    float molecular_weight;  // Da
-    float logP;              // Coef. partição
-    int hbd_count;           // H-bond donors
-    int hba_count;           // H-bond acceptors
-    int rotatable_bonds;     // Ligações rotáveis
+    bool passes;             /* no máximo 1 violação */
+    int violations;          /* 0-4 */
+    float mw;                /* massa molecular (Da) */
+    float logp;
+    int hbd;
+    int hba;
+    char violation_msg[512];
 } LipinskiResult;
 
 LipinskiResult smiles_lipinski_rule_of_five(const SmilesGraph* graph);
@@ -579,322 +501,304 @@ LipinskiResult smiles_lipinski_rule_of_five(const SmilesGraph* graph);
 
 **Exemplo:**
 ```c
-// Aspirina: CC(=O)Oc1ccccc1C(=O)O
-LipinskiResult result = smiles_lipinski_rule_of_five(graph);
-// MW = 180 Da ✅
-// LogP ≈ 1.2 ✅
-// HBD = 1 ✅
-// HBA = 4 ✅
-// Passes: TRUE (bom fármaco oral)
+SmilesGraph* g = smiles_parse("CC(=O)Oc1ccccc1C(=O)O"); /* Aspirina */
+LipinskiResult r = smiles_lipinski_rule_of_five(g);
+/* Valores de referência da aspirina (C9H8O4): MW = 180,16 Da, LogP experimental
+ * = 1,19, HBD = 1, HBA = 4 -> passa.
+ * A libsml retorna mw = 186,21 (conta um H a mais por carbono aromático),
+ * logp = 1,11, hbd = 1, hba = 4, passes = true. */
+smiles_graph_free(g);
 ```
 
 ---
 
-### 6.2 TPSA (Topological Polar Surface Area)
+### 6.2 TPSA (Área de Superfície Polar Topológica)
 
-**Definição objetiva:**
-Soma das áreas superficiais de átomos polares (N, O).
+**Definição:** soma das contribuições de superfície dos átomos polares (N e O e,
+opcionalmente, S e P) e dos hidrogênios ligados a eles, calculada a partir da
+topologia, sem coordenadas 3D (Ertl, Rohde e Selzer, 2000).
 
 **Unidade:** Ų (angstrom quadrado)
 
-**Regra prática:**
-- TPSA < 60 Ų → alta permeabilidade (BBB - barreira hematoencefálica)
-- TPSA < 140 Ų → boa absorção oral
+**Regras práticas:**
+- TPSA < 90 Ų → penetração na barreira hematoencefálica plausível (fármacos do
+  SNC costumam ter < 60-70 Ų)
+- TPSA ≤ 140 Ų → boa absorção oral esperada
 - TPSA > 140 Ų → baixa permeabilidade
 
-**Contribuições atômicas:**
+**Algumas contribuições da tabela de Ertl:**
 
-| Átomo | Hibridização | TPSA (Ų) |
-|-------|-------------|----------|
-| N (sp³) | -NH₂, -NH- | 12.03 |
-| N (sp²) | =N-, aromático | 12.89 |
-| N (sp) | -N≡ | 23.79 |
-| O (sp³) | -OH, -O- | 12.53 |
-| O (sp²) | =O | 17.07 |
-| O (sp²) aromático | furano | 13.14 |
+| Fragmento | Exemplo | TPSA (Ų) |
+|-----------|---------|----------|
+| -NH₂ | amina primária | 26,02 |
+| -NH- | amina secundária | 12,03 |
+| N terciário, três ligações simples | amina terciária | 3,24 |
+| =N- (alifático) | imina | 12,36 |
+| N≡ | nitrila | 23,79 |
+| n aromático (dois vizinhos) | piridina | 12,89 |
+| [nH] aromático | pirrol | 15,79 |
+| -OH | álcool, fenol | 20,23 |
+| -O- | éter, éster | 9,23 |
+| =O | carbonila | 17,07 |
+| o aromático | furano | 13,14 |
 
-**No código:**
-```c
-// include/smiles.h:4900
-float smiles_calculate_tpsa(const SmilesGraph* graph) {
-    float tpsa = 0.0;
+**No código:** `smiles_calculate_tpsa()` (`smiles_properties.h`) é uma versão
+simplificada: escolhe a contribuição pelo grau do átomo, pelas duplas e triplas e
+pelos hidrogênios implícitos (inferidos do grau), sem casamento de padrões SMARTS.
+Por isso alguns fragmentos aromáticos recebem valores diferentes da tabela (a
+piridina, por exemplo, recebe 12,03).
 
-    for (cada átomo N ou O) {
-        switch (hibridização) {
-            case SP3:
-                if (N) tpsa += 12.03;
-                if (O) tpsa += 12.53;
-                break;
-            case SP2:
-                if (N) tpsa += 12.89;
-                if (O && dupla_ligação) tpsa += 17.07;
-                if (O && aromático) tpsa += 13.14;
-                break;
-            case SP:
-                if (N) tpsa += 23.79;
-                break;
-        }
-    }
-    return tpsa;
-}
-```
-
-**Exemplo:**
-```c
-// Cafeína: CN1C=NC2=C1C(=O)N(C(=O)N2C)C
-// 4 N aromáticos: 4 × 12.89 = 51.56
-// 2 O carbonílicos: 2 × 17.07 = 34.14
-// Total: 85.7 Ų → boa permeabilidade BBB ✅
-```
+**Exemplo (cafeína, `CN1C=NC2=C1C(=O)N(C(=O)N2C)C`):** o valor de referência do
+PubChem é 58,4 Ų. Somar 12,89 Ų para cada um dos quatro N, como se todos fossem
+do tipo piridina, superestima o resultado: três deles estão substituídos por
+metila e contribuem bem menos (cerca de 4 a 5 Ų cada).
 
 ---
 
 ### 6.3 LogP (Coeficiente de Partição)
 
-**Definição objetiva:**
-Log da razão de concentrações em octanol/água.
+**Definição:** logaritmo da razão entre as concentrações de uma substância neutra
+em octan-1-ol e em água, no equilíbrio.
 
-**Fórmula:**
 ```
-LogP = log₁₀(C_octanol / C_água)
+LogP = log10(C_octanol / C_água)
 ```
 
 **Interpretação:**
-- LogP > 0 → Lipofílico (prefere octanol = membranas)
-- LogP < 0 → Hidrofílico (prefere água = plasma)
-- LogP ideal para fármacos: 0-3
+- LogP > 0 → lipofílico (prefere a fase orgânica, como membranas)
+- LogP < 0 → hidrofílico (prefere a fase aquosa)
+- Faixa frequente em fármacos orais: aproximadamente 1 a 3; Lipinski limita a 5
 
-**Método de Wildman-Crippen:**
-Soma de contribuições fragmentais.
+**Método de Wildman-Crippen (1999):** soma de contribuições atômicas, com dezenas
+de tipos de átomo definidos pelo elemento e pelo ambiente químico (hidrogênios
+incluídos). É o método usado, por exemplo, pelo RDKit.
 
-| Fragmento | Contribuição LogP |
-|-----------|-------------------|
-| C alifático | +0.211 |
-| C aromático | +0.285 |
-| N amina | -1.019 |
-| O álcool | -0.447 |
-| O carbonila | -0.150 |
-| F | +0.363 |
-| Cl | +0.939 |
-| Br | +1.100 |
+**No código:** `smiles_calculate_logp()` **não** implementa Wildman-Crippen. Ela
+usa um modelo linear sobre a contagem de elementos, ajustado em 26 moléculas:
 
-**No código:**
-```c
-// include/smiles.h:4800
-float smiles_calculate_logp(const SmilesGraph* graph) {
-    float logp = 0.0;
-
-    for (cada átomo) {
-        logp += contribuição_wildman_crippen(átomo, vizinhos);
-    }
-
-    return logp;
-}
+```
+LogP = 0,4415·nC - 0,7146·nO - 0,5941·nN + 0,30·nS + 0,30·nP - 0,0039
 ```
 
-**Exemplo:**
-```c
-// Etanol: CCO
-// 2C alifáticos: 2 × 0.211 = 0.422
-// 1O álcool: -0.447
-// LogP ≈ -0.025 (ligeiramente hidrofílico) ✅
-```
+Halogênios não são contados. Em 7.092 moléculas do ChEMBL, a correlação com o
+LogP de Crippen do RDKit foi r² = 0,56.
+
+**Exemplo (etanol, `CCO`):** valor experimental -0,31; a libsml retorna 0,16
+(2 × 0,4415 - 0,7146 - 0,0039).
 
 ---
 
-## 🧬 SEÇÃO 7: ANÁLISE DE ESTRUTURA
+## Seção 7: Análise de Estrutura
 
-### 7.1 Detecção de Anéis (SSSR)
+### 7.1 Percepção de Anéis: SSSR, Ciclos Relevantes e URFs
 
-**SSSR:** Smallest Set of Smallest Rings
-
-**Objetivo:** Encontrar o conjunto mínimo de anéis que descreve a molécula.
-
-**Fórmula de Euler:**
+**Número de anéis (número ciclomático):**
 ```
-R = E - V + 1
+R = E - V + C
 
-R = número de anéis (cyclomatic number)
 E = número de ligações
 V = número de átomos
+C = número de componentes conexos (fragmentos separados por '.')
 ```
 
-**Exemplo:**
+Para uma molécula conexa, `R = E - V + 1`:
+- Benzeno (`c1ccccc1`): V = 6, E = 6 → R = 1
+- Naftaleno (`c1ccc2ccccc2c1`): V = 10, E = 11 → R = 2
+
+**SSSR** (*Smallest Set of Smallest Rings*): uma **base mínima de ciclos** do
+grafo, isto é, R ciclos independentes com a menor soma possível de tamanhos. O
+SSSR **não é único** em geral: no biciclo[2.2.2]octano (`C12CCC(CC1)CC2`) há três
+anéis de seis átomos, e quaisquer dois deles formam um SSSR. Por isso o SSSR não
+deve ser usado como descritor independente da ordem dos átomos.
+
+**Ciclos relevantes** (Vismara, 1997): a união de todas as bases mínimas de
+ciclos. É um conjunto único, mas pode crescer exponencialmente em alguns grafos.
+
+**Unique Ring Families (URFs)** (Kolodzik, Urbaczek e Rarey, 2012): agrupam os
+ciclos relevantes em famílias; o número de famílias é polinomial e o resultado é
+único e independente da ordem dos átomos. É a mesma definição usada pela
+RingDecomposerLib (Flachsenberg et al., 2017). No biciclo[2.2.2]octano há 2 anéis
+no SSSR e 3 URFs.
+
+**No código** (`include/smiles.h`): `smiles_detect_rings()` (executada quando a
+flag `SMILES_PARSE_DETECT_RINGS` está ativa, por exemplo com
+`SMILES_PARSE_FULL_VALIDATION`) calcula uma base mínima de ciclos exata, sem
+limite de tamanho de anel, escolhida de forma determinística, e as URFs:
+
 ```c
-// Benzeno: c1ccccc1
-// V = 6 átomos
-// E = 6 ligações
-// R = 6 - 6 + 1 = 1 anel ✅
+SmilesGraph* g = smiles_parse_ex("C12CCC(CC1)CC2", SMILES_PARSE_FULL_VALIDATION);
 
-// Naftaleno: c1ccc2ccccc2c1
-// V = 10
-// E = 11
-// R = 11 - 10 + 1 = 2 anéis ✅
+int n_sssr = g->ring_count;            /* 2: tamanho do SSSR (= E - V + C) */
+int n_urf  = smiles_urf_count(g);      /* 3: Unique Ring Families */
+int size   = smiles_urf_size(g, 0);    /* 6: tamanho dos ciclos da família 0 */
+double nrc = smiles_urf_cycle_count(g, 0); /* ciclos relevantes da família 0 */
+
+/* Anel mínimo que passa por um átomo ou por uma ligação: exato e
+ * independente da ordem dos átomos (0 = fora de anel) */
+int ra = smiles_atom_smallest_ring(g, 0);
+int rb = smiles_bond_smallest_ring(g, 0, 1);
+
+smiles_graph_free(g);
 ```
 
-**No código:**
-```c
-// include/smiles.h:2007
-bool smiles_detect_rings(SmilesGraph* graph) {
-    // 1. Calcular R esperado (Euler)
-    int expected_rings = (graph->num_edges / 2) - graph->num_atoms + 1;
-
-    // 2. DFS para encontrar ciclos
-    smiles_dfs_find_cycles(...);
-
-    // 3. Salvar em graph->ring_atoms, graph->ring_sizes
-}
-```
-
-**Algoritmo (simplificado):**
-1. DFS a partir de cada átomo
-2. Se encontrar caminho de volta → anel!
-3. Guardar menor caminho (SSSR)
+Também estão disponíveis `smiles_urf_atoms()`, `smiles_urf_bonds()`,
+`smiles_atom_urfs()` e `smiles_urf_enumerate_cycles()`. Os anéis do SSSR ficam em
+`g->ring_sizes` e `g->ring_atoms` (cada anel como um ciclo ordenado). Para
+descritores que não podem depender da ordem dos átomos, use as URFs, os ciclos
+relevantes e os tamanhos de anel mínimo, não o SSSR.
 
 ---
 
 ### 7.2 Contagem de Ligações Rotáveis
 
-**Definição objetiva:**
-Ligações simples que permitem rotação livre (não em anéis).
+**Definição:** ligações simples, fora de anel, entre dois átomos pesados não
+terminais. Definições mais estritas excluem também, por exemplo, a ligação C-N de
+amidas e ligações vizinhas a triplas.
 
-**Critérios:**
-- Ligação simples (não dupla/tripla) ✅
-- Não em anel ❌
-- Não ligação terminal (ex: C-CH₃) ❌
+**Critérios básicos:**
+- ligação simples (não dupla, tripla ou aromática);
+- fora de anel;
+- nenhum dos dois átomos é terminal (uma ligação C-CH₃ não conta, pois a rotação
+  do metila não altera a conformação dos átomos pesados).
 
-**No código:**
+**No código:** a libsml não tem uma função de ligações rotáveis, mas os critérios
+básicos podem ser escritos com a API existente (requer a percepção de anéis):
+
 ```c
-int smiles_count_rotatable_bonds(const SmilesGraph* graph) {
+/* Exemplo de código do usuário; não faz parte da API da libsml */
+static int count_rotatable_bonds(const SmilesGraph* g) {
     int count = 0;
-
-    for (cada ligação) {
-        if (tipo == SINGLE &&
-            !em_anel &&
-            !ligação_terminal) {
-            count++;
+    for (int u = 0; u < g->num_atoms; u++) {
+        int deg_u = g->row_ptr[u + 1] - g->row_ptr[u];
+        for (int k = g->row_ptr[u]; k < g->row_ptr[u + 1]; k++) {
+            int v = g->col_indices[k];
+            int deg_v = g->row_ptr[v + 1] - g->row_ptr[v];
+            if (u < v && g->bond_types[k] == SMILES_BOND_SINGLE &&
+                deg_u > 1 && deg_v > 1 &&
+                smiles_bond_smallest_ring(g, u, v) == 0) {
+                count++;
+            }
         }
     }
     return count;
 }
 ```
 
-**Exemplo:**
+**Exemplos:**
 ```
-CH₃-CH₂-CH₂-CH₃ (butano)
-    ↑    ↑
-  2 ligações rotáveis (internas)
+CH3-CH2-CH2-CH3 (butano, CCCC)
+          ^
+  1 ligação rotável (a ligação central; as duas C-CH3 são terminais)
 
 c1ccccc1 (benzeno)
-  0 ligações rotáveis (tudo em anel)
+  0 ligações rotáveis (todas no anel)
 ```
 
 ---
 
-## 📊 SEÇÃO 8: RESUMO RÁPIDO - TABELA DE REFERÊNCIA
-
-### Tabela Mestra de Conceitos
+## Seção 8: Tabela de Referência Rápida
 
 | Conceito | Fórmula/Regra | Código | Exemplo |
 |----------|---------------|--------|---------|
-| **Hibridização** | sp³/sp²/sp | `SmilesHybridization` | CH₄ = sp³ |
-| **Valência** | C=4, N=3, O=2 | `NORMAL_VALENCE[]` | CH₄ ok, C(C)₅ erro |
-| **Carga Formal** | V - (L + ½S) | `atom->charge` | NH₄⁺ = +1 |
-| **Aromaticidade** | 4n+2 π elétrons | `is_ring_aromatic()` | Benzeno: 6π ✅ |
-| **Quiralidade** | 4 grupos diferentes | `@` ou `@@` | C[C@H](O)Cl |
-| **SSSR** | R = E - V + 1 | `smiles_detect_rings()` | Benzeno: R=1 |
-| **Lipinski MW** | ≤500 Da | `molecular_weight` | Aspirina: 180 ✅ |
-| **Lipinski LogP** | ≤5 | `calculate_logp()` | Etanol: -0.02 ✅ |
-| **Lipinski HBD** | ≤5 | `count_hbond_donors()` | Aspirina: 1 ✅ |
-| **Lipinski HBA** | ≤10 | `count_hbond_acceptors()` | Aspirina: 4 ✅ |
-| **TPSA** | <140 Ų | `calculate_tpsa()` | Cafeína: 85.7 ✅ |
-| **Halogen Bond** | R-X···Y linear | `detect_halogen_bonds()` | CF₃I···NH₃ |
+| **Hibridização** | sp³/sp²/sp | `smiles_atom_hybridization()` | CH₄ = sp³ |
+| **Valência** | C = 4, N = 3, O = 2 | `smiles_validate_valence()` | `C(C)(C)(C)(C)C` é rejeitado |
+| **Carga formal** | V - (L + S/2) | `atoms[i].charge` | NH₄⁺ = +1 |
+| **Aromaticidade** | 4n + 2 elétrons π | `smiles_detect_aromaticity()` | Benzeno: 6π |
+| **Quiralidade** | 4 grupos diferentes | `@` / `@@`, `atoms[i].stereochemistry` | `C[C@H](O)CC` |
+| **Número de anéis** | R = E - V + C | `graph->ring_count` | Naftaleno: R = 2 |
+| **URFs** | famílias de ciclos relevantes | `smiles_urf_count()` | Biciclo[2.2.2]octano: 3 |
+| **Lipinski MW** | ≤ 500 Da | `LipinskiResult.mw` | Aspirina: 180 Da |
+| **Lipinski LogP** | ≤ 5 | `smiles_calculate_logp()` | Etanol: -0,31 (exp.) |
+| **Lipinski HBD** | ≤ 5 | `smiles_count_hbd()` | Aspirina: 1 |
+| **Lipinski HBA** | ≤ 10 | `smiles_count_hba()` | Aspirina: 4 |
+| **TPSA** | ≤ 140 Ų | `smiles_calculate_tpsa()` | Cafeína: 58,4 Ų (PubChem) |
+| **Ligação de halogênio** | R-X···Y quase linear | não implementado | CF₃I···NH₃ |
 
 ---
 
-## 📚 BIBLIOGRAFIA RECOMENDADA
+## Bibliografia Recomendada
 
-### Livros Essenciais
+### Livros
 
 1. **Química Orgânica**
-   - Solomons & Fryhle - "Organic Chemistry" (10ª ed.)
-   - McMurry - "Organic Chemistry"
+   - Solomons & Fryhle - *Organic Chemistry*
+   - McMurry - *Organic Chemistry*
 
 2. **Quimioinformática**
-   - Leach & Gillet - "An Introduction to Chemoinformatics"
-   - Gasteiger - "Chemoinformatics: A Textbook"
+   - Leach & Gillet - *An Introduction to Chemoinformatics*
+   - Gasteiger & Engel (eds.) - *Chemoinformatics: A Textbook*
 
 3. **Grafos em Química**
-   - Trinajstić - "Chemical Graph Theory"
+   - Trinajstić - *Chemical Graph Theory*
 
-### Papers Fundamentais
+### Artigos Fundamentais
 
-1. Weininger (1988) - "SMILES, a chemical language and information system"
-2. OpenSMILES v1.0 Specification (2016) - http://opensmiles.org/
-3. Lipinski et al. (1997) - "Experimental and computational approaches to estimate solubility"
-4. Wildman & Crippen (1999) - "Prediction of Physicochemical Parameters by Atomic Contributions"
-5. Ertl et al. (2000) - "Fast Calculation of Molecular Polar Surface Area"
+1. Weininger (1988) - "SMILES, a chemical language and information system", *J. Chem. Inf. Comput. Sci.* 28:31-36
+2. OpenSMILES Specification - http://opensmiles.org/
+3. Lipinski et al. (1997) - "Experimental and computational approaches to estimate solubility and permeability in drug discovery and development settings", *Adv. Drug Deliv. Rev.* 23:3-25
+4. Veber et al. (2002) - "Molecular properties that influence the oral bioavailability of drug candidates", *J. Med. Chem.* 45:2615-2623
+5. Wildman & Crippen (1999) - "Prediction of physicochemical parameters by atomic contributions", *J. Chem. Inf. Comput. Sci.* 39:868-873
+6. Ertl, Rohde & Selzer (2000) - "Fast calculation of molecular polar surface area as a sum of fragment-based contributions", *J. Med. Chem.* 43:3714-3717
+7. Vismara (1997) - "Union of all the minimum cycle bases of a graph", *Electron. J. Combin.* 4:R9
+8. Kolodzik, Urbaczek & Rarey (2012) - "Unique Ring Families: a chemically meaningful description of molecular ring topologies", *J. Chem. Inf. Model.* 52:2013-2021
+9. Flachsenberg et al. (2017) - "RingDecomposerLib: an open-source implementation of Unique Ring Families and other cycle bases", *J. Chem. Inf. Model.* 57:122-126
 
 ### Recursos Online
 
-- Khan Academy - Organic Chemistry
 - LibreTexts Chemistry - Aromatic Compounds
-- RDKit Documentation - https://www.rdkit.org/docs/
 - ChEMBL Database - https://www.ebi.ac.uk/chembl/
 
 ---
 
-## 🎯 CHECKLIST DE CONHECIMENTO
+## Checklist de Conhecimento
 
 Ao final dos estudos, você deve conseguir responder:
 
 ### Ligações Químicas
-- [ ] O que é um carbono sp², sp³ e sp?
-- [ ] Diferença entre ligação σ e π?
-- [ ] Por que ligação dupla impede rotação?
+- [ ] O que é um carbono sp³, sp² e sp?
+- [ ] Qual a diferença entre ligação σ e π?
+- [ ] Por que a ligação dupla impede a rotação?
 
 ### Estrutura Molecular
-- [ ] Como calcular valência de um átomo?
-- [ ] O que é carga formal e como calcular?
-- [ ] Diferença entre geometria tetraédrica e piramidal?
+- [ ] Como calcular a valência de um átomo?
+- [ ] O que é carga formal e como calculá-la?
+- [ ] Qual a diferença entre geometria tetraédrica e piramidal?
 
 ### Aromaticidade
-- [ ] Como calcular elétrons π em um anel aromático?
-- [ ] Por que benzeno (6π) é aromático mas ciclobutadieno (4π) não é?
-- [ ] Diferença entre nitrogênio em pirrol vs piridina?
+- [ ] Como contar os elétrons π de um anel aromático?
+- [ ] Por que o benzeno (6π) é aromático e o ciclobutadieno (4π) não é?
+- [ ] Qual a diferença entre o nitrogênio do pirrol e o da piridina?
 
 ### Estereoquímica
-- [ ] O que é um centro quiral e como identificá-lo?
-- [ ] Diferença entre enantiômeros e diastereoisômeros?
-- [ ] Como aplicar regra CIP para determinar R/S?
+- [ ] O que é um centro estereogênico e como identificá-lo?
+- [ ] Qual a diferença entre enantiômeros e diastereoisômeros?
+- [ ] Como aplicar as regras CIP para determinar R/S?
 
 ### Quimioinformática
-- [ ] Como SMILES representa uma dupla ligação?
+- [ ] Como o SMILES representa uma ligação dupla?
 - [ ] O que é SMILES canônico?
-- [ ] Como funciona algoritmo SSSR?
+- [ ] Por que o SSSR não é único, e o que as URFs resolvem?
 
 ### Propriedades Farmacológicas
-- [ ] Quais as 5 regras de Lipinski?
-- [ ] Por que TPSA < 140 Ų indica boa permeabilidade?
-- [ ] O que significa LogP = 2.5?
+- [ ] Quais são os quatro critérios de Lipinski?
+- [ ] Por que TPSA ≤ 140 Ų indica boa absorção oral?
+- [ ] O que significa LogP = 2,5?
 
-### Ligações Não-Covalentes
-- [ ] Diferença entre ligação H e halogen bonding?
-- [ ] O que é σ-hole?
-- [ ] Por que I forma halogen bonds mais fortes que Cl?
-
----
-
-## 🔄 PRÓXIMAS ETAPAS
-
-1. **Exercícios Práticos:** Trabalhe com moléculas reais do ChEMBL
-2. **Visualização:** Use RDKit para visualizar estruturas 3D
-3. **Código:** Implemente suas próprias funções de análise
-4. **Validação:** Compare resultados com RDKit/OpenBabel
+### Ligações Não Covalentes
+- [ ] Qual a diferença entre ligação de hidrogênio e ligação de halogênio?
+- [ ] O que é o buraco σ?
+- [ ] Por que o iodo forma ligações de halogênio mais fortes que o cloro?
 
 ---
 
-**Última atualização:** Dezembro 2025
-**Versão:** 1.0
+## Próximas Etapas
+
+1. **Exercícios práticos:** trabalhe com moléculas reais do ChEMBL.
+2. **Código:** implemente funções de análise sobre a API da libsml.
+3. **Validação:** compare os resultados com outras ferramentas de quimioinformática.
+
+---
+
+**Última atualização:** outubro de 2026
 **Autor:** Caio Damasceno Alves
 **Licença:** MIT

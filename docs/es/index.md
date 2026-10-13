@@ -4,7 +4,9 @@ Biblioteca de análisis SMILES de alto rendimiento en C
 
 ## Características Principales
 
-- **Rápido**: parse → grafo CSR a hasta 5,0M mol/s (12 threads); 19–59× más rápido que RDKit
+- **Rápido**: parse → grafo CSR a hasta 5,0M mol/s (12 threads; 0,83M mol/s en un solo hilo); 19–59× más rápido que RDKit y ~22× más rápido que OpenBabel †
+- **Compacto**: ~1,9 KB por molécula mantenida en memoria, frente a ~23 KB en RDKit y ~14 KB en OpenBabel
+- **Percepción de anillos correcta**: base mínima de ciclos (SSSR) verdadera, Relevant Cycles y Unique Ring Families; 0 divergencias respecto a RingDecomposerLib en 2.854.815 moléculas de ChEMBL 36
 - **Ligero**: Header-only, cero dependencias
 - **Portable**: C99 puro
 - **Multilingüe**: Mensajes de error en 3 idiomas (en, pt-BR, es)
@@ -14,9 +16,12 @@ Biblioteca de análisis SMILES de alto rendimiento en C
 
 ```c
 #define SMILES_IMPLEMENTATION
-#include "smiles.h"
+#define SMILES_I18N_IMPLEMENTATION
+#include "smiles_i18n.h"   /* módulo opcional; incluye smiles.h */
+#include <stdio.h>
+#include <stdlib.h>
 
-int main() {
+int main(void) {
     // Analizar una molécula SMILES
     SmilesGraph* etanol = smiles_parse("CCO");
     
@@ -41,20 +46,20 @@ int main() {
 
 ## Rendimiento
 
-Benchmark en el dataset Tox21 (7.831 moléculas):
+Benchmark en el dataset Tox21 (7.831 moléculas), AMD Ryzen 5 5500U; cifras reproducibles en [`CANONICAL_RESULTS.md`](https://github.com/CaioDamascenoAlves/libsml/blob/master/benchmarks/CANONICAL_RESULTS.md):
 
-| Biblioteca | Throughput | Speedup |
-|------------|------------|---------|
 | Comparación (single-thread) | libsml | RDKit 2025.09.3 | Speedup |
 |-----------------------------|--------|-----------------|---------|
 | Parsing sintáctico | 1.350.000 mol/s | 69.694 (`sanitize=False`) | **~19×** |
 | Pipeline completo (valencia+anillos+aromaticidad) † | 700.000 mol/s | 11.775 (`sanitize=True`) | **~59×** |
 
+Frente a OpenBabel 3.1.0 (`readstring`, 31.473 mol/s), el pipeline completo es ~22× más rápido †.
+
 † Provisional: medido con la percepción de anillos anterior, que no calculaba un SSSR verdadero. Se medirá de nuevo tras la corrección.
 
 ## Accesibilidad
 
-libsml es la **primera biblioteca de quimioinformática** con soporte nativo para:
+libsml ofrece soporte nativo (módulo opcional `smiles_i18n.h`) para:
 
 - Mensajes de error multilingües (pt-BR, en, es)
 - Descripciones semánticas para lectores de pantalla
@@ -65,9 +70,9 @@ Ver [Guía de Accesibilidad](guide/accesibilidad.md) para más detalles.
 ## Documentación
 
 - [Comenzando](getting-started.md)
-- [Arquitectura](architecture/design.md)
+- [Arquitectura](/architecture/design)
 - [Accesibilidad](guide/accesibilidad.md)
 
 ## Licencia
 
-MIT License - ver [LICENSE](../LICENSE) para detalles.
+MIT License - ver [LICENSE](https://github.com/CaioDamascenoAlves/libsml/blob/master/LICENSE) para detalles.

@@ -4,7 +4,7 @@ export default {
   base: '/libsml/',
   description: 'High-performance SMILES parser library in C',
 
-  ignoreDeadLinks: true,
+  ignoreDeadLinks: false,
 
   head: [
     ['link', { rel: 'icon', href: '/favicon.ico' }],
@@ -40,6 +40,8 @@ export default {
             items: [
               { text: 'Basic Usage', link: '/getting-started#quick-start' },
               { text: 'Error Handling', link: '/getting-started#error-handling' },
+              { text: 'Molecular Properties', link: '/guide/molecular-properties' },
+              { text: 'Graph Algorithms', link: '/guide/graph-algorithms' },
               { text: 'Accessibility', link: '/guide/accessibility' }
             ]
           },
@@ -67,8 +69,7 @@ export default {
             items: [
               { text: 'Benchmarks', link: '/benchmarks/performance' },
               { text: 'Hardware Acceleration', link: '/guide/gpu-acceleration' },
-              { text: 'Tox21 Dataset', link: '/benchmarks/performance#dataset-tox21' },
-              { text: 'Memory Usage', link: '/benchmarks/performance#memory-usage' }
+              { text: 'Datasets', link: '/benchmarks/datasets' }
             ]
           },
           {
@@ -97,8 +98,8 @@ export default {
         nav: [
           { text: 'Início', link: '/pt-BR/' },
           { text: 'Guia', link: '/pt-BR/getting-started' },
-          { text: 'API', link: '/pt-BR/api/reference' },
-          { text: 'Exemplos', link: '/pt-BR/examples/' },
+          { text: 'API', link: '/api/reference' },
+          { text: 'Exemplos', link: '/examples/' },
           { text: 'GitHub', link: 'https://github.com/CaioDamascenoAlves/libsml' }
         ],
         sidebar: [
@@ -107,13 +108,13 @@ export default {
             items: [
               { text: 'O que é libsml?', link: '/pt-BR/' },
               { text: 'Começando', link: '/pt-BR/getting-started' },
-              { text: 'Instalação', link: '/pt-BR/getting-started#instalação' }
+              { text: 'Instalação', link: '/pt-BR/getting-started#instalacao' }
             ]
           },
           {
             text: 'Guia',
             items: [
-              { text: 'Uso Básico', link: '/pt-BR/getting-started#início-rápido' },
+              { text: 'Uso Básico', link: '/pt-BR/getting-started#inicio-rapido' },
               { text: 'Tratamento de Erros', link: '/pt-BR/getting-started#tratamento-de-erros' },
               { text: 'Acessibilidade', link: '/pt-BR/guide/acessibilidade' },
               { text: 'Limitações Conhecidas', link: '/pt-BR/guide/limitacoes' }
@@ -122,36 +123,35 @@ export default {
           {
             text: 'Referência da API',
             items: [
-              { text: 'Funções Principais', link: '/pt-BR/api/reference#core-functions' },
-              { text: 'Propriedades Moleculares', link: '/pt-BR/api/properties' },
-              { text: 'Tratamento de Erros', link: '/pt-BR/api/reference#error-handling' },
-              { text: 'Acessibilidade', link: '/pt-BR/api/reference#accessibility' },
-              { text: 'Estruturas de Dados', link: '/pt-BR/api/reference#data-structures' }
+              { text: 'Funções Principais', link: '/api/reference#core-functions' },
+              { text: 'Propriedades Moleculares', link: '/api/properties' },
+              { text: 'Tratamento de Erros', link: '/api/reference#error-handling' },
+              { text: 'Acessibilidade', link: '/api/reference#accessibility' },
+              { text: 'Estruturas de Dados', link: '/api/reference#data-structures' }
             ]
           },
           {
             text: 'Exemplos',
             items: [
-              { text: 'Exemplos Básicos', link: '/pt-BR/examples/#basic-usage' },
-              { text: 'Tratamento de Erros', link: '/pt-BR/examples/#error-handling' },
-              { text: 'Processamento em Lote', link: '/pt-BR/examples/#batch-processing' },
-              { text: 'Integração', link: '/pt-BR/examples/#integration' }
+              { text: 'Exemplos Básicos', link: '/examples/#basic-usage' },
+              { text: 'Tratamento de Erros', link: '/examples/#error-handling' },
+              { text: 'Processamento em Lote', link: '/examples/#batch-processing' },
+              { text: 'Integração', link: '/examples/#integration' }
             ]
           },
           {
             text: 'Performance',
             items: [
-              { text: 'Benchmarks', link: '/pt-BR/benchmarks/performance' },
+              { text: 'Benchmarks', link: '/benchmarks/performance' },
               { text: 'Aceleração por Hardware', link: '/guide/gpu-acceleration' },
-              { text: 'Dataset Tox21', link: '/pt-BR/benchmarks/performance#dataset-tox21' },
-              { text: 'Uso de Memória', link: '/pt-BR/benchmarks/performance#memory-usage' }
+              { text: 'Datasets', link: '/benchmarks/datasets' }
             ]
           },
           {
             text: 'Arquitetura',
             items: [
-              { text: 'Visão Geral', link: '/pt-BR/architecture/design' },
-              { text: 'Estado da Arte', link: '/pt-BR/architecture/state-of-the-art' }
+              { text: 'Visão Geral', link: '/architecture/design' },
+              { text: 'Estado da Arte', link: '/architecture/state-of-the-art' }
             ]
           }
         ],
@@ -181,8 +181,8 @@ export default {
         nav: [
           { text: 'Inicio', link: '/es/' },
           { text: 'Guía', link: '/es/getting-started' },
-          { text: 'API', link: '/es/api/reference' },
-          { text: 'Ejemplos', link: '/es/examples/' },
+          { text: 'API', link: '/api/reference' },
+          { text: 'Ejemplos', link: '/examples/' },
           { text: 'GitHub', link: 'https://github.com/CaioDamascenoAlves/libsml' }
         ],
         sidebar: [
@@ -191,13 +191,13 @@ export default {
             items: [
               { text: '¿Qué es libsml?', link: '/es/' },
               { text: 'Comenzando', link: '/es/getting-started' },
-              { text: 'Instalación', link: '/es/getting-started#instalación' }
+              { text: 'Instalación', link: '/es/getting-started#instalacion' }
             ]
           },
           {
             text: 'Guía',
             items: [
-              { text: 'Uso Básico', link: '/es/getting-started#inicio-rápido' },
+              { text: 'Uso Básico', link: '/es/getting-started#inicio-rapido' },
               { text: 'Manejo de Errores', link: '/es/getting-started#manejo-de-errores' },
               { text: 'Accesibilidad', link: '/es/guide/accesibilidad' }
             ]
@@ -205,36 +205,35 @@ export default {
           {
             text: 'Referencia de API',
             items: [
-              { text: 'Funciones Principales', link: '/es/api/reference#core-functions' },
-              { text: 'Propiedades Moleculares', link: '/es/api/properties' },
-              { text: 'Manejo de Errores', link: '/es/api/reference#error-handling' },
-              { text: 'Accesibilidad', link: '/es/api/reference#accessibility' },
-              { text: 'Estructuras de Datos', link: '/es/api/reference#data-structures' }
+              { text: 'Funciones Principales', link: '/api/reference#core-functions' },
+              { text: 'Propiedades Moleculares', link: '/api/properties' },
+              { text: 'Manejo de Errores', link: '/api/reference#error-handling' },
+              { text: 'Accesibilidad', link: '/api/reference#accessibility' },
+              { text: 'Estructuras de Datos', link: '/api/reference#data-structures' }
             ]
           },
           {
             text: 'Ejemplos',
             items: [
-              { text: 'Ejemplos Básicos', link: '/es/examples/#basic-usage' },
-              { text: 'Manejo de Errores', link: '/es/examples/#error-handling' },
-              { text: 'Procesamiento por Lotes', link: '/es/examples/#batch-processing' },
-              { text: 'Integración', link: '/es/examples/#integration' }
+              { text: 'Ejemplos Básicos', link: '/examples/#basic-usage' },
+              { text: 'Manejo de Errores', link: '/examples/#error-handling' },
+              { text: 'Procesamiento por Lotes', link: '/examples/#batch-processing' },
+              { text: 'Integración', link: '/examples/#integration' }
             ]
           },
           {
             text: 'Rendimiento',
             items: [
-              { text: 'Benchmarks', link: '/es/benchmarks/performance' },
+              { text: 'Benchmarks', link: '/benchmarks/performance' },
               { text: 'Aceleración por Hardware', link: '/guide/gpu-acceleration' },
-              { text: 'Dataset Tox21', link: '/es/benchmarks/performance#dataset-tox21' },
-              { text: 'Uso de Memoria', link: '/es/benchmarks/performance#memory-usage' }
+              { text: 'Datasets', link: '/benchmarks/datasets' }
             ]
           },
           {
             text: 'Arquitectura',
             items: [
-              { text: 'Visión General', link: '/es/architecture/design' },
-              { text: 'Estado del Arte', link: '/es/architecture/state-of-the-art' }
+              { text: 'Visión General', link: '/architecture/design' },
+              { text: 'Estado del Arte', link: '/architecture/state-of-the-art' }
             ]
           }
         ],

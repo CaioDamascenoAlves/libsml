@@ -1,100 +1,149 @@
 # Características de Accesibilidad
 
-libsml está diseñado para ser accesible a todos los usuarios, incluidos aquellos que utilizan tecnologías de asistencia como lectores de pantalla.
+libsml ofrece mensajes de error localizados y descripciones de estructuras en
+lenguaje natural, pensadas para software orientado a tecnologías de apoyo, como
+los lectores de pantalla, y para estudiantes que no hablan inglés.
+
+Ambas características se encuentran en la cabecera opcional `smiles_i18n.h`:
+
+```c
+#define SMILES_IMPLEMENTATION
+#include "smiles.h"
+#define SMILES_I18N_IMPLEMENTATION
+#include "smiles_i18n.h"
+```
 
 ## Mensajes de Error Multilingües
 
-Los mensajes de error están disponibles en tres idiomas:
+`smiles_strerror(error, lang)` devuelve el mensaje de un código `SmilesError` en:
 
-- **Inglés** (predeterminado)
-- **Portugués** (pt-BR)
-- **Español** (es)
+- **Inglés** (`"en"`; también se usa para `NULL` o cualquier código de idioma no reconocido)
+- **Portugués** (`"pt-BR"` o `"pt"`)
+- **Español** (`"es"` o `"es-ES"`)
+
+La cadena devuelta es estática; no la libere. Pase solo códigos definidos en
+`SmilesError`: para otros valores en el rango 0-499 la función no devuelve un
+mensaje válido.
 
 ### Uso
 
 ```c
+#define SMILES_IMPLEMENTATION
 #include "smiles.h"
+#define SMILES_I18N_IMPLEMENTATION
+#include "smiles_i18n.h"
+#include <stdio.h>
 
-SmilesGraph* graph = smiles_parse("invalid");
-if (graph == NULL) {
-    SmilesError error = smiles_get_last_error(NULL);
-    
-    // Obtener error en inglés
-    const char* msg_en = smiles_strerror(error, "en");
-    printf("EN: %s\n", msg_en);
-    
-    // Obtener error en portugués
-    const char* msg_pt = smiles_strerror(error, "pt-BR");
-    printf("PT: %s\n", msg_pt);
-    
-    // Obtener error en español
-    const char* msg_es = smiles_strerror(error, "es");
-    printf("ES: %s\n", msg_es);
+int main(void) {
+    SmilesError error = SMILES_ERR_UNBALANCED_PARENTHESES;
+
+    printf("EN: %s\n", smiles_strerror(error, "en"));
+    printf("PT: %s\n", smiles_strerror(error, "pt-BR"));
+    printf("ES: %s\n", smiles_strerror(error, "es"));
+
+    /* Salida:
+     * EN: Unbalanced parentheses in branch
+     * PT: Parênteses desbalanceados na ramificação
+     * ES: Paréntesis desbalanceados en la ramificación
+     */
+    return 0;
 }
 ```
 
+::: warning Códigos de error de un análisis fallido
+`smiles_parse()` devuelve `NULL` cuando falla y actualmente no informa qué error
+se produjo: `smiles_get_last_error(NULL)` siempre devuelve
+`SMILES_ERR_OUT_OF_MEMORY`. Use `smiles_strerror()` con un código de error
+determinado por su propio código.
+:::
+
 ## Descripciones Semánticas de Estructuras
 
-libsml puede generar descripciones legibles de estructuras moleculares, haciéndolo accesible para investigadores con discapacidad visual:
+`smiles_describe_structure(graph, lang)` genera una descripción breve que un
+lector de pantalla puede leer en lugar de la cadena SMILES original. Indica el
+número de átomos, los recuentos de átomos de C, O, N, S y P y, según el caso, el
+número de anillos (número ciclomático `E − V + 1`) o el número de puntos de
+ramificación (átomos con más de dos vecinos).
 
 ```c
-SmilesGraph* benceno = smiles_parse("c1ccccc1");
+#define SMILES_IMPLEMENTATION
+#include "smiles.h"
+#define SMILES_I18N_IMPLEMENTATION
+#include "smiles_i18n.h"
+#include <stdio.h>
 
-// Descripción en inglés
-char* desc_en = smiles_describe_structure(benceno, "en");
-printf("%s\n", desc_en);
-// Salida: "Molecule with 6 atoms: 6 carbons. Contains 1 ring"
+int main(void) {
+    SmilesGraph* benceno = smiles_parse("c1ccccc1");
+    if (!benceno) return 1;
 
-// Descripción en español
-char* desc_es = smiles_describe_structure(benceno, "es");
-printf("%s\n", desc_es);
-// Salida: "Molécula con 6 átomos: 6 carbonos. Contiene 1 anillo"
+    const char* idiomas[] = {"en", "pt-BR", "es"};
+    for (int i = 0; i < 3; i++) {
+        char* desc = smiles_describe_structure(benceno, idiomas[i]);
+        if (desc) {
+            printf("%s: %s\n", idiomas[i], desc);
+            smiles_free_string(desc); /* la descripción se reserva en el heap */
+        }
+    }
 
-free(desc_en);
-free(desc_es);
-smiles_graph_free(benceno);
+    /* Salida:
+     * en: Molecule with 6 atoms: 6 carbons. Contains 1 ring
+     * pt-BR: Molécula com 6 átomos: 6 carbonos. Contém 1 anel
+     * es: Molécula con 6 átomos: 6 carbonos. Contiene 1 anillo
+     */
+
+    smiles_graph_free(benceno);
+    return 0;
+}
 ```
 
-## Beneficios para la Educación
+Limitaciones actuales de la descripción:
 
-Estas características hacen que libsml sea ideal para:
+- los halógenos y otros elementos se incluyen en el número total de átomos, pero
+  no se enumeran por elemento;
+- el recuento de anillos supone una única molécula conexa (no se tienen en cuenta
+  los fragmentos separados por `.`);
+- en portugués, el plural de "anel" se escribe actualmente de forma incorrecta
+  ("aneléis" en lugar de "anéis") en moléculas con más de un anillo.
 
-- **Educación en química** en países no anglófonos
-- **Aprendizaje inclusivo** para estudiantes con discapacidad visual
-- **Compatibilidad con lectores de pantalla** para software accesible
-- **Colaboración internacional** con soporte multilingüe consistente
+## Uso en la Enseñanza
+
+Estas características pueden ayudar en:
+
+- la enseñanza de química en países de habla portuguesa y española;
+- material didáctico accesible para estudiantes con discapacidad visual;
+- software que debe exponer la estructura molecular a lectores de pantalla.
 
 ## Idiomas Soportados
 
-| Idioma | Código | Estado |
-|--------|--------|--------|
-| Inglés | `en` | Completo |
-| Portugués | `pt-BR` | Completo |
-| Español | `es` | Completo |
+| Idioma | Código | Mensajes de error | Descripciones |
+|--------|--------|-------------------|---------------|
+| Inglés | `en` | Todos los códigos | Sí |
+| Portugués | `pt-BR` | Todos los códigos | Sí |
+| Español | `es` | Todos los códigos | Sí |
 
 ## Códigos de Error
 
-libsml utiliza un sistema de errores estructurado con 16 códigos de error:
+`SmilesError` (declarado en `smiles.h`) tiene `SMILES_SUCCESS` (0) y 16 códigos de
+error, agrupados por rango:
 
-| Rango | Categoría | Descripción |
-|-------|-----------|-------------|
-| 100-199 | Léxico | Caracteres inválidos, tokens |
-| 200-299 | Sintáctico | Paréntesis desbalanceados, anillos |
-| 300-399 | Semántico | Hipervalencia, enlaces inválidos |
-| 400-499 | Recursos | Fallos de asignación de memoria |
+| Rango | Categoría | Códigos |
+|-------|-----------|---------|
+| 100-199 | Léxico | carácter inválido, fin inesperado de la entrada, átomo entre corchetes malformado, número de anillo inválido |
+| 200-299 | Sintáctico | paréntesis desbalanceados, anillo sin cerrar, número de anillo duplicado, enlace inválido, entrada vacía, enlace duplicado, enlace de un átomo consigo mismo |
+| 300-399 | Semántico | valencia excedida, estereoquímica inválida, aromaticidad inválida |
+| 400-499 | Recursos | memoria insuficiente, desbordamiento de pila del parser |
 
 ## Rendimiento
 
-Las características de accesibilidad tienen una sobrecarga mínima de rendimiento:
-
-- **Búsqueda de error**: O(1) con arrays estáticos
-- **Generación de descripción**: O(V + E) donde V = átomos, E = enlaces
-- **Cero asignaciones** para mensajes de error (cadenas estáticas)
+- **Búsqueda del mensaje de error**: O(1), tablas estáticas de cadenas, sin reserva de memoria.
+- **Generación de la descripción**: O(V), una reserva de 512 bytes en el heap por llamada.
 
 ## Ejemplos
 
-Ver `examples/example_i18n_a11y.c` para una demostración completa de las características de accesibilidad.
+Consulte `examples/example_i18n_a11y.c` en el repositorio para ver una demostración completa.
 
-## Contribuyendo con Traducciones
+## Contribuir con Traducciones
 
-¡Aceptamos contribuciones para idiomas adicionales! Ver [CONTRIBUTING.md](../../CONTRIBUTING.md) para pautas.
+Las contribuciones para otros idiomas son bienvenidas. Consulte
+[CONTRIBUTING.md](https://github.com/CaioDamascenoAlves/libsml/blob/master/CONTRIBUTING.md)
+para conocer las pautas.

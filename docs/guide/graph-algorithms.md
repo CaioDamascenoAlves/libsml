@@ -1,62 +1,79 @@
 # Graph Algorithms Guide
 
-libsml implements 10 advanced graph algorithms for molecular topology analysis.
+libsml exposes classical graph algorithms on the molecular graph (CSR) for
+topology analysis. They live in the opt-in header `smiles_algorithms.h`; ring
+perception and aromaticity are part of the core header `smiles.h`.
+
+```c
+#define SMILES_IMPLEMENTATION
+#include "smiles.h"
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "smiles_algorithms.h"
+```
+
+Link with `-lm` (entropy functions use `logf`).
 
 ## Overview
 
-Molecular graphs are not just chemical structures - they encode topological information about electronic distribution, reactivity, and structural complexity. libsml treats molecules as mathematical graphs to extract insights impossible from 2D formulas alone.
+| # | Topic | Functions | Header |
+|---|-------|-----------|--------|
+| 1 | PageRank | `smiles_molecular_pagerank`, `smiles_predict_reactive_site` | `smiles_algorithms.h` |
+| 2 | Betweenness centrality | `smiles_betweenness_centrality`, `smiles_identify_linkers` | `smiles_algorithms.h` |
+| 3 | Degree and closeness centrality | `smiles_degree_centrality`, `smiles_normalized_degree_centrality`, `smiles_closeness_centrality` | `smiles_algorithms.h` |
+| 4 | Clustering | `smiles_local_clustering_coefficient`, `smiles_global_clustering_coefficient`, `smiles_transitivity` | `smiles_algorithms.h` |
+| 5 | Community detection | `smiles_detect_communities`, `smiles_modularity` | `smiles_algorithms.h` |
+| 6 | Shortest paths | `smiles_shortest_path_bfs`, `smiles_all_pairs_distances`, `smiles_eccentricity`, `smiles_molecular_diameter`, `smiles_molecular_radius` | `smiles_algorithms.h` |
+| 7 | Shannon entropy | `smiles_molecular_entropy`, `smiles_classify_complexity` | `smiles_algorithms.h` |
+| 8 | Graph and chirality entropy | `smiles_graph_entropy`, `smiles_count_chiral_centers`, `smiles_chirality_entropy`, `smiles_total_entropy` | `smiles_algorithms.h` |
+| 9 | Substructure search | `smiles_is_substructure`, `smiles_find_substructure_matches` | `smiles_algorithms.h` |
+| 10 | Ring perception and aromaticity | `smiles_detect_rings`, `smiles_detect_aromaticity`, `smiles_urf_*`, `smiles_atom_smallest_ring`, `smiles_bond_smallest_ring` | `smiles.h` |
 
-### Implemented Algorithms (10)
+::: tip Declarations
+`smiles_degree_centrality`, `smiles_normalized_degree_centrality`,
+`smiles_closeness_centrality`, `smiles_graph_entropy`, `smiles_count_chiral_centers`,
+`smiles_chirality_entropy`, `smiles_total_entropy`, `smiles_is_substructure` and
+`smiles_find_substructure_matches` are currently defined only inside the
+`SMILES_ALGORITHMS_IMPLEMENTATION` block, without a prototype in the declaration
+section. Call them from the translation unit that defines the implementation
+macro (or declare them yourself in other translation units).
+:::
 
-1. **PageRank** - Electron density prediction
-2. **Betweenness Centrality** - Linker identification
-3. **Degree & Closeness Centrality** - Central atoms
-4. **Clustering Coefficients** - Local cohesion
-5. **Community Detection (Louvain)** - Molecular fragmentation
-6. **Shortest Paths (BFS)** - Molecular diameter
-7. **Shannon Entropy** - Atomic diversity
-8. **Graph Entropy (Dehmer)** - Topological complexity
-9. **Substructure Search** - Pattern matching
-10. **Aromaticity Detection** - Hückel rule
+The algorithms operate on the graph topology (atoms and bonds); most of them
+ignore element and bond type. Chemical interpretations given below (linkers,
+fragments, complexity) are heuristics, not validated predictors.
 
 ---
 
-## 1. PageRank - Electron Density Prediction
+## 1. PageRank
 
-Adapted from Google's PageRank, this algorithm predicts electron density distribution based on molecular connectivity.
-
-### Theory
-
-Atoms with many connections and/or connections to highly-connected neighbors have higher PageRank scores, correlating with:
-- **Electron density** (more electrons localized)
-- **Reactivity hotspots** (electrophilic attack sites)
-- **NMR chemical shifts** (deshielding effects)
+Power-iteration PageRank on the undirected molecular graph:
+`PR(v) = (1 − d)/N + d · Σ PR(u)/deg(u)` over the neighbours `u` of `v`. Highly
+connected atoms, and atoms next to them, get higher scores.
 
 ### Example: Toluene
 
 ```c
 #define SMILES_IMPLEMENTATION
 #include "smiles.h"
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "smiles_algorithms.h"
 #include <stdio.h>
+#include <stdlib.h>
 
-int main() {
-    // Toluene: methyl-substituted benzene
-    SmilesGraph* graph = smiles_parse("Cc1ccccc1");
+int main(void) {
+    SmilesGraph* graph = smiles_parse("Cc1ccccc1"); /* Toluene */
+    if (!graph) return 1;
 
     float* pagerank = calloc(graph->num_atoms, sizeof(float));
 
-    // Calculate PageRank (damping=0.85, iterations=100, tolerance=1e-6)
-    bool success = smiles_molecular_pagerank(graph, pagerank, 0.85, 100, 1e-6);
-
-    if (success) {
-        printf("PageRank scores (electron density prediction):\n");
+    /* damping = 0.85, at most 100 iterations, L1 tolerance 1e-6 */
+    if (pagerank && smiles_molecular_pagerank(graph, pagerank, 0.85f, 100, 1e-6f)) {
         for (int i = 0; i < graph->num_atoms; i++) {
             printf("Atom %d: %.4f\n", i, pagerank[i]);
         }
-
-        // Find reactive site
-        int reactive = smiles_predict_reactive_site(graph, pagerank);
-        printf("\nMost reactive site (highest PageRank): Atom %d\n", reactive);
+        /* Aromatic carbon with the highest PageRank (-1 if none) */
+        printf("Highest-PageRank aromatic carbon: %d\n",
+               smiles_predict_reactive_site(graph, pagerank));
     }
 
     free(pagerank);
@@ -65,112 +82,100 @@ int main() {
 }
 ```
 
-### Output Interpretation
+### Output
 
 ```
-PageRank scores (electron density prediction):
-Atom 0: 0.0857  (Methyl C - low connectivity)
-Atom 1: 0.1571  (Aromatic C - high connectivity)
-Atom 2: 0.1571  (Aromatic C)
-Atom 3: 0.1571  (Aromatic C)
-Atom 4: 0.1571  (Aromatic C)
-Atom 5: 0.1571  (Aromatic C)
-Atom 6: 0.1571  (Aromatic C)
-
-Most reactive site: Atom 1 (ortho/para positions)
+Atom 0: 0.0811   (methyl carbon, degree 1)
+Atom 1: 0.2105   (ipso carbon, degree 3)
+Atom 2: 0.1414
+Atom 3: 0.1419
+Atom 4: 0.1420
+Atom 5: 0.1419
+Atom 6: 0.1414
+Highest-PageRank aromatic carbon: 1
 ```
 
-### Applications
-
-- **Electrophilic Aromatic Substitution**: Predict where Br₂, NO₂⁺ will attack
-- **NMR Prediction**: Higher PageRank → downfield shifts
-- **Drug Design**: Identify metabolically labile positions
+`smiles_predict_reactive_site()` returns the aromatic carbon with the highest
+PageRank. PageRank reflects connectivity only; it is not an electron-density
+model. In toluene it selects the ipso carbon, whereas electrophilic substitution
+actually occurs at the ortho/para positions, so do not use it as a reactivity
+predictor without your own validation.
 
 ### API Reference
 
 ```c
 bool smiles_molecular_pagerank(
     const SmilesGraph* graph,
-    float* pagerank,        // Output array [num_atoms]
-    float damping,          // Usually 0.85
-    int max_iterations,     // Usually 100
-    float tolerance         // Convergence threshold (1e-6)
+    float* pagerank,        /* output [num_atoms], allocated by the caller */
+    float damping,          /* out of [0, 1] falls back to 0.85 */
+    int max_iterations,     /* <= 0 falls back to 100 */
+    float tolerance         /* <= 0 falls back to 1e-6 */
 );
 
-int smiles_predict_reactive_site(
-    const SmilesGraph* graph,
-    const float* pagerank
-);
+int smiles_predict_reactive_site(const SmilesGraph* graph, const float* pagerank);
 ```
+
+Complexity: O(k·(V + E)) for k iterations.
 
 ---
 
-## 2. Betweenness Centrality - Linker Identification
+## 2. Betweenness Centrality
 
-Measures how many shortest paths pass through each atom. High betweenness = "bridge" connecting molecular fragments.
-
-### Theory
-
-Atoms with high betweenness centrality act as:
-- **Linkers** in modular drugs
-- **Cleavage sites** for metabolic breakdown
-- **Flexible hinges** in molecular dynamics
+Brandes' algorithm: for each atom, the number of shortest paths between other
+atom pairs that pass through it. Scores are raw (unnormalized) pair counts,
+divided by 2 for the undirected graph, so they grow with molecule size.
 
 ### Example: Ibuprofen
 
 ```c
-SmilesGraph* graph = smiles_parse("CC(C)Cc1ccc(cc1)C(C)C(=O)O"); // Ibuprofen
+SmilesGraph* graph = smiles_parse("CC(C)Cc1ccc(cc1)C(C)C(=O)O"); /* Ibuprofen */
 
 float* betweenness = calloc(graph->num_atoms, sizeof(float));
-
 smiles_betweenness_centrality(graph, betweenness);
 
-printf("Betweenness Centrality (linker identification):\n");
 for (int i = 0; i < graph->num_atoms; i++) {
-    if (betweenness[i] > 0.1) { // Filter significant linkers
-        printf("Atom %d: %.4f (linker)\n", i, betweenness[i]);
-    }
+    printf("Atom %d: %.1f\n", i, betweenness[i]);
 }
 
-// Identify top linkers
-int* linkers = malloc(3 * sizeof(int));
-int count = smiles_identify_linkers(graph, betweenness, linkers, 3, 0.05);
+/* Atoms whose betweenness exceeds 1.5 x the mean, in index order */
+int linkers[10];
+int count = smiles_identify_linkers(graph, betweenness, linkers, 10, 1.5f);
 
-printf("\nTop %d linkers:\n", count);
+printf("%d linker atoms:", count);
 for (int i = 0; i < count; i++) {
-    printf("  Atom %d (betweenness = %.4f)\n", linkers[i], betweenness[linkers[i]]);
+    printf(" %d", linkers[i]);
 }
+printf("\n"); /* 4 linker atoms: 3 4 7 10 */
 
 free(betweenness);
-free(linkers);
 smiles_graph_free(graph);
 ```
 
-### Applications
+`smiles_identify_linkers(graph, betweenness, linkers, max_linkers, threshold)`
+returns at most `max_linkers` atoms whose score is greater than
+`threshold × mean(betweenness)`, scanned in atom-index order (not sorted by score).
 
-- **Prodrug Design**: Cleave linker to release active drug
-- **Fragment-Based Drug Design**: Identify connection points
-- **Metabolic Stability**: Avoid high-betweenness bonds (labile)
+Complexity: O(V·E) time, O(V + E) memory per source.
 
 ---
 
-## 3. Degree & Closeness Centrality
+## 3. Degree and Closeness Centrality
 
 ### Degree Centrality
 
-Simply counts direct neighbors. High degree = hub atom.
+`smiles_degree_centrality()` writes the raw degree (number of explicit bonds);
+`smiles_normalized_degree_centrality()` divides it by `V − 1`.
 
 ```c
-SmilesGraph* graph = smiles_parse("C(C)(C)(C)C"); // Neopentane (star graph)
+SmilesGraph* graph = smiles_parse("C(C)(C)(C)C"); /* Neopentane (star graph) */
 
 float* degree = calloc(graph->num_atoms, sizeof(float));
 smiles_normalized_degree_centrality(graph, degree);
 
-printf("Degree Centrality:\n");
 for (int i = 0; i < graph->num_atoms; i++) {
     printf("Atom %d: %.4f\n", i, degree[i]);
 }
-// Output: Central C has degree 1.0 (4 neighbors), terminal C have 0.25 (1 neighbor)
+/* Central C: 1.0000 (4 / 4); terminal C: 0.2500 (1 / 4) */
 
 free(degree);
 smiles_graph_free(graph);
@@ -178,9 +183,10 @@ smiles_graph_free(graph);
 
 ### Closeness Centrality
 
-Average distance to all other atoms. High closeness = central location.
+`closeness(v) = (V − 1) / Σ dist(v, u)`, computed with one BFS per atom.
 
 ```c
+SmilesGraph* graph = smiles_parse("C(C)(C)(C)C");
 float* closeness = calloc(graph->num_atoms, sizeof(float));
 smiles_closeness_centrality(graph, closeness);
 
@@ -192,295 +198,345 @@ for (int i = 1; i < graph->num_atoms; i++) {
 }
 
 printf("Most central atom: %d (closeness = %.4f)\n",
-       most_central, closeness[most_central]);
+       most_central, closeness[most_central]); /* atom 0, 1.0000 */
 
 free(closeness);
+smiles_graph_free(graph);
 ```
 
-### Applications
-
-- **Docking**: Central atoms as anchor points
-- **Fragment Assembly**: Connect at high-degree atoms
-- **Molecular Scaffold**: Identify core vs periphery
+Complexity: degree O(V); closeness O(V·(V + E)). Hydrogens are implicit and not
+part of the graph.
 
 ---
 
 ## 4. Clustering Coefficients
 
-Measures local "cliquishness" - do neighbors of an atom also connect to each other?
-
-### Theory
-
-High clustering = densely connected region (e.g., fused rings)
-Low clustering = linear chains or sparse graphs
+The local clustering coefficient `C(v) = 2·T(v) / (k(v)·(k(v) − 1))` counts the
+triangles `T(v)` through atom `v`. In a molecular graph a triangle is a
+three-membered ring, so clustering is non-zero only for atoms in 3-membered rings
+(cyclopropane, epoxides, aziridines, cage compounds such as tetrahedrane).
+Benzene and naphthalene have clustering 0.
 
 ```c
-SmilesGraph* graph = smiles_parse("c1ccc2ccccc2c1"); // Naphthalene (fused rings)
+const char* molecules[] = {"C1CC1", "c1ccc2ccccc2c1", "CCCC"};
 
-float* clustering = calloc(graph->num_atoms, sizeof(float));
-float global = smiles_clustering_coefficient(graph, clustering);
+for (int m = 0; m < 3; m++) {
+    SmilesGraph* graph = smiles_parse(molecules[m]);
+    float* local = calloc(graph->num_atoms, sizeof(float));
 
-printf("Clustering Coefficients:\n");
-for (int i = 0; i < graph->num_atoms; i++) {
-    printf("Atom %d: %.4f\n", i, clustering[i]);
+    smiles_local_clustering_coefficient(graph, local);
+    printf("%s: global = %.4f, transitivity = %.4f\n", molecules[m],
+           smiles_global_clustering_coefficient(graph),
+           smiles_transitivity(graph));
+
+    free(local);
+    smiles_graph_free(graph);
 }
-
-printf("Global clustering: %.4f\n", global);
-// High clustering in fused rings (neighbors connected)
-
-free(clustering);
-smiles_graph_free(graph);
+/* C1CC1: 1.0000 / 1.0000; naphthalene: 0.0000 / 0.0000; butane: 0.0000 / 0.0000 */
 ```
 
-### Interpretation
+- `smiles_global_clustering_coefficient()` is the mean of the local coefficients.
+- `smiles_transitivity()` is `3 × triangles / connected triples`.
 
-- **Clustering = 0**: Linear chain (no triangles)
-- **Clustering = 1**: Fully connected clique
-- **Clustering ≈ 0.5**: Mixed structure (typical organic molecules)
+Complexity: O(Σ deg(v)² · d_max), linear for bounded degree.
 
 ---
 
-## 5. Community Detection (Louvain Method)
+## 5. Community Detection
 
-Partition molecular graph into "communities" (functional groups, pharmacophores).
-
-### Example: Aspirin
+`smiles_detect_communities()` starts with every atom in its own community and
+repeatedly moves each atom to the neighbouring community that holds more of its
+neighbours than its current one (at most 100 sweeps), then renumbers the
+communities `0..n−1`. This is a greedy local-move heuristic, closer to label
+propagation than to the Louvain method: it does not evaluate the modularity gain
+and has no aggregation phase. On small molecules it frequently merges the whole
+molecule into a single community.
 
 ```c
-SmilesGraph* graph = smiles_parse("CC(=O)Oc1ccccc1C(=O)O"); // Aspirin
+SmilesGraph* graph = smiles_parse("CC(=O)Oc1ccccc1C(=O)O"); /* Aspirin */
 
 int* communities = calloc(graph->num_atoms, sizeof(int));
-int num_communities = smiles_detect_communities_louvain(graph, communities);
+int num_communities = smiles_detect_communities(graph, communities);
 
-printf("Detected %d communities:\n", num_communities);
+printf("Detected %d communities\n", num_communities); /* 1 for aspirin */
 for (int i = 0; i < graph->num_atoms; i++) {
-    printf("Atom %d: Community %d\n", i, communities[i]);
+    printf("Atom %d: community %d\n", i, communities[i]);
 }
-
-// Expected communities:
-// Community 0: Acetyl group (CH3-CO-)
-// Community 1: Benzene ring
-// Community 2: Carboxylic acid (-COOH)
 
 free(communities);
 smiles_graph_free(graph);
 ```
 
-### Applications
+`smiles_modularity(graph, communities, num_communities)` scores a partition.
 
-- **Fragment-Based Design**: Identify natural fragments
-- **Retrosynthesis**: Disconnection sites between communities
-- **Pharmacophore Mapping**: Group atoms by functional role
+::: warning
+`smiles_modularity()` currently divides the intra-community edge count by 2m
+instead of m, so its result is offset (a single community gives −0.5 instead of
+0). Compare partitions relative to each other only.
+:::
+
+Complexity: O(iterations · Σ deg²) for detection, O(V + E) for modularity.
 
 ---
 
-## 6. Shortest Paths & Molecular Diameter
+## 6. Shortest Paths and Molecular Diameter
 
-Calculate distances between all atom pairs.
-
-### Example: Diameter Calculation
+Distances are bond counts obtained by BFS. Unreachable atoms (other fragments of
+a `.`-separated SMILES) get distance −1.
 
 ```c
-SmilesGraph* graph = smiles_parse("c1ccc2ccccc2c1"); // Naphthalene
+SmilesGraph* graph = smiles_parse("c1ccc2ccccc2c1"); /* Naphthalene */
+int n = graph->num_atoms;
 
-int diameter = smiles_molecular_diameter(graph);
-int radius = smiles_molecular_radius(graph);
+printf("Diameter: %d bonds\n", smiles_molecular_diameter(graph)); /* 5 */
+printf("Radius: %d bonds\n", smiles_molecular_radius(graph));     /* 3 */
 
-printf("Molecular Diameter: %d bonds (longest path)\n", diameter);
-printf("Molecular Radius: %d bonds (minimum eccentricity)\n", radius);
-
-// All-pairs distances
-int** distances = calloc(graph->num_atoms, sizeof(int*));
-for (int i = 0; i < graph->num_atoms; i++) {
-    distances[i] = calloc(graph->num_atoms, sizeof(int));
-}
-
-smiles_all_pairs_distances(graph, distances);
-
-printf("\nDistance matrix:\n");
-for (int i = 0; i < graph->num_atoms; i++) {
-    for (int j = 0; j < graph->num_atoms; j++) {
-        printf("%2d ", distances[i][j]);
+/* All-pairs distances: flat n x n matrix, row-major */
+int* distances = malloc((size_t)n * n * sizeof(int));
+if (distances && smiles_all_pairs_distances(graph, distances) == 0) {
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            printf("%2d ", distances[i * n + j]);
+        }
+        printf("\n");
     }
-    printf("\n");
 }
 
-// Free memory
-for (int i = 0; i < graph->num_atoms; i++) free(distances[i]);
 free(distances);
 smiles_graph_free(graph);
 ```
 
-### Applications
-
-- **Molecular Shape**: Diameter characterizes elongation
-- **QSAR**: Distance matrices as molecular descriptors
-- **Docking**: Path length from binding site to exit
+| Function | Returns | Complexity |
+|----------|---------|------------|
+| `smiles_shortest_path_bfs(graph, source, distances)` | 0 on success, −1 on invalid input | O(V + E) |
+| `smiles_all_pairs_distances(graph, distances)` | 0 / −1; `distances` is `V × V` row-major | O(V·(V + E)) |
+| `smiles_eccentricity(graph, v)` | max distance from `v` | O(V + E) |
+| `smiles_molecular_diameter(graph)` | max eccentricity | O(V·(V + E)) |
+| `smiles_molecular_radius(graph)` | min eccentricity | O(V·(V + E)) |
 
 ---
 
-## 7. Shannon Entropy - Atomic Diversity
+## 7. Shannon Entropy of Atom Types
 
-Measures diversity of atom types in the molecule.
+$$H = -\sum_{i} p_i \log_2(p_i)$$
 
-### Example
+where $p_i$ is the fraction of heavy atoms of element type $i$ (implicit
+hydrogens are not counted).
 
 ```c
-SmilesGraph* graph1 = smiles_parse("CCCCCCCCCC"); // Decane (all C)
-float entropy1 = smiles_molecular_entropy(graph1);
-printf("Decane entropy: %.4f\n", entropy1); // Low (homogeneous)
+SmilesGraph* graph1 = smiles_parse("CCCCCCCCCC"); /* Decane */
+printf("Decane: %.4f\n", smiles_molecular_entropy(graph1)); /* 0.0000 */
 
-SmilesGraph* graph2 = smiles_parse("CCNOS"); // Mixed heteroatoms
-float entropy2 = smiles_molecular_entropy(graph2);
-printf("Mixed entropy: %.4f\n", entropy2); // High (diverse)
-
-const char* complexity = smiles_classify_complexity(entropy2);
-printf("Complexity: %s\n", complexity); // "high" or "very high"
+SmilesGraph* graph2 = smiles_parse("CCNOS");
+printf("CCNOS: %.4f\n", smiles_molecular_entropy(graph2));  /* 1.9219 */
+printf("Complexity: %s\n", smiles_classify_complexity(graph2)); /* "moderate" */
 
 smiles_graph_free(graph1);
 smiles_graph_free(graph2);
 ```
 
-### Interpretation
+`smiles_classify_complexity(graph)` takes the graph (not an entropy value) and
+returns a static string:
 
-$$H = -\sum_{i} p_i \log_2(p_i)$$
+| Entropy (bits) | Category |
+|----------------|----------|
+| H < 1.0 | `"simple"` |
+| 1.0 ≤ H < 2.0 | `"moderate"` |
+| 2.0 ≤ H < 3.0 | `"drug-like"` |
+| H ≥ 3.0 | `"complex"` |
 
-where $p_i$ is the fraction of atoms of type $i$.
-
-| Entropy | Interpretation | Example |
-|---------|----------------|---------|
-| 0.0 - 0.5 | Simple (homogeneous) | Alkanes |
-| 0.5 - 1.5 | Moderate | Simple drugs |
-| 1.5 - 2.5 | Complex | Peptides |
-| > 2.5 | Very complex | Natural products |
+Complexity: O(V).
 
 ---
 
-## 8. Graph Entropy (Dehmer Method)
+## 8. Graph Entropy and Chirality Entropy
 
-Topological complexity based on graph structure (not just atom types).
+`smiles_graph_entropy()` is a degree-based information functional in the style
+of Dehmer: with `f(v) = deg(v) + 1`, it returns
+`−Σ (f(v)/Σf) · log2(f(v)/Σf)`. It grows with the number of atoms and only
+weakly with branching.
 
 ```c
-SmilesGraph* linear = smiles_parse("CCCCC"); // Linear chain
-float entropy_linear = smiles_graph_entropy(linear);
+SmilesGraph* linear = smiles_parse("CCCCC");        /* 2.2955 */
+SmilesGraph* branched = smiles_parse("CC(C)C(C)C"); /* 2.5000 */
+SmilesGraph* cyclic = smiles_parse("C1CCCCC1");     /* 2.5850 */
 
-SmilesGraph* branched = smiles_parse("CC(C)C(C)C"); // Highly branched
-float entropy_branched = smiles_graph_entropy(branched);
-
-SmilesGraph* cyclic = smiles_parse("C1CCCCC1"); // Cyclohexane
-float entropy_cyclic = smiles_graph_entropy(cyclic);
-
-printf("Linear: %.4f (simple)\n", entropy_linear);
-printf("Branched: %.4f (complex)\n", entropy_branched);
-printf("Cyclic: %.4f (moderate)\n", entropy_cyclic);
+printf("Linear: %.4f\n", smiles_graph_entropy(linear));
+printf("Branched: %.4f\n", smiles_graph_entropy(branched));
+printf("Cyclic: %.4f\n", smiles_graph_entropy(cyclic));
 
 smiles_graph_free(linear);
 smiles_graph_free(branched);
 smiles_graph_free(cyclic);
 ```
 
-### Applications
+- `smiles_count_chiral_centers()` counts atoms with an `@`/`@@` marker plus a
+  heuristic estimate of unmarked carbons (three or more explicit neighbours and
+  at least two or three distinct neighbour element types; constitution and
+  symmetry are not checked). The heuristic over-counts: aspirin gives 3 and lactic acid
+  `C[C@H](O)C(=O)O` gives 2.
+- `smiles_chirality_entropy()` returns that count as bits (`n` centres, `2^n`
+  stereoisomers); `smiles_total_entropy()` is graph entropy + chirality entropy.
 
-- **Complexity Metrics**: Quantify structural complexity
-- **Library Design**: Balance simple/complex molecules
-- **QSAR**: Topological descriptor for SAR analysis
+Complexity: O(V + E).
 
 ---
 
 ## 9. Substructure Search
 
-Find patterns within molecules using BFS/DFS.
-
-### Example: Finding Benzene Rings
+Backtracking subgraph matching. Atoms match when their element types are equal;
+bonds match when their bond types are equal (so an aromatic query matches only
+aromatic bonds). There is no SMARTS support.
 
 ```c
-// Query: benzene ring
-SmilesGraph* query = smiles_parse("c1ccccc1");
+SmilesGraph* query = smiles_parse("c1ccccc1");        /* Benzene */
+SmilesGraph* target = smiles_parse("c1ccc2ccccc2c1"); /* Naphthalene */
 
-// Target: naphthalene (contains 2 benzene rings)
-SmilesGraph* target = smiles_parse("c1ccc2ccccc2c1");
+/* Note the argument order: query first, then target */
+bool found = smiles_is_substructure(query, target);
+printf("Benzene in naphthalene: %s\n", found ? "yes" : "no"); /* yes */
 
-int* mapping = calloc(query->num_atoms, sizeof(int));
-bool found = smiles_substructure_search_bfs(target, query, mapping);
+/* Counts the distinct target atoms onto which query atom 0 can be mapped
+   in a complete match (not distinct embeddings) */
+int matches[10];
+int count = smiles_find_substructure_matches(query, target, matches, 10);
+printf("Matches: %d\n", count);
 
-if (found) {
-    printf("Substructure found! Mapping:\n");
-    for (int i = 0; i < query->num_atoms; i++) {
-        printf("Query atom %d → Target atom %d\n", i, mapping[i]);
-    }
-} else {
-    printf("Substructure not found\n");
-}
-
-free(mapping);
 smiles_graph_free(query);
 smiles_graph_free(target);
 ```
 
-### Applications
-
-- **SMARTS Matching**: Find functional groups
-- **Toxicophore Screening**: Detect toxic substructures
-- **Patent Searching**: Check for protected scaffolds
+Complexity: exponential in the query size in the worst case; fast for small
+queries in practice.
 
 ---
 
-## 10. Aromaticity Detection (Hückel Rule)
+## 10. Ring Perception and Aromaticity (core)
 
-Detect aromatic rings using 4n+2 π-electron rule.
+Ring perception runs when `SMILES_PARSE_DETECT_RINGS` (`0x02`) is set, for
+example with `smiles_parse_ex(smiles, SMILES_PARSE_FULL_VALIDATION)`, or by calling
+`smiles_detect_rings(graph)` on a parsed graph. It computes:
+
+- a **minimum cycle basis** (SSSR) in `graph->ring_count`, `graph->ring_sizes`
+  and `graph->ring_atoms` (each ring an ordered cycle). The ring count equals the
+  cyclomatic number `E − V + C` (C = connected components). There is no ring-size
+  limit;
+- the **relevant cycles** (the union of all minimum cycle bases; Vismara, 1997)
+  grouped into **Unique Ring Families** (Kolodzik, Urbaczek & Rarey, 2012; the
+  same definition as RingDecomposerLib), read through the `smiles_urf_*`
+  accessors;
+- exact **smallest-ring membership** per atom and per bond.
+
+An SSSR is not unique in general (bicyclo[2.2.2]octane has three six-membered
+rings, any two of which form an SSSR). libsml chooses it deterministically, but
+only the URFs, the relevant cycles and the smallest-ring sizes are canonical and
+independent of atom order; use those for order-invariant features.
+
+`smiles_detect_aromaticity()` (flag `0x04`) then applies Hückel's rule
+(2, 6, 10 or 14 π electrons) to the relevant cycles of size 3 to 8 of every URF.
+A candidate cycle must contain at least one aromatic bond, and every atom not
+written as aromatic must be sp2-capable in it (a carbon needs a double bond in
+the cycle or an exocyclic double bond; a heteroatom needs fewer than four
+neighbours). Aromaticity written in the SMILES is never removed, only extended;
+a Kekulé structure without any aromatic bond (e.g. `C1=CC=CC=C1`) is therefore
+not converted to aromatic. At most `SMILES_AROMATIC_CYCLE_CAP` (default 1000)
+cycles are tested per URF; `smiles_aromaticity_is_approximate()` reports when
+that cap was hit.
 
 ### Example
 
 ```c
-SmilesGraph* graph = smiles_parse("c1ccc2ccccc2c1"); // Naphthalene
+#define SMILES_IMPLEMENTATION
+#include "smiles.h"
+#include <stdio.h>
 
-bool success = smiles_detect_aromaticity(graph);
+int main(void) {
+    const char* smiles[] = {"c1ccc2ccccc2c1", "C12CCC(CC1)CC2"};
 
-if (success) {
-    printf("Aromatic rings detected:\n");
-    for (int i = 0; i < graph->ring_count; i++) {
-        if (graph->rings[i].is_aromatic) {
-            printf("Ring %d: AROMATIC (%d atoms, %d π-electrons)\n",
-                   i, graph->ring_sizes[i], graph->rings[i].pi_electrons);
-        } else {
-            printf("Ring %d: Non-aromatic\n", i);
+    for (int m = 0; m < 2; m++) {
+        /* 0x07: valence + ring perception + aromaticity */
+        SmilesGraph* g = smiles_parse_ex(smiles[m], SMILES_PARSE_FULL_VALIDATION);
+        if (!g) continue;
+
+        printf("%s: %d SSSR rings, %d URFs\n", smiles[m], g->ring_count,
+               smiles_urf_count(g));
+
+        for (int u = 0; u < smiles_urf_count(g); u++) {
+            const int* atoms = NULL;
+            int n_atoms = smiles_urf_atoms(g, u, &atoms);
+            printf("  URF %d: size %d, %.0f relevant cycle(s), %d atoms\n",
+                   u, smiles_urf_size(g, u), smiles_urf_cycle_count(g, u), n_atoms);
         }
-    }
-}
 
-smiles_graph_free(graph);
+        int aromatic = 0;
+        for (int i = 0; i < g->num_atoms; i++) {
+            if (g->atoms[i].is_aromatic == SMILES_AROMATIC_TRUE) aromatic++;
+        }
+        printf("  aromatic atoms: %d/%d, smallest ring at atom 0: %d\n",
+               aromatic, g->num_atoms, smiles_atom_smallest_ring(g, 0));
+
+        smiles_graph_free(g);
+    }
+    return 0;
+}
 ```
 
-### Hückel Rule
+Output:
 
-A planar cyclic molecule is aromatic if:
-- **Conjugated**: All atoms have p orbitals
-- **Planar**: Allows π-orbital overlap
-- **4n+2 π-electrons**: n = 0, 1, 2, ... (Hückel's Rule)
+```
+c1ccc2ccccc2c1: 2 SSSR rings, 2 URFs
+  URF 0: size 6, 1 relevant cycle(s), 6 atoms
+  URF 1: size 6, 1 relevant cycle(s), 6 atoms
+  aromatic atoms: 10/10, smallest ring at atom 0: 6
+C12CCC(CC1)CC2: 2 SSSR rings, 3 URFs
+  URF 0: size 6, 1 relevant cycle(s), 6 atoms
+  URF 1: size 6, 1 relevant cycle(s), 6 atoms
+  URF 2: size 6, 1 relevant cycle(s), 6 atoms
+  aromatic atoms: 0/8, smallest ring at atom 0: 6
+```
 
-Examples:
-- Benzene: 6 π-electrons (n=1) → Aromatic
-- Cyclobutadiene: 4 π-electrons (n=1) → Antiaromatic
-- Pyrrole: 6 π-electrons (n=1, N contributes lone pair) → Aromatic
+### Ring API (smiles.h)
+
+| Function | Returns |
+|----------|---------|
+| `smiles_detect_rings(graph)` | `true` on success (`ring_info` stays NULL for acyclic graphs) |
+| `smiles_urf_count(graph)` | number of URFs |
+| `smiles_urf_size(graph, urf)` | ring size shared by every cycle of the URF |
+| `smiles_urf_atoms(graph, urf, &atoms)` / `smiles_urf_bonds(graph, urf, &edges)` | atoms / CSR bond slots covered by the URF |
+| `smiles_urf_cycle_count(graph, urf)` | number of relevant cycles (`double`) |
+| `smiles_urf_enumerate_cycles(graph, urf, max, callback, ctx)` | enumerates the relevant cycles as ordered atom lists |
+| `smiles_atom_urfs(graph, atom, &urfs)` | URFs containing an atom |
+| `smiles_atom_smallest_ring(graph, atom)` | smallest ring size through the atom, 0 if acyclic |
+| `smiles_bond_smallest_ring(graph, u, v)` | smallest ring size through the bond, 0 for a non-ring bond |
+| `smiles_detect_aromaticity(graph)` | `true` on success; sets `atoms[i].is_aromatic` |
+| `smiles_aromaticity_is_approximate(graph)` | `true` if the per-URF cycle cap was reached |
+
+Complexity: O(V + E) for acyclic graphs; for ring systems with cyclomatic number
+≥ 2 see the `@complexity` note of `smiles_detect_rings` in `include/smiles.h`
+(polynomial in the ring-system size).
 
 ---
 
-## Performance
+## Complexity Summary
 
-All algorithms operate efficiently on typical drug-like molecules:
+| Algorithm | Complexity |
+|-----------|------------|
+| PageRank | O(k·(V + E)), k iterations |
+| Betweenness (Brandes) | O(V·E) |
+| Degree | O(V) |
+| Closeness | O(V·(V + E)) |
+| Clustering, transitivity | O(Σ deg² · d_max) |
+| Community detection | O(iterations · Σ deg²) |
+| BFS from one atom, eccentricity | O(V + E) |
+| All-pairs distances, diameter, radius | O(V·(V + E)) |
+| Shannon entropy | O(V) |
+| Graph entropy | O(V) |
+| Substructure search | exponential worst case |
+| Ring perception, aromaticity | see section 10 |
 
-| Algorithm | Complexity | Throughput (mol/s) |
-|-----------|------------|-------------------|
-| PageRank | O(V·E·k) | ~500k (k=100 iter) |
-| Betweenness | O(V·E) | ~300k |
-| Degree | O(V) | ~5M |
-| Closeness | O(V²) | ~1M |
-| Clustering | O(V·d²) | ~2M |
-| Louvain | O(E·log V) | ~500k |
-| Shortest Paths (BFS) | O(V+E) | ~3M |
-| Shannon Entropy | O(V) | ~5M |
-| Graph Entropy | O(V²) | ~1M |
-| Substructure (BFS) | O(V·E) | ~1M |
+No canonical throughput figures exist for these algorithms; see
+`benchmarks/CANONICAL_RESULTS.md` for the measured parse and ring-perception
+throughput.
 
 ---
 
@@ -489,82 +545,58 @@ All algorithms operate efficiently on typical drug-like molecules:
 ```c
 #define SMILES_IMPLEMENTATION
 #include "smiles.h"
+#define SMILES_ALGORITHMS_IMPLEMENTATION
+#include "smiles_algorithms.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-void comprehensive_analysis(const char* name, const char* smiles) {
-    printf("=== %s ===\n", name);
-    printf("SMILES: %s\n\n", smiles);
+static void analyze(const char* name, const char* smiles) {
+    printf("=== %s (%s) ===\n", name, smiles);
 
-    SmilesGraph* graph = smiles_parse(smiles);
+    SmilesGraph* graph = smiles_parse_ex(smiles, SMILES_PARSE_FULL_VALIDATION);
     if (!graph) {
         printf("ERROR: Failed to parse\n\n");
         return;
     }
-
-    // 1. PageRank
-    float* pagerank = calloc(graph->num_atoms, sizeof(float));
-    smiles_molecular_pagerank(graph, pagerank, 0.85, 100, 1e-6);
-    int reactive = smiles_predict_reactive_site(graph, pagerank);
-    printf("Most reactive site (PageRank): Atom %d (score=%.4f)\n",
-           reactive, pagerank[reactive]);
-    free(pagerank);
-
-    // 2. Betweenness
-    float* betweenness = calloc(graph->num_atoms, sizeof(float));
-    smiles_betweenness_centrality(graph, betweenness);
-    float max_btw = 0;
-    int linker = 0;
-    for (int i = 0; i < graph->num_atoms; i++) {
-        if (betweenness[i] > max_btw) {
-            max_btw = betweenness[i];
-            linker = i;
-        }
+    int n = graph->num_atoms;
+    float* scores = calloc(n, sizeof(float));
+    int* communities = calloc(n, sizeof(int));
+    if (!scores || !communities) {
+        free(scores);
+        free(communities);
+        smiles_graph_free(graph);
+        return;
     }
-    printf("Primary linker: Atom %d (betweenness=%.4f)\n", linker, max_btw);
-    free(betweenness);
 
-    // 3. Clustering
-    float* clustering = calloc(graph->num_atoms, sizeof(float));
-    float global_cluster = smiles_clustering_coefficient(graph, clustering);
-    printf("Global clustering: %.4f\n", global_cluster);
-    free(clustering);
+    smiles_molecular_pagerank(graph, scores, 0.85f, 100, 1e-6f);
+    printf("Highest-PageRank aromatic carbon: %d\n",
+           smiles_predict_reactive_site(graph, scores));
 
-    // 4. Communities
-    int* communities = calloc(graph->num_atoms, sizeof(int));
-    int num_comm = smiles_detect_communities_louvain(graph, communities);
-    printf("Communities detected: %d\n", num_comm);
+    smiles_betweenness_centrality(graph, scores);
+    int top = 0;
+    for (int i = 1; i < n; i++) {
+        if (scores[i] > scores[top]) top = i;
+    }
+    printf("Highest betweenness: atom %d (%.1f)\n", top, scores[top]);
+
+    printf("Global clustering: %.4f\n", smiles_global_clustering_coefficient(graph));
+    printf("Communities: %d\n", smiles_detect_communities(graph, communities));
+    printf("Diameter: %d, radius: %d\n",
+           smiles_molecular_diameter(graph), smiles_molecular_radius(graph));
+    printf("Shannon entropy: %.4f (%s)\n",
+           smiles_molecular_entropy(graph), smiles_classify_complexity(graph));
+    printf("Graph entropy: %.4f\n", smiles_graph_entropy(graph));
+    printf("Rings (SSSR): %d, URFs: %d\n\n", graph->ring_count, smiles_urf_count(graph));
+
+    free(scores);
     free(communities);
-
-    // 5. Diameter
-    int diameter = smiles_molecular_diameter(graph);
-    int radius = smiles_molecular_radius(graph);
-    printf("Diameter: %d bonds, Radius: %d bonds\n", diameter, radius);
-
-    // 6. Entropy
-    float shannon = smiles_molecular_entropy(graph);
-    float graph_ent = smiles_graph_entropy(graph);
-    printf("Shannon entropy: %.4f\n", shannon);
-    printf("Graph entropy: %.4f\n", graph_ent);
-    printf("Complexity: %s\n", smiles_classify_complexity(shannon));
-
-    // 7. Aromaticity
-    smiles_detect_aromaticity(graph);
-    int aromatic_rings = 0;
-    for (int i = 0; i < graph->ring_count; i++) {
-        if (graph->rings[i].is_aromatic) aromatic_rings++;
-    }
-    printf("Aromatic rings: %d/%d\n", aromatic_rings, graph->ring_count);
-
-    printf("\n");
     smiles_graph_free(graph);
 }
 
-int main() {
-    comprehensive_analysis("Benzene", "c1ccccc1");
-    comprehensive_analysis("Aspirin", "CC(=O)Oc1ccccc1C(=O)O");
-    comprehensive_analysis("Caffeine", "CN1C=NC2=C1C(=O)N(C(=O)N2C)C");
-
+int main(void) {
+    analyze("Benzene", "c1ccccc1");
+    analyze("Aspirin", "CC(=O)Oc1ccccc1C(=O)O");
+    analyze("Caffeine", "CN1C=NC2=C1C(=O)N(C(=O)N2C)C");
     return 0;
 }
 ```
@@ -573,18 +605,22 @@ int main() {
 
 ## References
 
-1. **Page et al.** (1999): PageRank algorithm. *Stanford Technical Report*
+1. **Page, Brin, Motwani & Winograd** (1999): The PageRank citation ranking. *Stanford InfoLab Technical Report*
 2. **Freeman** (1977): Betweenness centrality. *Sociometry* 40:35-41
-3. **Watts & Strogatz** (1998): Clustering coefficients. *Nature* 393:440-442
-4. **Blondel et al.** (2008): Louvain method. *J. Stat. Mech.* P10008
-5. **Shannon** (1948): Information theory. *Bell System Tech. J.* 27:379-423
-6. **Dehmer** (2008): Graph entropy. *Information Sciences* 178:1299-1307
-7. **Hückel** (1931): Aromaticity theory. *Z. Physik* 70:204-286
+3. **Brandes** (2001): A faster algorithm for betweenness centrality. *J. Math. Sociol.* 25:163-177
+4. **Watts & Strogatz** (1998): Clustering coefficients. *Nature* 393:440-442
+5. **Blondel et al.** (2008): Louvain method. *J. Stat. Mech.* P10008 (reference for modularity optimization; libsml implements a simpler heuristic)
+6. **Shannon** (1948): Information theory. *Bell System Tech. J.* 27:379-423
+7. **Dehmer** (2008): Information processing in complex networks: graph entropy and information functionals. *Appl. Math. Comput.* 201:82-94
+8. **Vismara** (1997): Union of all the minimum cycle bases of a graph. *Electron. J. Combin.* 4:R9, doi:10.37236/1294
+9. **Kolodzik, Urbaczek & Rarey** (2012): Unique Ring Families. *J. Chem. Inf. Model.* 52:2013-2021, doi:10.1021/ci200629w
+10. **Flachsenberg et al.** (2017): RingDecomposerLib. *J. Chem. Inf. Model.* 57:122-126, doi:10.1021/acs.jcim.6b00736
+11. **Hückel** (1931): Aromaticity theory. *Z. Physik* 70:204-286
 
 ---
 
 ## Next Steps
 
-- [Molecular Properties Guide](/guide/molecular-properties) - ADME calculations
-- [API Reference](/api/reference) - Complete function signatures
-- [Examples](/examples) - Working code samples
+- [Molecular Properties Guide](/guide/molecular-properties) - Descriptor calculations
+- [API Reference](/api/reference) - Function signatures
+- [Examples](/examples/) - Working code samples

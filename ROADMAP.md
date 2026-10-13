@@ -12,6 +12,23 @@ in `design/plans/`. Performance numbers are only quoted from
 
 ## Next
 
+- **Correctness and memory-safety fixes found by the documentation audit**
+  (2026-10-13), before the repository goes public. Tracked in issues #4-#13.
+  - Memory safety: `smiles_strerror` reads out of bounds for codes 402-499;
+    `smiles_count_chiral_centers` indexes `seen_types[6]` with atom types past
+    6; `smiles_canonicalize` can push more than `n` entries on its DFS stack
+    and uses a fixed 1024-byte buffer.
+  - Parser: unbalanced parentheses (`CC(C`, `CC)C`) are accepted, and no error
+    code is recorded when `smiles_parse` returns NULL.
+  - Properties: molecular weight ignores halogens and other elements, adds
+    hydrogens to aromatic carbons and ignores bracket hydrogen counts; LogP
+    never counts Cl/Br; aromatic N hydrogen inference also affects TPSA/HBD.
+  - Chemistry and algorithms: R/S labels ignore CIP priorities;
+    `smiles_count_chiral_centers` over-counts; `smiles_modularity` uses
+    `e_c/2m`; community detection is not Louvain; substructure search misses
+    matches; `smiles_canonicalize` does not emit valid SMILES.
+  - i18n: pt-BR plural "aneléis"; `smiles_describe_structure` counts rings as
+    `E - V + 1`, ignoring fragments.
 - **First public release, `v0.1.0`**, with CHANGELOG, citation metadata and
   release notes (plan: `design/plans/2026-10-11-repo-health-ci-cleanup.md`).
 - **Aromaticity model.** Stop trusting input aromaticity blindly (for example

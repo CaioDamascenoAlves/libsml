@@ -1,5 +1,7 @@
 export default {
   title: 'libsml',
+  // Served from https://caiodamascenoalves.github.io/libsml/ (GitHub Pages).
+  base: '/libsml/',
   description: 'High-performance SMILES parser library in C',
 
   ignoreDeadLinks: true,
